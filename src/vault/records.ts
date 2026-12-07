@@ -77,3 +77,19 @@ export function openRecord<T>(e: Envelope, recordKey: Uint8Array, devices: Map<s
     return {ok: false, reason: 'cannot-open'};
   }
 }
+
+/**
+ * Which of two copies of the same entry wins: the higher version; for the
+ * same version (one member editing on two phones while offline), the later
+ * change, then a fixed tie-break so every phone picks the same one.
+ */
+export function isNewer(a: Envelope, b: Envelope): boolean {
+  if (a.version !== b.version) return a.version > b.version;
+  if (a.at !== b.at) return a.at > b.at;
+  return a.sig > b.sig;
+}
+
+/** Short fingerprint of a whole envelope, listed in the signed family index (F5). */
+export function envelopeHash(e: Envelope): string {
+  return hex(hash(canonical([e.kind, e.id, e.version, e.author, e.blind, e.at, e.box.n, e.box.c, e.sig]), 16));
+}

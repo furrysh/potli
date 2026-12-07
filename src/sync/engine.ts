@@ -1,0 +1,137 @@
+import {verify} from '../crypto/keys';
+import {canonical, fromB64, hash, hex} from '../crypto/sodium';
+import {checkFamilyCopy} from '../logic/rollback';
+import {verifyDeviceLog} from '../logic/deviceLog';
+import type {DeviceEntry} from '../logic/types';
+import {envelopeHash, type Envelope} from '../vault/records';
+import type {Session} from '../vault/vault';
+import {BUNDLES, type FileName, type Remote} from './remote';
+
+/**
+ * The family file: the signed phone list, the family key sealed for each
+ * phone, and a signed index of every entry's fingerprint with a copy number
+ * that only ever goes up (review F5). Entries live in fixed bundle files
+ * (review F12: names and count reveal little).
+ */
+export interface FamilyFile {
+  format: 'potli-family/1';
+  copy: number;
+  deviceLog: DeviceEntry[];
+  sealedKeys: Record<string, string>;
+  index: Record<string, string>;
+  signer: string;
+  sig: string;
+}
+
+interface BundleFile {
+  format: 'potli-bundle/1';
+  envelopes: Envelope[];
+}
+
+export type SyncResult =
+  | {ok: true; received: number; sent: number; refused: number; copy: number}
+  | {ok: false; problem: 'older-copy' | 'bad-signature' | 'bad-device-list' | 'not-on-list' | 'unreadable'; copy?: number};
+
+function sortedEntries(o: Record<string, string>): Array<[string, string]> {
+  return Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function familyBytes(f: Omit<FamilyFile, 'sig'>): Uint8Array {
+  const logHead = f.deviceLog.length ? f.deviceLog[f.deviceLog.length - 1].hash : 'genesis';
+  return hash(canonical([f.format, f.copy, f.deviceLog.length, logHead, JSON.stringify(sortedEntries(f.sealedKeys)), JSON.stringify(sortedEntries(f.index)), f.signer]));
+}
+
+export function bucketOf(id: string): number {
+  return parseInt(hex(hash(id, 4)).slice(0, 8), 16) % BUNDLES;
+}
+
+/** Checks the family file's signature against its own (verified) phone list. */
+export function checkFamilyFile(f: FamilyFile): 'ok' | 'bad-device-list' | 'bad-signature' {
+  const log = verifyDeviceLog(f.deviceLog);
+  if (!log.ok) return 'bad-device-list';
+  const signer = log.active.get(f.signer);
+  if (!signer) return 'bad-signature';
+  const {sig, ...rest} = f;
+  try {
+    return verify(fromB64(sig), familyBytes(rest), fromB64(signer.signPublicKey)) ? 'ok' : 'bad-signature';
+  } catch {
+    return 'bad-signature';
+  }
+}
+
+function parse<T>(text: string | null): T | null {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One round of sync: read the family copy, take every newer entry that checks
+ * out, then write back anything this phone has that the copy lacks. Never
+ * blocks reading on this phone: if anything fails, local data is untouched.
+ * `extraSealedKeys` lets an approving phone hand the family key to a new phone.
+ */
+export async function syncOnce(session: Session, remote: Remote, extraSealedKeys: Record<string, string> = {}): Promise<SyncResult> {
+  const text = await remote.read('family');
+  const fam = parse<FamilyFile>(text);
+  if (text !== null && !fam) return {ok: false, problem: 'unreadable'};
+  let received = 0;
+  let refused = 0;
+  let sealedKeys: Record<string, string> = {};
+  let remoteIndex: Record<string, string> = {};
+  let copy = 0;
+
+  if (fam) {
+    const check = checkFamilyFile(fam);
+    if (check !== 'ok') return {ok: false, problem: check};
+    const lastSeen = await session.lastSeenCopy();
+    if (checkFamilyCopy(lastSeen, fam.copy) === 'older') return {ok: false, problem: 'older-copy', copy: fam.copy};
+    // The phone list may only grow from what this phone already trusts.
+    if (fam.deviceLog.length > session.deviceLog.length && !(await session.adoptDeviceLog(fam.deviceLog))) return {ok: false, problem: 'bad-device-list'};
+    if (!session.devices.has(session.identity.deviceId)) return {ok: false, problem: 'not-on-list'};
+    sealedKeys = fam.sealedKeys;
+    remoteIndex = fam.index;
+    copy = fam.copy;
+
+    const bundles = await Promise.all(Array.from({length: BUNDLES}, (_, i) => remote.read(`bundle-${i}` as FileName)));
+    for (const b of bundles) {
+      const bundle = parse<BundleFile>(b);
+      if (b !== null && !bundle) return {ok: false, problem: 'unreadable'};
+      for (const env of bundle?.envelopes ?? []) {
+        // Only entries listed in the signed index count (stops old copies being slipped back in).
+        if (remoteIndex[env.id] !== envelopeHash(env)) continue;
+        const r = await session.acceptEnvelope(env);
+        if (r === 'accepted') received++;
+        if (r === 'refused') refused++;
+      }
+    }
+  }
+
+  const mine = await session.envelopes();
+  const index: Record<string, string> = {};
+  for (const env of mine) index[env.id] = envelopeHash(env);
+  const keys = {...sealedKeys, ...extraSealedKeys, [session.identity.deviceId]: sealedKeys[session.identity.deviceId] ?? session.sealedForMe()};
+  for (const id of Object.keys(keys)) if (!session.devices.has(id)) delete keys[id];
+
+  const changed =
+    !fam ||
+    fam.deviceLog.length !== session.deviceLog.length ||
+    sortedEntries(index).join() !== sortedEntries(remoteIndex).join() ||
+    sortedEntries(keys).join() !== sortedEntries(sealedKeys).join();
+  let sent = 0;
+  if (changed) {
+    const byBucket: Envelope[][] = Array.from({length: BUNDLES}, () => []);
+    for (const env of mine) byBucket[bucketOf(env.id)].push(env);
+    sent = mine.filter(e => remoteIndex[e.id] !== index[e.id]).length;
+    // Bundles first, then the family file that vouches for them.
+    for (let i = 0; i < BUNDLES; i++) await remote.write(`bundle-${i}` as FileName, JSON.stringify({format: 'potli-bundle/1', envelopes: byBucket[i]} satisfies BundleFile));
+    const next: Omit<FamilyFile, 'sig'> = {format: 'potli-family/1', copy: copy + 1, deviceLog: session.deviceLog, sealedKeys: keys, index, signer: session.identity.deviceId};
+    await remote.write('family', JSON.stringify({...next, sig: session.signAsDevice(familyBytes(next))} satisfies FamilyFile));
+    copy = copy + 1;
+  }
+  await session.setLastSeenCopy(copy);
+  return {ok: true, received, sent, refused, copy};
+}

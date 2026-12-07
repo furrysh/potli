@@ -1,5 +1,5 @@
 import {open, seal, type Sealed} from '../crypto/aead';
-import {deviceIdentity, familyKeys, newSecret, openFamilyKey, sealFamilyKeyFor, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
+import {deviceIdentity, familyKeys, newSecret, openFamilyKey, sealFamilyKeyFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
 import {createPasskey, unlockWithPasskey, type PasskeyRecord, type PasskeyResult} from '../crypto/passkey';
 import {DEFAULT_ITERATIONS, DEFAULT_MEMORY_KIB, passwordKey, type PasswordParams} from '../crypto/password';
 import {b64, fromB64, random, wipe} from '../crypto/sodium';
@@ -7,7 +7,7 @@ import {MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
 import type {DeviceEntry, Item, Member} from '../logic/types';
-import {openRecord, sealRecord, type Envelope} from './records';
+import {isNewer, openRecord, sealRecord, type Envelope} from './records';
 import type {KV} from './storage';
 
 /** What this device keeps about itself. Every secret in it is locked. */
@@ -27,7 +27,7 @@ interface DeviceFile {
   familyKey: string;
 }
 
-const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:'};
+const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
 
@@ -104,6 +104,45 @@ export class Vault {
     return session;
   }
 
+  /** A new phone of an existing family makes its keys and a join request. */
+  prepareJoin(args: {memberName: string; deviceName: string}): PendingJoin {
+    const deviceSecret = newSecret();
+    const id = deviceIdentity(deviceSecret);
+    return {
+      deviceSecret,
+      request: {deviceId: id.deviceId, deviceName: args.deviceName, memberName: args.memberName, signPublicKey: b64(id.signPublicKey), boxPublicKey: b64(id.boxPublicKey)},
+    };
+  }
+
+  /**
+   * Finishes joining once a family phone has approved this one: checks the
+   * phone list, opens the family key sealed for this phone, and saves it all
+   * locked under the new member's password.
+   */
+  async completeJoin(pending: PendingJoin, args: {log: DeviceEntry[]; sealedFamilyKey: string; password: string}): Promise<Session> {
+    const id = deviceIdentity(pending.deviceSecret);
+    const check = verifyDeviceLog(args.log);
+    const me = check.active.get(id.deviceId);
+    if (!check.ok || !me) throw new Error('This phone is not on the family list yet.');
+    const fk = openFamilyKey(fromB64(args.sealedFamilyKey), id);
+    const salt = random(16);
+    const pwKey = await passwordKey(args.password, salt, this.opts.memoryKiB, this.opts.iterations);
+    const file: DeviceFile = {
+      v: 1,
+      memberId: me.memberId,
+      memberName: pending.request.memberName,
+      deviceName: pending.request.deviceName,
+      password: {salt: b64(salt), memoryKiB: this.opts.memoryKiB, iterations: this.opts.iterations},
+      byPassword: seal(pwKey, pending.deviceSecret, WRAP.password),
+      familyKey: sealFamilyKeyFor(fk, id.boxPublicKey),
+    };
+    wipe(pwKey, fk);
+    await this.kv.set(K.device, file);
+    await this.kv.set(K.log, args.log);
+    await this.kv.set(K.wrong, 0);
+    return this.startSession(pending.deviceSecret, file);
+  }
+
   /**
    * Master password fallback. The wrong-try count is saved before the slow
    * check, so closing the app mid-check does not reset it. On the third wrong
@@ -161,10 +200,8 @@ export class Vault {
   private async startSession(deviceSecret: Uint8Array, file: DeviceFile): Promise<Session> {
     const id = deviceIdentity(deviceSecret);
     const fk = openFamilyKey(fromB64(file.familyKey), id);
-    const keys = familyKeys(fk);
-    wipe(fk);
     const log = (await this.kv.get<DeviceEntry[]>(K.log)) ?? [];
-    return new Session(this.kv, deviceSecret, id, keys, file.memberId, file.deviceName, log);
+    return new Session(this.kv, deviceSecret, id, fk, file.memberId, file.deviceName, log);
   }
 
   /** @internal used by Session to add the fingerprint lock. */
@@ -173,6 +210,26 @@ export class Vault {
     if (!file) throw new Error('No device file');
     await this.kv.set(K.device, {...file, passkey: record, byPasskey: seal(prfKey, deviceSecret, WRAP.passkey)});
   }
+}
+
+/** What a new phone shows to the family (in the invite exchange). Only public keys. */
+export interface JoinRequest {
+  deviceId: string;
+  deviceName: string;
+  memberName: string;
+  signPublicKey: string;
+  boxPublicKey: string;
+}
+
+/** A new phone waiting to be approved. Its secret stays in memory until it is saved. */
+export interface PendingJoin {
+  request: JoinRequest;
+  deviceSecret: Uint8Array;
+}
+
+/** True if `longer` starts with every entry of `shorter`. */
+function extendsLog(longer: DeviceEntry[], shorter: DeviceEntry[]): boolean {
+  return longer.length >= shorter.length && shorter.every((e, i) => longer[i].hash === e.hash);
 }
 
 export interface LoadResult {
@@ -188,28 +245,66 @@ export interface LoadResult {
  */
 export class Session {
   private closed = false;
-  readonly devices: Map<string, ActiveDevice>;
-  readonly logProblem: number | null;
+  devices: Map<string, ActiveDevice>;
+  logProblem: number | null;
 
   private kv: KV;
   private deviceSecret: Uint8Array;
   private keys: FamilyKeys;
+  private familyKey: Uint8Array;
   readonly identity: DeviceIdentity;
   readonly memberId: string;
   readonly deviceName: string;
-  readonly deviceLog: DeviceEntry[];
+  deviceLog: DeviceEntry[];
 
-  constructor(kv: KV, deviceSecret: Uint8Array, identity: DeviceIdentity, keys: FamilyKeys, memberId: string, deviceName: string, deviceLog: DeviceEntry[]) {
+  constructor(kv: KV, deviceSecret: Uint8Array, identity: DeviceIdentity, familyKey: Uint8Array, memberId: string, deviceName: string, deviceLog: DeviceEntry[]) {
     this.kv = kv;
     this.deviceSecret = deviceSecret;
     this.identity = identity;
-    this.keys = keys;
+    this.familyKey = familyKey;
+    this.keys = familyKeys(familyKey);
     this.memberId = memberId;
     this.deviceName = deviceName;
     this.deviceLog = deviceLog;
     const check = verifyDeviceLog(deviceLog);
     this.devices = check.active;
     this.logProblem = check.ok ? null : check.badIndex;
+  }
+
+  /**
+   * Replaces the phone list with a longer one from the family copy. Only
+   * accepted if it fully checks out and continues the list this phone has.
+   */
+  async adoptDeviceLog(log: DeviceEntry[]): Promise<boolean> {
+    this.live();
+    const check = verifyDeviceLog(log);
+    if (!check.ok || !extendsLog(log, this.deviceLog) || !check.active.has(this.identity.deviceId)) return false;
+    this.deviceLog = log;
+    this.devices = check.active;
+    this.logProblem = null;
+    await this.kv.set(K.log, log);
+    return true;
+  }
+
+  /**
+   * Adds a new phone after the in-person check (review F4): signs its entry
+   * in the phone list and seals the family key so only that phone can open it.
+   */
+  async approveDevice(req: JoinRequest, memberId: string): Promise<{log: DeviceEntry[]; sealedFamilyKey: string}> {
+    this.live();
+    const log = appendEntry(
+      this.deviceLog,
+      {deviceId: req.deviceId, deviceName: req.deviceName, memberId, action: 'add', signPublicKey: req.signPublicKey, boxPublicKey: req.boxPublicKey, checkedInPerson: true, when: new Date().toISOString()},
+      this.identity,
+    );
+    if (!(await this.adoptDeviceLog(log))) throw new Error('Could not add that phone.');
+    return {log, sealedFamilyKey: sealFamilyKeyFor(this.familyKey, fromB64(req.boxPublicKey))};
+  }
+
+  /** The family key sealed for this phone's own box key (for the family copy). */
+  sealedForMe(): string {
+    this.live();
+    return sealFamilyKeyFor(this.familyKey, this.identity.boxPublicKey);
   }
 
   private live() {
@@ -264,6 +359,53 @@ export class Session {
     await this.kv.set(K.rec + MEMBERS_ID, env);
   }
 
+  /** Every locked entry on this phone, as stored (for sync). */
+  async envelopes(): Promise<Envelope[]> {
+    this.live();
+    const out: Envelope[] = [];
+    for (const key of await this.kv.keys(K.rec)) {
+      const env = await this.kv.get<Envelope>(key);
+      if (env) out.push(env);
+    }
+    return out;
+  }
+
+  /**
+   * Takes an entry that arrived from the family copy. Accepted only if it is
+   * signed by a family phone, opens with the family key, is newer than what
+   * this phone has, and its author was allowed to make the change (judged
+   * against the version this phone already has). Returns why not otherwise.
+   */
+  async acceptEnvelope(env: Envelope): Promise<'accepted' | 'same-or-older' | 'refused'> {
+    this.live();
+    const mine = await this.kv.get<Envelope>(K.rec + env.id);
+    if (mine && !isNewer(env, mine)) return 'same-or-older';
+    const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
+    if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
+    if (env.kind === 'item') {
+      const item = r.body as Item;
+      if (item.id !== env.id) return 'refused';
+      const before = mine ? openRecord<Item>(mine, this.keys.recordKey, this.devices) : null;
+      if (!changeAllowed(before?.ok ? before.body : undefined, item, r.authorMember)) return 'refused';
+    }
+    await this.kv.set(K.rec + env.id, env);
+    return 'accepted';
+  }
+
+  /** Signs bytes as this phone (for the family index). */
+  signAsDevice(bytes: Uint8Array): string {
+    this.live();
+    return sign(bytes, this.identity);
+  }
+
+  async lastSeenCopy(): Promise<number> {
+    return (await this.kv.get<number>(K.copy)) ?? 0;
+  }
+
+  async setLastSeenCopy(n: number): Promise<void> {
+    if (n > (await this.lastSeenCopy())) await this.kv.set(K.copy, n);
+  }
+
   /** Adds fingerprint or face unlock on this device. */
   async addPasskey(vault: Vault, memberName: string): Promise<PasskeyResult> {
     this.live();
@@ -279,6 +421,6 @@ export class Session {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    wipe(this.deviceSecret, this.keys.recordKey, this.keys.blindKey, this.identity.signSecretKey, this.identity.boxSecretKey);
+    wipe(this.deviceSecret, this.familyKey, this.keys.recordKey, this.keys.blindKey, this.identity.signSecretKey, this.identity.boxSecretKey);
   }
 }
