@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -43,8 +44,8 @@ export function Family() {
       {members.map(m => {
         const mine = devices.filter(d => d.memberId === m.id);
         return (
-          <VStack key={m.id} gap={2}>
-            <Divider />
+          <Card key={m.id} padding={3}>
+            <VStack gap={2}>
             <ListItem
               startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
               label={<Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>}
@@ -72,6 +73,7 @@ export function Family() {
               </List>
             )}
           </VStack>
+            </Card>
         );
       })}
       <Divider />

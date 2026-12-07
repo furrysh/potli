@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {canDelete} from '../logic/permissions';
 import {List} from '@astryxdesign/core/List';
 import {Text} from '@astryxdesign/core/Text';
@@ -19,11 +20,13 @@ export function ItemList({category}: {category: Category}) {
         const mine = shown.filter(i => i.ownerId === m.id);
         if (!mine.length) return null;
         return (
-          <List key={m.id} hasDividers density="spacious" header={<Text type="label" color="secondary">{m.name}</Text>}>
+          <Card key={m.id} padding={2}>
+          <List hasDividers density="spacious" header={<Text type="label" color="secondary">{m.name}</Text>}>
             {mine.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}
           </List>
+          </Card>
         );
       })}
     </Screen>

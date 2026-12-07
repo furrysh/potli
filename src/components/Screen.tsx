@@ -29,7 +29,7 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
-        <LayoutHeader hasDivider padding={3}>
+        <LayoutHeader padding={3}>
           <VStack gap={2}>
             <HStack gap={2} vAlign="center">
               {nav.canGoBack ? (
@@ -37,11 +37,7 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
               ) : (
                 <img src="brand/potli-icon.svg" alt="" width={52} height={52} />
               )}
-              <StackItem size="fill">
-                <HStack>
-                  <Badge variant="yellow" label="Practice copy" />
-                </HStack>
-              </StackItem>
+              <StackItem size="fill">{null}</StackItem>
               <Button
                 label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
                 isIconOnly
@@ -52,7 +48,10 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
               />
               <Button label="Lock" size="lg" variant="secondary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
             </HStack>
-            <Heading level={1}>{title}</Heading>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Heading level={1}>{title}</Heading>
+              <Badge variant="yellow" label="Practice copy" />
+            </HStack>
           </VStack>
         </LayoutHeader>
       }

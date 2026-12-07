@@ -1,4 +1,4 @@
-import {ME} from '../data/fakeFamily';
+import {ME, memberName} from '../data/fakeFamily';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -33,7 +33,8 @@ import {HomeSkeleton} from '../components/Loading';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_TITLE, ItemRow, searchItems} from '../components/itemMeta';
+import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, searchItems} from '../components/itemMeta';
+import {Card} from '@astryxdesign/core/Card';
 
 const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGElement>>; hint: string}> = [
   {category: 'pins', icon: CreditCardIcon, hint: 'ATM, card and UPI PINs'},
@@ -41,6 +42,9 @@ const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGEleme
   {category: 'money', icon: BuildingLibraryIcon, hint: 'Accounts, FDs, DEMAT, loans'},
   {category: 'insurance', icon: HeartIcon, hint: 'Life, health, vehicle'},
 ];
+
+/** First name of the person holding this phone, for the greeting. */
+const myName = memberName(ME);
 
 export function Home() {
   const nav = useNav();
@@ -54,23 +58,33 @@ export function Home() {
       {notices.map(n => (
         <Banner key={n} status="info" title={n} description="Added by a family member, checked in person." isDismissable onDismiss={() => dismissNotice(n)} />
       ))}
-      <TextInput
-        label="Find a PIN or password"
-        placeholder="Type a bank, card, app or website"
-        value={query}
-        onChange={setQuery}
-        startIcon={MagnifyingGlassIcon}
-        size="lg"
-        hasClear
-        type="search"
-      />
+      <Card variant="purple" padding={5}>
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>Namaste, {myName}</Heading>
+            <Text color="secondary">Everything the family keeps, tied up in one potli.</Text>
+          </VStack>
+          <TextInput
+            label="Find a PIN or password"
+            placeholder="Type a bank, card, app or website"
+            value={query}
+            onChange={setQuery}
+            startIcon={MagnifyingGlassIcon}
+            size="lg"
+            hasClear
+            type="search"
+          />
+        </VStack>
+      </Card>
       {query.trim() ? (
         results.length ? (
+          <Card padding={2}>
           <List hasDividers density="spacious" header={<Text type="label">{results.length} found</Text>}>
             {results.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}
           </List>
+          </Card>
         ) : (
           <EmptyState
             title={`Nothing called "${query.trim()}" yet`}
@@ -82,9 +96,16 @@ export function Home() {
         <VStack gap={6}>
           <Grid columns={2} gap={3}>
             {TILES.map(t => (
-              <ClickableCard key={t.category} label={CATEGORY_TITLE[t.category]} onClick={() => nav.go({name: 'list', category: t.category})} padding={4} elevation="low" height="100%">
+              <ClickableCard
+                key={t.category}
+                label={CATEGORY_TITLE[t.category]}
+                variant={CATEGORY_TONE[t.category].card}
+                onClick={() => nav.go({name: 'list', category: t.category})}
+                padding={4}
+                height="100%"
+              >
                 <VStack gap={2}>
-                  <NavIcon icon={<Icon icon={t.icon} size="lg" />} />
+                  <NavIcon icon={<Icon icon={t.icon} size="lg" color={CATEGORY_TONE[t.category].icon} />} />
                   <Heading level={3}>{CATEGORY_TITLE[t.category]}</Heading>
                   <Text type="supporting" color="secondary">
                     {t.hint}
@@ -93,7 +114,7 @@ export function Home() {
               </ClickableCard>
             ))}
           </Grid>
-          <ClickableCard label="Family register" onClick={() => nav.go({name: 'register'})} padding={4} elevation="low">
+          <ClickableCard label="Family register" onClick={() => nav.go({name: 'register'})} padding={4}>
             <HStack gap={3} vAlign="center">
               <NavIcon icon={<Icon icon={ClipboardDocumentListIcon} size="lg" />} />
               <StackItem size="fill">

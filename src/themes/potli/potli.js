@@ -114,23 +114,23 @@ export const potliTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#FFFFFF, #221B15)",
-    "--color-background-body": "light-dark(#FFF4E8, #15110D)",
-    "--color-background-card": "light-dark(#FFFFFF, #221B15)",
-    "--color-background-popover": "light-dark(#ffffff, #221a13)",
-    "--color-background-muted": "light-dark(#f3f0ed, #221a13)",
+    "--color-background-surface": "light-dark(#FFFBF5, #21171B)",
+    "--color-background-body": "light-dark(#F6ECDF, #140D10)",
+    "--color-background-card": "light-dark(#FFFBF5, #21171B)",
+    "--color-background-popover": "light-dark(#ffffff, #251812)",
+    "--color-background-muted": "light-dark(#F1E3D1, #2C2024)",
     "--color-accent": "light-dark(#F26A06, #F26A06)",
     "--color-accent-muted": "light-dark(#ecccbd, #7b2700)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000d, #ffffff0d)",
     "--color-overlay-pressed": "light-dark(#0000001a, #ffffff1a)",
-    "--color-text-primary": "light-dark(#1B1B1D, #FFF4E8)",
-    "--color-text-secondary": "light-dark(#544336, #ad9c8d)",
-    "--color-text-disabled": "light-dark(#a2907f, #605043)",
+    "--color-text-primary": "light-dark(#1B1B1D, #FBEFE4)",
+    "--color-text-secondary": "light-dark(#6A4F45, #CDB6A8)",
+    "--color-text-disabled": "light-dark(#a58978, #634c40)",
     "--color-text-accent": "light-dark(#A63A00, #FF9A4D)",
     "--color-on-dark": "light-dark(#ffffff, #ffffff)",
-    "--color-on-light": "light-dark(#170f0a, #160f0b)",
+    "--color-on-light": "light-dark(#190e09, #180e0a)",
     "--color-on-accent": "light-dark(#1B1B1D, #1B1B1D)",
     "--color-on-success": "light-dark(#ffffff, #111111)",
     "--color-on-error": "light-dark(#ffffff, #111111)",
@@ -148,18 +148,18 @@ export const potliTheme = {
     "--color-on-error-muted": "light-dark(#76000c, #ffaea7)",
     "--color-icon-accent": "light-dark(#9e3900, #ff9661)",
     "--color-icon-primary": "light-dark(#000000, #ffffff)",
-    "--color-icon-secondary": "light-dark(#7d6b5b, #ad9c8d)",
-    "--color-icon-disabled": "light-dark(#a2907f, #605043)",
+    "--color-icon-secondary": "light-dark(#7d6252, #b09888)",
+    "--color-icon-disabled": "light-dark(#a58978, #634c40)",
     "--color-success": "light-dark(#198100, #64af4c)",
     "--color-warning": "#ffce2f",
     "--color-error": "light-dark(#c9303a, #ff705d)",
     "--color-success-muted": "light-dark(#bce0bb, #90ca903D)",
     "--color-error-muted": "light-dark(#ffc4be, #ff98903D)",
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
-    "--color-border": "light-dark(#EADBC8, #3A2E24)",
-    "--color-border-emphasized": "light-dark(#dbd3cb, #605043)",
-    "--color-border-control": "light-dark(#978573, #8a7867)",
-    "--color-skeleton": "light-dark(#dbd3cb, #605043)",
+    "--color-border": "light-dark(#E6D3BB, #3A2A2F)",
+    "--color-border-emphasized": "light-dark(#ded2ca, #634c40)",
+    "--color-border-control": "light-dark(#C79A5A, #7E6347)",
+    "--color-skeleton": "light-dark(#ded2ca, #634c40)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
     "--color-tint-hover": "light-dark(#000000, #ffffff)",
     "--color-background-red": "light-dark(#ffc4be, #5b2b28)",
@@ -203,10 +203,10 @@ export const potliTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#1b1b1b, #d4d4d4)",
     "--radius-none": "0px",
-    "--radius-inner": "9px",
-    "--radius-element": "18px",
-    "--radius-container": "27px",
-    "--radius-page": "63px",
+    "--radius-inner": "12px",
+    "--radius-element": "24px",
+    "--radius-container": "36px",
+    "--radius-page": "84px",
     "--radius-chat": "28px",
     "--radius-full": "9999px",
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
@@ -217,7 +217,7 @@ export const potliTheme = {
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
-    "--color-background-inverted": "light-dark(#231912, #f3f0ee)",
+    "--color-background-inverted": "light-dark(#261811, #f4f0ed)",
     "--focus-outline-color": "light-dark(#1B1B1D, #FFF4E8)",
     "--focus-outline-width": "3px",
     "--size-element-sm": "44px",
@@ -226,11 +226,45 @@ export const potliTheme = {
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
-    "--potli-icon-chip": "light-dark(#FFE3C7, #3A2A1C)"
+    "--potli-silk-a": "light-dark(#4A1426, #2A0C16)",
+    "--potli-silk-b": "light-dark(#6E1C2E, #44121F)",
+    "--potli-silk-c": "light-dark(#9A3324, #6A2418)",
+    "--potli-on-silk": "light-dark(#FFF4E8, #FFF4E8)",
+    "--potli-zari": "light-dark(#C79A5A, #9C7A48)",
+    "--potli-zari-soft": "light-dark(#E8D2AE, #4A3828)",
+    "--potli-edge-accent": "light-dark(#A63A00, #7A2A00)",
+    "--potli-edge-plain": "light-dark(#E2CCAE, #120B0D)",
+    "--potli-edge-danger": "light-dark(#E3A59C, #3A1414)",
+    "--potli-icon-chip": "light-dark(#FFFFFF, #1A1114)",
+    "--potli-saffron-a": "light-dark(#FFF4E4, #3A2414)",
+    "--potli-saffron-b": "light-dark(#FFE2BF, #2B1A10)",
+    "--potli-peacock-a": "light-dark(#E8F4F2, #10302E)",
+    "--potli-peacock-b": "light-dark(#CDE8E4, #0B2321)",
+    "--potli-leaf-a": "light-dark(#EEF5E6, #1F2D14)",
+    "--potli-leaf-b": "light-dark(#D9EACB, #16210E)",
+    "--potli-rose-a": "light-dark(#FCECEE, #36161C)",
+    "--potli-rose-b": "light-dark(#F6D5DA, #281015)"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
-    "--potli-icon-chip": "potli"
+    "--potli-silk-a": "potli",
+    "--potli-silk-b": "potli",
+    "--potli-silk-c": "potli",
+    "--potli-on-silk": "potli",
+    "--potli-zari": "potli",
+    "--potli-zari-soft": "potli",
+    "--potli-edge-accent": "potli",
+    "--potli-edge-plain": "potli",
+    "--potli-edge-danger": "potli",
+    "--potli-icon-chip": "potli",
+    "--potli-saffron-a": "potli",
+    "--potli-saffron-b": "potli",
+    "--potli-peacock-a": "potli",
+    "--potli-peacock-b": "potli",
+    "--potli-leaf-a": "potli",
+    "--potli-leaf-b": "potli",
+    "--potli-rose-a": "potli",
+    "--potli-rose-b": "potli"
   },
   __localTokenLineage: ["neutral","potli"],
   components: {
@@ -333,10 +367,10 @@ export const potliTheme = {
       "selected": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#cec5bc"
+          "--color-text-secondary": "#d1c3bb"
         }
       }
     },
@@ -344,10 +378,10 @@ export const potliTheme = {
       "selected": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#cec5bc"
+          "--color-text-secondary": "#d1c3bb"
         }
       }
     },
@@ -355,10 +389,10 @@ export const potliTheme = {
       "mode:dropzone": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#cec5bc"
+          "--color-text-secondary": "#d1c3bb"
         }
       }
     },
@@ -366,24 +400,49 @@ export const potliTheme = {
       "variant:number": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#cec5bc"
+          "--color-text-secondary": "#d1c3bb"
         }
       }
     },
     "button": {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "color": "var(--color-on-error-muted)",
+        "boxShadow": "0 3px 0 var(--potli-edge-danger)",
+        ":active": {
+          "transform": "translateY(2px)",
+          "boxShadow": "0 1px 0 var(--potli-edge-danger)"
+        }
       },
       "base": {
-        "transitionProperty": "transform, background-color, box-shadow",
-        "transitionDuration": "var(--duration-fast)",
-        "transitionTimingFunction": "var(--ease-standard)",
+        "fontWeight": "700",
+        "transitionProperty": "transform, box-shadow, background-color, filter",
+        "transitionDuration": "120ms",
+        "transitionTimingFunction": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+      },
+      "variant:primary": {
+        "backgroundImage": "linear-gradient(180deg, #FF9A3C 0%, #F57A12 45%, #E25209 100%)",
+        "color": "#1B1B1D",
+        "boxShadow": "inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 0 var(--potli-edge-accent), 0 10px 18px -8px rgba(166, 58, 0, 0.55)",
         ":active": {
-          "transform": "scale(0.96)"
+          "transform": "translateY(3px)",
+          "boxShadow": "inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--potli-edge-accent), 0 4px 8px -6px rgba(166, 58, 0, 0.5)"
+        }
+      },
+      "variant:secondary": {
+        "backgroundColor": "var(--color-background-surface)",
+        "boxShadow": "inset 0 0 0 1.5px var(--potli-zari-soft), 0 3px 0 var(--potli-edge-plain)",
+        ":active": {
+          "transform": "translateY(2px)",
+          "boxShadow": "inset 0 0 0 1.5px var(--potli-zari), 0 1px 0 var(--potli-edge-plain)"
+        }
+      },
+      "variant:ghost": {
+        ":active": {
+          "transform": "scale(0.97)"
         }
       }
     },
@@ -431,6 +490,10 @@ export const potliTheme = {
       "variant:gray": {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
+      },
+      "variant:info": {
+        "backgroundColor": "light-dark(#0E6B68, #4FC1BA)",
+        "color": "light-dark(#FFFFFF, #0B2321)"
       }
     },
     "segmented-control": {
@@ -442,10 +505,10 @@ export const potliTheme = {
       "base": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#dad3cd"
+          "--color-text-secondary": "#ddd2cc"
         }
       },
       "size:sm": {
@@ -458,7 +521,8 @@ export const potliTheme = {
         "height": "max(calc(var(--size-element-lg) - 8px), 1lh)"
       },
       "selected": {
-        "boxShadow": "none"
+        "boxShadow": "none",
+        "fontWeight": "700"
       }
     },
     "switch": {
@@ -481,87 +545,91 @@ export const potliTheme = {
     },
     "card": {
       "base": {
-        "padding": "var(--spacing-3)"
+        "padding": "var(--spacing-3)",
+        "borderWidth": "1px",
+        "borderStyle": "solid",
+        "borderColor": "var(--potli-zari-soft)",
+        "boxShadow": "0 12px 28px -20px rgba(74, 20, 38, 0.45)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#b7a99c"
+          "--color-text-secondary": "#bba799"
         }
       },
       "variant:cyan": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#c2b7ac"
+          "--color-text-secondary": "#c6b5ab"
         }
       },
       "variant:green": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#c2b7ac"
+          "--color-text-secondary": "#c6b5ab"
         }
       },
       "variant:orange": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#c2b7ac"
+          "--color-text-secondary": "#c6b5ab"
         }
       },
       "variant:pink": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#b7a99c"
+          "--color-text-secondary": "#bba799"
         }
       },
       "variant:purple": {
-        "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
-        "@light": {
-          "--color-text-secondary": "#544336"
-        },
-        "@dark": {
-          "--color-text-secondary": "#b7a99c"
-        }
+        "--color-text-secondary": "#F1D9C4",
+        "backgroundImage": "linear-gradient(140deg, var(--potli-silk-a) 0%, var(--potli-silk-b) 45%, var(--potli-silk-c) 100%)",
+        "backgroundColor": "#5B1A2B",
+        "borderColor": "transparent",
+        "color": "var(--potli-on-silk)",
+        "--color-text-primary": "var(--potli-on-silk)",
+        "boxShadow": "0 18px 34px -22px rgba(74, 20, 38, 0.9)"
       },
       "variant:red": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#b7a99c"
+          "--color-text-secondary": "#bba799"
         }
       },
       "variant:teal": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#c2b7ac"
+          "--color-text-secondary": "#c6b5ab"
         }
       },
       "variant:yellow": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
         "@light": {
-          "--color-text-secondary": "#544336"
+          "--color-text-secondary": "#594134"
         },
         "@dark": {
-          "--color-text-secondary": "#c2b7ac"
+          "--color-text-secondary": "#d1c3bb"
         }
       }
     },
@@ -581,20 +649,53 @@ export const potliTheme = {
         "paddingRight": "env(safe-area-inset-right, 0px)"
       }
     },
+    "layout-header": {
+      "base": {
+        "borderBottomWidth": "2px",
+        "borderBottomStyle": "dashed",
+        "borderBottomColor": "var(--potli-zari-soft)"
+      }
+    },
     "nav-icon": {
       "base": {
         "backgroundColor": "var(--potli-icon-chip)",
-        "color": "var(--color-text-accent)"
+        "color": "var(--color-text-accent)",
+        "boxShadow": "inset 0 0 0 1.5px var(--potli-zari-soft), 0 2px 6px -3px rgba(74, 20, 38, 0.35)"
       }
     },
     "clickable-card": {
       "base": {
+        "borderWidth": "1.5px",
+        "borderStyle": "dashed",
+        "borderColor": "var(--potli-zari)",
+        "backgroundColor": "var(--color-background-surface)",
+        "boxShadow": "0 4px 0 var(--potli-edge-plain), 0 14px 26px -20px rgba(74, 20, 38, 0.5)",
         "transitionProperty": "transform, box-shadow",
-        "transitionDuration": "var(--duration-fast)",
-        "transitionTimingFunction": "var(--ease-standard)",
+        "transitionDuration": "140ms",
+        "transitionTimingFunction": "cubic-bezier(0.2, 0.8, 0.2, 1)",
         ":active": {
-          "transform": "scale(0.97)"
+          "transform": "translateY(3px)",
+          "boxShadow": "0 1px 0 var(--potli-edge-plain), 0 6px 12px -10px rgba(74, 20, 38, 0.5)"
         }
+      },
+      "variant:orange": {
+        "backgroundImage": "linear-gradient(160deg, var(--potli-saffron-a) 0%, var(--potli-saffron-b) 100%)"
+      },
+      "variant:teal": {
+        "backgroundImage": "linear-gradient(160deg, var(--potli-peacock-a) 0%, var(--potli-peacock-b) 100%)"
+      },
+      "variant:green": {
+        "backgroundImage": "linear-gradient(160deg, var(--potli-leaf-a) 0%, var(--potli-leaf-b) 100%)"
+      },
+      "variant:red": {
+        "backgroundImage": "linear-gradient(160deg, var(--potli-rose-a) 0%, var(--potli-rose-b) 100%)"
+      }
+    },
+    "text-input": {
+      "base": {
+        "backgroundColor": "var(--color-background-surface)",
+        "--color-text-primary": "light-dark(#1B1B1D, #FBEFE4)",
+        "--color-text-secondary": "light-dark(#6A4F45, #CDB6A8)"
       }
     }
   },
@@ -647,7 +748,24 @@ export const potliTheme = {
           "components": {
             "button": {
               "base": {
-                "transitionProperty": "background-color",
+                "transitionProperty": "background-color"
+              },
+              "variant:primary": {
+                ":active": {
+                  "transform": "none"
+                }
+              },
+              "variant:secondary": {
+                ":active": {
+                  "transform": "none"
+                }
+              },
+              "variant:destructive": {
+                ":active": {
+                  "transform": "none"
+                }
+              },
+              "variant:ghost": {
                 ":active": {
                   "transform": "none"
                 }
@@ -671,7 +789,7 @@ export const potliTheme = {
         "value": {
           "tokens": {
             "--color-border": [
-              "#8A7867",
+              "#8A6F5E",
               "#B8A796"
             ],
             "--color-text-secondary": [
@@ -706,7 +824,7 @@ export const potliTheme = {
       }
     },
     "radius": {
-      "base": 6,
+      "base": 8,
       "multiplier": 1.5
     },
     "motion": {

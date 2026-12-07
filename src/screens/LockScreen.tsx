@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {Layout} from '@astryxdesign/core/Layout';
 import {useState} from 'react';
 import {Center} from '@astryxdesign/core/Center';
@@ -36,10 +37,11 @@ export function LockScreen() {
   };
 
   return (
-    <Layout height="auto">
-    <Center minHeight="100dvh" padding={6}>
+    <Layout height="auto" padding={3}>
+    <Card variant="purple" padding={6} minHeight="calc(100dvh - 24px)">
+    <Center minHeight="calc(100dvh - 72px)">
       <VStack gap={6} hAlign="center" maxWidth={440} width="100%">
-        <img src="brand/potli-mark.svg" alt="Potli" width={140} height={140} />
+        <img src="brand/potli-mark-dark.svg" alt="Potli" width={150} height={150} />
         <VStack gap={1} hAlign="center">
           <Heading level={1} justify="center">
             Hello, {memberName(ME)}
@@ -90,6 +92,7 @@ export function LockScreen() {
         <Badge variant="yellow" label="Practice copy: made-up data only" />
       </VStack>
     </Center>
+    </Card>
     </Layout>
   );
 }

@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ChevronRightIcon} from '@heroicons/react/24/outline';
@@ -59,8 +60,8 @@ export function Register() {
         const mine = shown.filter(i => i.ownerId === m.id);
         if (!mine.length) return null;
         return (
-          <VStack key={m.id} gap={2}>
-            <Divider />
+          <Card key={m.id} padding={3}>
+            <VStack gap={2}>
             <HStack gap={3} vAlign="center">
               <Avatar name={m.name} size="lg" tooltip={false} />
               <VStack gap={0.5}>
@@ -101,6 +102,7 @@ export function Register() {
               />
             )}
           </VStack>
+            </Card>
         );
       })}
       <Divider />

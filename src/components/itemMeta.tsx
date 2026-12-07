@@ -54,6 +54,22 @@ export function itemName(item: Item): string {
   return `${possessive(item.ownerId)} ${item.title}`;
 }
 
+/**
+ * Each kind of thing has its own jewel colour, so a parent can say
+ * "the green one": saffron PINs, peacock passwords, leaf bank, rose insurance.
+ */
+export const CATEGORY_TONE: Record<Category, {card: 'orange' | 'teal' | 'green' | 'red'; icon: 'orange' | 'teal' | 'green' | 'red'}> = {
+  pins: {card: 'orange', icon: 'orange'},
+  logins: {card: 'teal', icon: 'teal'},
+  money: {card: 'green', icon: 'green'},
+  insurance: {card: 'red', icon: 'red'},
+};
+
+export function categoryOf(type: ItemType): Category | null {
+  const hit = (Object.keys(CATEGORY_TYPES) as Category[]).find(c => CATEGORY_TYPES[c].includes(type));
+  return hit ?? null;
+}
+
 export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>> = {
   card: CreditCardIcon,
   upi: DevicePhoneMobileIcon,
@@ -68,7 +84,8 @@ export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>>
 
 /** A round icon chip says what kind of thing it is at a glance (no fake bank logos). */
 export function ItemBadge({item}: {item: Item}) {
-  return <NavIcon icon={<Icon icon={TYPE_ICON[item.type]} size="lg" />} />;
+  const cat = categoryOf(item.type);
+  return <NavIcon icon={<Icon icon={TYPE_ICON[item.type]} size="lg" color={cat ? CATEGORY_TONE[cat].icon : 'secondary'} />} />;
 }
 
 /**
