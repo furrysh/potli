@@ -1,32 +1,23 @@
-import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
+import {createContext, useContext, useEffect, type ReactNode} from 'react';
 import {createAutoLock} from '../logic/autoLock';
-import {forgetOpenedScreens} from '../components/Loading';
 
 export const IDLE_LOCK_MS = 60_000;
 
 interface Lock {
   isLocked: boolean;
-  unlock(): void;
   lock(): void;
 }
 const Ctx = createContext<Lock | null>(null);
 
 /**
  * Potli locks on every close or switch away, after 1 minute without use, and
- * on every reload (state lives only in memory). Children of the unlocked app
+ * on every reload (keys live only in memory). Children of the unlocked app
  * unmount on lock, so revealed PINs and open screens are dropped (review F13).
  */
-export function LockProvider({children}: {children: ReactNode}) {
-  const [isLocked, setLocked] = useState(true);
-  const lock = useCallback(() => {
-    forgetOpenedScreens();
-    setLocked(true);
-  }, []);
-  const unlock = useCallback(() => setLocked(false), []);
-
+export function LockProvider({isLocked, onLock, children}: {isLocked: boolean; onLock(): void; children: ReactNode}) {
   useEffect(() => {
     if (isLocked) return;
-    const auto = createAutoLock({idleMs: IDLE_LOCK_MS, onLock: lock});
+    const auto = createAutoLock({idleMs: IDLE_LOCK_MS, onLock});
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') auto.hidden();
     };
@@ -44,9 +35,9 @@ export function LockProvider({children}: {children: ReactNode}) {
       window.removeEventListener('keydown', onUse);
       window.removeEventListener('scroll', onUse);
     };
-  }, [isLocked, lock]);
+  }, [isLocked, onLock]);
 
-  return <Ctx.Provider value={{isLocked, lock, unlock}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{isLocked, lock: onLock}}>{children}</Ctx.Provider>;
 }
 
 export function useLock(): Lock {

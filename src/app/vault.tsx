@@ -1,0 +1,132 @@
+import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import {cryptoReady} from '../crypto/sodium';
+import {IndexedKV, type KV} from '../vault/storage';
+import {Vault, type Session, type UnlockResult} from '../vault/vault';
+import {forgetOpenedScreens} from '../components/Loading';
+
+export type Phase = 'starting' | 'new' | 'locked' | 'open' | 'erased' | 'broken';
+
+interface VaultApi {
+  phase: Phase;
+  session: Session | null;
+  /** Shown on the lock screen. */
+  memberName: string | null;
+  hasPasskey: boolean;
+  wrongPasswords: number;
+  vault: Vault | null;
+  createFamily(args: {name: string; relation: string; deviceName: string; password: string}): Promise<void>;
+  unlockWithPassword(password: string): Promise<UnlockResult>;
+  unlockWithPasskey(): Promise<UnlockResult>;
+  /** Locks now: drops every key and decrypted entry from memory. */
+  lock(): void;
+  erase(): Promise<void>;
+  refresh(): Promise<void>;
+  /** Moves from setup straight into the app (after the fingerprint step). */
+  enter(): void;
+}
+
+const Ctx = createContext<VaultApi | null>(null);
+
+export function VaultProvider({children, openKV = IndexedKV.open}: {children: ReactNode; openKV?: () => Promise<KV>}) {
+  const [phase, setPhase] = useState<Phase>('starting');
+  const [vault, setVault] = useState<Vault | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0});
+  const pending = useRef<Session | null>(null);
+
+  const readInfo = useCallback(async (v: Vault) => {
+    setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords()});
+    return v.state();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        await cryptoReady();
+        const v = await Vault.open(await openKV());
+        const state = await readInfo(v);
+        if (!alive) return;
+        setVault(v);
+        setPhase(state);
+      } catch {
+        if (alive) setPhase('broken');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [openKV, readInfo]);
+
+  const open = useCallback((s: Session) => {
+    setSession(s);
+    setPhase('open');
+  }, []);
+
+  const lock = useCallback(() => {
+    forgetOpenedScreens();
+    setSession(s => {
+      s?.close();
+      return null;
+    });
+    pending.current?.close();
+    pending.current = null;
+    setPhase(p => (p === 'open' ? 'locked' : p));
+    if (vault) void readInfo(vault);
+  }, [vault, readInfo]);
+
+  const api: VaultApi = {
+    phase,
+    session,
+    vault,
+    ...info,
+    async createFamily(args) {
+      if (!vault) return;
+      const s = await vault.createFamily(args);
+      await readInfo(vault);
+      // Stays on the setup screens (fingerprint step) until enter() is called.
+      pending.current = s;
+      setSession(s);
+    },
+    async unlockWithPassword(password) {
+      if (!vault) return {ok: false, wrong: 0, erased: false};
+      const r = await vault.unlockWithPassword(password);
+      if (r.ok) open(r.session);
+      else if ('erased' in r && r.erased) setPhase('erased');
+      await readInfo(vault).catch(() => undefined);
+      return r;
+    },
+    async unlockWithPasskey() {
+      if (!vault) return {ok: false, passkey: 'unsupported'};
+      const r = await vault.unlockWithPasskey();
+      if (r.ok) open(r.session);
+      return r;
+    },
+    lock,
+    async erase() {
+      session?.close();
+      setSession(null);
+      await vault?.erase();
+      // Reopen an empty database so setup can start again.
+      const v = await Vault.open(await openKV());
+      setVault(v);
+      await readInfo(v);
+      setPhase('new');
+    },
+    async refresh() {
+      if (vault) await readInfo(vault);
+    },
+    enter() {
+      pending.current = null;
+      setPhase('open');
+    },
+  };
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function useVault(): VaultApi {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useVault outside VaultProvider');
+  return v;
+}

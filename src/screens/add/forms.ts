@@ -1,5 +1,5 @@
 import type {DraftRecord, Item, ItemType} from '../../logic/types';
-import {BANKS} from '../../data/fakeFamily';
+import {BANKS} from '../../data/examples';
 
 export type FieldKind = 'text' | 'digits' | 'choice' | 'secret-pin' | 'secret-password' | 'secret-text';
 

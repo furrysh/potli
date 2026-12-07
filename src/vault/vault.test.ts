@@ -1,0 +1,116 @@
+// @vitest-environment node
+import {beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {cryptoReady} from '../crypto/sodium';
+import {deviceIdentity, newSecret} from '../crypto/keys';
+import type {Item} from '../logic/types';
+import {sealRecord} from './records';
+import {MemoryKV} from './storage';
+import {Vault} from './vault';
+
+const PW = 'lotus kettle rain mango';
+const fast = {memoryKiB: 1024, iterations: 1};
+let kv: MemoryKV;
+let vault: Vault;
+
+beforeAll(cryptoReady);
+beforeEach(async () => {
+  kv = new MemoryKV();
+  vault = await Vault.open(kv, fast);
+});
+
+const card = (ownerId: string, extra: Partial<Item> = {}): Item => ({
+  id: 'c1', type: 'card', title: 'Test card', ownerId, issuer: 'Test Bank', last4: '0000',
+  facts: [['Ends with', '0000']], secrets: [{label: 'PIN', value: '0000', kind: 'pin'}], ...extra,
+});
+
+async function newFamily() {
+  return vault.createFamily({name: 'Asha', relation: 'Mother', deviceName: "Asha's phone", password: PW});
+}
+
+describe('Vault', () => {
+  it('starts new, then locked after the family is made', async () => {
+    expect(await vault.state()).toBe('new');
+    const s = await newFamily();
+    expect(await vault.state()).toBe('locked');
+    expect(await vault.memberName()).toBe('Asha');
+    const {members} = await s.load();
+    expect(members).toEqual([{id: s.memberId, name: 'Asha', relation: 'Mother'}]);
+  });
+
+  it('stores nothing readable on the device', async () => {
+    const s = await newFamily();
+    await s.saveItem(card(s.memberId, {secrets: [{label: 'PIN', value: 'SECRET-PIN-7319', kind: 'pin'}]}));
+    const everything = JSON.stringify(await Promise.all((await kv.keys('')).map(k => kv.get(k))));
+    expect(everything).not.toContain('SECRET-PIN-7319');
+    expect(everything).not.toContain('Test Bank');
+    expect(everything).not.toContain(PW);
+  });
+
+  it('opens again with the right password and shows saved entries', async () => {
+    const s = await newFamily();
+    await s.saveItem(card(s.memberId));
+    s.close();
+    const r = await vault.unlockWithPassword('  Lotus Kettle Rain Mango ');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect((await r.session.load()).items.map(i => i.title)).toEqual(['Test card']);
+  });
+
+  it('warns, then erases after 3 wrong passwords; a right one resets the count', async () => {
+    (await newFamily()).close();
+    expect(await vault.unlockWithPassword('wrong one')).toEqual({ok: false, wrong: 1, erased: false});
+    expect((await vault.unlockWithPassword(PW)).ok).toBe(true);
+    expect(await vault.wrongPasswords()).toBe(0);
+    await vault.unlockWithPassword('wrong one');
+    expect(await vault.unlockWithPassword('wrong two')).toEqual({ok: false, wrong: 2, erased: false});
+    expect(await vault.unlockWithPassword('wrong three')).toEqual({ok: false, wrong: 3, erased: true});
+    expect(await vault.state()).toBe('new');
+    expect(await kv.keys('')).toEqual([]);
+  });
+
+  it('counts a wrong try even if the app is closed during the check', async () => {
+    (await newFamily()).close();
+    await kv.set('wrongPasswords', 2); // as if two tries were made, then the app was killed
+    expect(await vault.unlockWithPassword('wrong')).toMatchObject({erased: true});
+  });
+
+  it('refuses a change by someone who is not the owner or caretaker', async () => {
+    const s = await newFamily();
+    await expect(s.saveItem(card('someone-else'))).rejects.toThrow(/owner or caretaker/);
+    await s.saveItem(card(s.memberId));
+    // Handing it to someone else is allowed for the owner; after that the old owner cannot change it back.
+    await s.saveItem(card('dad'));
+    await expect(s.saveItem(card(s.memberId))).rejects.toThrow();
+  });
+
+  it('caretakers can look after a managed member’s entries', async () => {
+    const s = await newFamily();
+    await s.saveItem(card('grandpa', {caretakerId: s.memberId}));
+    await s.saveItem(card('grandpa', {caretakerId: s.memberId, title: 'Renamed'}));
+    expect((await s.load()).items[0].title).toBe('Renamed');
+  });
+
+  it('refuses entries signed by a device that is not in the family list', async () => {
+    const s = await newFamily();
+    const stranger = deviceIdentity(newSecret());
+    // A stranger who somehow had the family key still cannot get an entry accepted.
+    const env = sealRecord({kind: 'item', id: 'x1', version: 1, body: card(s.memberId, {id: 'x1'}), recordKey: new Uint8Array(32), blindKey: new Uint8Array(32), device: stranger});
+    await kv.set('rec:x1', env);
+    const r = await s.load();
+    expect(r.refused).toBe(1);
+    expect(r.items).toHaveLength(0);
+  });
+
+  it('refuses a tampered entry', async () => {
+    const s = await newFamily();
+    await s.saveItem(card(s.memberId));
+    const env = (await kv.get<Record<string, unknown>>('rec:c1'))!;
+    await kv.set('rec:c1', {...env, version: 7});
+    expect((await s.load()).refused).toBe(1);
+  });
+
+  it('cannot be used after locking', async () => {
+    const s = await newFamily();
+    s.close();
+    await expect(s.load()).rejects.toThrow(/locked/);
+  });
+});

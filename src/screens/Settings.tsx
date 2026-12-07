@@ -9,24 +9,47 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Icon} from '@astryxdesign/core/Icon';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
-import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon, SparklesIcon} from '@heroicons/react/24/outline';
+import {memberName} from '../app/family';
 import {Screen} from '../components/Screen';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {checkFamilyCopy} from '../logic/rollback';
+import {useVault} from '../app/vault';
+import {exampleItems} from '../data/examples';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {passkeysAvailable} from '../crypto/passkey';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {useLook, type LookMode} from '../app/look';
 
 declare const __BUILD_ID__: string;
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 export function Settings() {
   const nav = useNav();
-  const {familyCopy, lastSeenCopy, items, injectFakeDevice} = useStore();
-  const [update, setUpdate] = useState<'none' | 'offered' | 'later'>('none');
-  const [olderCopy, setOlderCopy] = useState<number | null>(null);
+  const v = useVault();
+  const {items, me, saveItem, moveToBin} = useStore();
+  const [fingerprint, setFingerprint] = useState<'idle' | 'busy' | 'failed' | 'cancelled'>('idle');
+  const [isErasing, setErasing] = useState(false);
+  const [isAddingExamples, setAddingExamples] = useState(false);
   const look = useLook();
   const binCount = items.filter(i => i.inBin).length;
+  const examples = items.filter(i => i.id.startsWith('example-') && !i.inBin);
+
+  const turnOnFingerprint = async () => {
+    if (!v.session || !v.vault) return;
+    setFingerprint('busy');
+    const r = await v.session.addPasskey(v.vault, memberName(me));
+    if (r.ok) {
+      await v.refresh();
+      setFingerprint('idle');
+    } else setFingerprint(r.reason === 'cancelled' ? 'cancelled' : 'failed');
+  };
+
+  const addExamples = async () => {
+    setAddingExamples(true);
+    for (const ex of exampleItems(me)) if (!items.some(i => i.id === ex.id)) await saveItem(ex);
+    setAddingExamples(false);
+  };
 
   return (
     <Screen title="Settings">
@@ -57,6 +80,21 @@ export function Settings() {
 
       <Divider />
       <VStack gap={3}>
+        <Heading level={2}>Fingerprint unlock</Heading>
+        {v.hasPasskey ? (
+          <Banner status="success" icon={<Icon icon={FingerPrintIcon} />} title="On. Potli opens with your fingerprint or face." />
+        ) : (
+          <>
+            <Text color="secondary">Off. Potli asks for your password each time. Fingerprint is safer and quicker.</Text>
+            {fingerprint === 'failed' && <Banner status="info" title="This phone or browser cannot use fingerprint unlock for Potli." />}
+            {fingerprint === 'cancelled' && <Banner status="info" title="Fingerprint was cancelled. You can try again." />}
+            {passkeysAvailable() && <Button label="Turn on fingerprint unlock" variant="primary" size="lg" width="100%" isLoading={fingerprint === 'busy'} onClick={turnOnFingerprint} />}
+          </>
+        )}
+      </VStack>
+
+      <Divider />
+      <VStack gap={3}>
         <Heading level={2}>How Potli looks</Heading>
         <SegmentedControl label="How Potli looks" size="lg" layout="fill" value={look.mode} onChange={v => look.setMode(v as LookMode)}>
           <SegmentedControlItem value="light" label="Light" icon={<Icon icon={SunIcon} />} />
@@ -70,19 +108,18 @@ export function Settings() {
         <Heading level={2}>Family copy in Google Drive</Heading>
         <MetadataList>
           <MetadataListItem label="Status" icon={<Icon icon={CloudIcon} />}>
-            <Text size="lg">Up to date (practice: Drive is not connected)</Text>
-          </MetadataListItem>
-          <MetadataListItem label="Copy number">
-            <Text size="lg">{familyCopy}</Text>
+            <Text size="lg">Not connected yet. Everything is kept locked on this phone only.</Text>
           </MetadataListItem>
         </MetadataList>
-        {olderCopy !== null && (
-          <Banner
-            status="warning"
-            title={`An older family copy (number ${olderCopy}) was found in Google Drive and ignored.`}
-            description={`This phone has already seen copy ${lastSeenCopy}. Someone may have put an old copy back, or the copy was damaged. Nothing on this phone changed.`}
-          />
-        )}
+        <Text type="supporting" color="secondary">Sharing with the family through Google Drive comes in the next update.</Text>
+      </VStack>
+
+      <Divider />
+      <VStack gap={3}>
+        <Heading level={2}>Try Potli with examples</Heading>
+        <Text color="secondary">Adds made-up cards, logins, accounts and policies so you can see how Potli works. Never type real PINs in this test version.</Text>
+        <Button label="Add made-up examples" size="lg" width="100%" icon={<Icon icon={SparklesIcon} />} isLoading={isAddingExamples} onClick={addExamples} />
+        {examples.length > 0 && <Button label={`Move the ${examples.length} examples to the Bin`} variant="ghost" size="lg" width="100%" onClick={() => examples.forEach(e => moveToBin(e.id))} />}
       </VStack>
 
       <Divider />
@@ -90,50 +127,31 @@ export function Settings() {
         <Heading level={2}>App version</Heading>
         <MetadataList>
           <MetadataListItem label="Version">
-            <Text size="lg">{APP_VERSION} (practice)</Text>
+            <Text size="lg">{APP_VERSION} (test version)</Text>
           </MetadataListItem>
           <MetadataListItem label="Fingerprint">
             <Text size="lg" hasTabularNumbers>{__BUILD_ID__}</Text>
           </MetadataListItem>
         </MetadataList>
-        <Text type="supporting" color="secondary">
-          In the working version this is checked against the fingerprint Furrysh publishes for each release, so a changed website shows a warning here.
-        </Text>
-        {update === 'offered' ? (
-          <Banner
-            status="info"
-            title="New version 0.1.1 is ready. Install it?"
-            description="Only install if you expected an update. Its fingerprint matches the published release."
-            endContent={<Button label="Later" onClick={() => setUpdate('later')} />}
-          />
-        ) : (
-          <Button label="Check for a new version" size="lg" width="100%" onClick={() => setUpdate('offered')} />
-        )}
       </VStack>
 
       <Divider />
       <VStack gap={3}>
-        <Heading level={2}>Safety checks (practice)</Heading>
-        <Text color="secondary">Try what Potli does when someone tampers with the family copy in Google Drive.</Text>
-        <Button
-          label="Pretend Drive has an older copy"
-          size="lg"
-          width="100%"
-          onClick={() => {
-            const old = familyCopy - 7;
-            if (checkFamilyCopy(lastSeenCopy, old) === 'older') setOlderCopy(old);
-          }}
-        />
-        <Button
-          label="Pretend someone sneaks in a laptop"
-          size="lg"
-          width="100%"
-          onClick={() => {
-            injectFakeDevice();
-            nav.go({name: 'family'});
-          }}
-        />
+        <Heading level={2}>Erase Potli from this phone</Heading>
+        <Text color="secondary">Removes everything Potli keeps on this phone. Until family sharing is ready, there is no other copy.</Text>
+        <Button label="Erase Potli from this phone" variant="destructive" size="lg" width="100%" onClick={() => setErasing(true)} />
       </VStack>
+      {isErasing && (
+        <AlertDialog
+          isOpen
+          onOpenChange={o => !o && setErasing(false)}
+          title="Erase Potli from this phone?"
+          description="Everything Potli keeps on this phone is removed for good. This cannot be undone."
+          actionLabel="Erase everything"
+          cancelLabel="Keep it"
+          onAction={() => void v.erase()}
+        />
+      )}
     </Screen>
   );
 }

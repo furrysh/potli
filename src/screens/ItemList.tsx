@@ -9,12 +9,11 @@ import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
 import {CATEGORY_TITLE, CATEGORY_TYPES, ItemRow} from '../components/itemMeta';
-import {ME, members} from '../data/fakeFamily';
 
 export function ItemList({category}: {category: Category}) {
   const nav = useNav();
   const del = useDeleteWithUndo();
-  const {items} = useStore();
+  const {items, me: ME, members} = useStore();
   const shown = items.filter(i => !i.inBin && CATEGORY_TYPES[category].includes(i.type));
   return (
     <Screen title={CATEGORY_TITLE[category]} loadingKey={`list-${category}`}>

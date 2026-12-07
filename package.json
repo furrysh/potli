@@ -17,6 +17,8 @@
     "@fontsource/mukta": "5.3.1",
     "@heroicons/react": "2.2.0",
     "@testing-library/react": "16.3.3",
+    "hash-wasm": "4.13.0",
+    "libsodium-wrappers": "0.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -26,6 +28,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "fake-indexeddb": "6.2.9",
     "jsdom": "31.0.1",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",

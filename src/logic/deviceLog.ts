@@ -1,39 +1,79 @@
-import {mockHash} from './hash';
+import {deviceIdFor, sign, verify, type DeviceIdentity} from '../crypto/keys';
+import {b64, canonical, fromB64, hash} from '../crypto/sodium';
 import type {DeviceEntry} from './types';
 
-type NewEntry = Omit<DeviceEntry, 'index' | 'prevHash' | 'hash'>;
+export type NewEntry = Omit<DeviceEntry, 'index' | 'prevHash' | 'hash' | 'sig' | 'approvedBy'>;
 
-function entryHash(e: Omit<DeviceEntry, 'hash'>): string {
-  return mockHash(
-    [e.index, e.deviceId, e.deviceName, e.memberId, e.action, e.approvedBy ?? '-', e.checkedInPerson, e.prevHash, e.when].join('|'),
+const GENESIS = 'genesis';
+
+function entryHash(e: Omit<DeviceEntry, 'hash' | 'sig'>): string {
+  return b64(
+    hash(
+      canonical([
+        'potli/device-log/v1', e.index, e.deviceId, e.deviceName, e.memberId, e.action,
+        e.signPublicKey, e.boxPublicKey, e.approvedBy, e.checkedInPerson, e.prevHash, e.when,
+      ]),
+    ),
   );
 }
 
-export function appendEntry(log: DeviceEntry[], e: NewEntry): DeviceEntry[] {
-  const prevHash = log.length ? log[log.length - 1].hash : 'genesis';
-  const partial = {...e, index: log.length, prevHash};
-  return [...log, {...partial, hash: entryHash(partial)}];
+/**
+ * Adds a signed entry. `signer` is the existing family device approving it;
+ * for the very first device of a family it is that device itself.
+ */
+export function appendEntry(log: DeviceEntry[], e: NewEntry, signer: DeviceIdentity): DeviceEntry[] {
+  const prevHash = log.length ? log[log.length - 1].hash : GENESIS;
+  const partial = {...e, index: log.length, prevHash, approvedBy: log.length ? signer.deviceId : null};
+  const h = entryHash(partial);
+  return [...log, {...partial, hash: h, sig: sign(fromB64(h), signer)}];
 }
 
+export interface ActiveDevice {
+  deviceId: string;
+  deviceName: string;
+  memberId: string;
+  signPublicKey: string;
+  boxPublicKey: string;
+}
+
+export type LogCheck = {ok: true; active: Map<string, ActiveDevice>} | {ok: false; badIndex: number; active: Map<string, ActiveDevice>};
+
 /**
- * Review F4: every entry must chain to the one before and be approved by a
- * device that is in the family at that point. Only the first entry may have
- * no approver. (Real app: approvedBy is an Ed25519 signature check.)
+ * Review F4: every entry must chain to the one before and carry a valid
+ * signature from a device that was in the family at that point. Only the first
+ * entry may sign itself. Someone who can write to the shared Drive folder but
+ * holds no family device cannot add a device. `active` holds the devices
+ * trusted up to the first bad entry.
  */
-export function verifyDeviceLog(log: DeviceEntry[]): {ok: true} | {ok: false; badIndex: number} {
-  const active = new Set<string>();
+export function verifyDeviceLog(log: DeviceEntry[]): LogCheck {
+  const active = new Map<string, ActiveDevice>();
   for (let i = 0; i < log.length; i++) {
     const e = log[i];
-    const expectedPrev = i === 0 ? 'genesis' : log[i - 1].hash;
-    const {hash, ...rest} = e;
-    if (e.index !== i || e.prevHash !== expectedPrev || entryHash(rest) !== hash) return {ok: false, badIndex: i};
-    if (i === 0) {
-      if (e.approvedBy !== null || e.action !== 'add') return {ok: false, badIndex: i};
-    } else if (e.approvedBy === null || !active.has(e.approvedBy)) {
-      return {ok: false, badIndex: i};
+    const bad = {ok: false as const, badIndex: i, active};
+    const expectedPrev = i === 0 ? GENESIS : log[i - 1].hash;
+    const {hash: h, sig, ...rest} = e;
+    if (e.index !== i || e.prevHash !== expectedPrev || entryHash(rest) !== h) return bad;
+    let signerKey: string;
+    try {
+      if (deviceIdFor(fromB64(e.signPublicKey)) !== e.deviceId) return bad;
+      if (i === 0) {
+        if (e.approvedBy !== null || e.action !== 'add') return bad;
+        signerKey = e.signPublicKey;
+      } else {
+        const approver = e.approvedBy === null ? undefined : active.get(e.approvedBy);
+        if (!approver) return bad;
+        signerKey = approver.signPublicKey;
+      }
+      if (!verify(fromB64(sig), fromB64(h), fromB64(signerKey))) return bad;
+    } catch {
+      return bad;
     }
-    if (e.action === 'add') active.add(e.deviceId);
-    else active.delete(e.deviceId);
+    if (e.action === 'add') {
+      if (active.has(e.deviceId)) return bad;
+      active.set(e.deviceId, {deviceId: e.deviceId, deviceName: e.deviceName, memberId: e.memberId, signPublicKey: e.signPublicKey, boxPublicKey: e.boxPublicKey});
+    } else {
+      active.delete(e.deviceId);
+    }
   }
-  return {ok: true};
+  return {ok: true, active};
 }
