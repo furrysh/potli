@@ -10,6 +10,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {ArrowLeftIcon, LockClosedIcon} from '@heroicons/react/24/outline';
 import {useNav} from '../app/nav';
 import {useLock} from '../app/lock';
+import {RowsSkeleton, useFirstOpen} from './Loading';
 
 export const CONTENT_WIDTH = 640;
 
@@ -17,8 +18,9 @@ export const CONTENT_WIDTH = 640;
  * Every screen: a big Back button in the same place (top left), the title,
  * and Lock always in the top right. One task per screen.
  */
-export function Screen({title, children}: {title: string; children: ReactNode}) {
+export function Screen({title, children, loadingKey, skeleton}: {title: string; children: ReactNode; loadingKey?: string; skeleton?: ReactNode}) {
   const nav = useNav();
+  const isLoading = useFirstOpen(loadingKey ?? title, loadingKey ? 450 : 0);
   const {lock} = useLock();
   return (
     <Layout
@@ -47,7 +49,7 @@ export function Screen({title, children}: {title: string; children: ReactNode}) 
       content={
         <LayoutContent role="main" padding={4}>
           <VStack gap={6} paddingBlockEnd={10}>
-            {children}
+            {loadingKey && isLoading ? (skeleton ?? <RowsSkeleton />) : children}
           </VStack>
         </LayoutContent>
       }

@@ -10,6 +10,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 import {DevicePhoneMobileIcon, ComputerDesktopIcon, PlusIcon, ShieldCheckIcon, ShieldExclamationIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {useNav} from '../app/nav';
@@ -21,9 +22,13 @@ export function Family() {
   const {devices, deviceLog, removeDevice} = useStore();
   const check = useDeviceLogCheck();
   const [removing, setRemoving] = useState<Device | null>(null);
+  // Swipe left on a phone to remove it; the button on the row does the same.
+  const swipe = createSwipe({
+    trailing: [{id: 'remove', label: 'Remove', variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.id === itemKey) ?? null)}],
+  });
 
   return (
-    <Screen title="Family and phones">
+    <Screen title="Family and phones" loadingKey="family">
       {check.ok ? (
         <Banner status="success" icon={<Icon icon={ShieldCheckIcon} />} title="Every phone here was added by a family member, in person." />
       ) : (
@@ -51,6 +56,7 @@ export function Family() {
                   <ListItem
                     key={d.id}
                     itemKey={d.id}
+                    swipe={d.id === 'iphone' ? undefined : swipe}
                     startContent={<Icon icon={d.kind === 'Laptop' ? ComputerDesktopIcon : DevicePhoneMobileIcon} size="lg" />}
                     label={<Text size="lg">{d.name}</Text>}
                     description={`${d.kind} · used ${d.lastUsed}`}
@@ -58,7 +64,7 @@ export function Family() {
                       d.memberId === ME && d.id === 'iphone' ? (
                         <Text type="supporting">This phone</Text>
                       ) : (
-                        <Button label="Remove lost phone" variant="destructive" onClick={() => setRemoving(d)} />
+                        <Button label="Remove" variant="destructive" onClick={() => setRemoving(d)} />
                       )
                     }
                   />

@@ -1,5 +1,8 @@
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {ListItem} from '@astryxdesign/core/List';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {useMemo} from 'react';
+import {EyeIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Text} from '@astryxdesign/core/Text';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
@@ -45,10 +48,24 @@ export function ItemBadge({item}: {item: Item}) {
   return <Avatar name={who} size="lg" shape="rounded" tooltip={false} />;
 }
 
-export function ItemRow({item, onOpen}: {item: Item; onOpen: () => void}) {
+/**
+ * Swipe is a shortcut for people who like it (Kshitij, 7 Dec): swipe right to
+ * open, left to delete. Every swipe action also has a plain button on the
+ * item's own screen, so parents never need to swipe.
+ */
+export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => void; onDelete?: () => void}) {
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        leading: [{id: 'open', label: 'Open', icon: <Icon icon={EyeIcon} />, variant: 'accent', onActivate: onOpen}],
+        trailing: onDelete ? [{id: 'delete', label: 'Delete', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: onDelete}] : [],
+      }),
+    [onOpen, onDelete],
+  );
   return (
     <ListItem
       itemKey={item.id}
+      swipe={swipe}
       label={<Text size="lg" weight="semibold">{itemName(item)}</Text>}
       description={TYPE_LABEL[item.type]}
       startContent={<ItemBadge item={item} />}

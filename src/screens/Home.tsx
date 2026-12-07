@@ -24,6 +24,8 @@ import {
 } from '@heroicons/react/24/outline';
 import type {ComponentType, SVGProps} from 'react';
 import {Screen} from '../components/Screen';
+import {HomeSkeleton} from '../components/Loading';
+import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
 import {CATEGORY_TITLE, ItemRow, searchItems} from '../components/itemMeta';
@@ -37,12 +39,13 @@ const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGEleme
 
 export function Home() {
   const nav = useNav();
+  const del = useDeleteWithUndo();
   const {items, notices, dismissNotice} = useStore();
   const [query, setQuery] = useState('');
   const results = searchItems(items, query);
 
   return (
-    <Screen title="Potli">
+    <Screen title="Potli" loadingKey="home" skeleton={<HomeSkeleton />}>
       {notices.map(n => (
         <Banner key={n} status="info" title={n} description="Added by a family member, checked in person." isDismissable onDismiss={() => dismissNotice(n)} />
       ))}
@@ -60,7 +63,7 @@ export function Home() {
         results.length ? (
           <List hasDividers density="spacious" header={<Text type="label">{results.length} found</Text>}>
             {results.map(i => (
-              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} />
+              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={() => del(i)} />
             ))}
           </List>
         ) : (

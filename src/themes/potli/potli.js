@@ -375,6 +375,14 @@ export const potliTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "base": {
+        "transitionProperty": "transform, background-color, box-shadow",
+        "transitionDuration": "var(--duration-fast)",
+        "transitionTimingFunction": "var(--ease-standard)",
+        ":active": {
+          "transform": "scale(0.96)"
+        }
       }
     },
     "badge": {
@@ -558,6 +566,16 @@ export const potliTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "clickable-card": {
+      "base": {
+        "transitionProperty": "transform, box-shadow",
+        "transitionDuration": "var(--duration-fast)",
+        "transitionTimingFunction": "var(--ease-standard)",
+        ":active": {
+          "transform": "scale(0.97)"
+        }
       }
     }
   },

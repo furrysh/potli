@@ -37,4 +37,27 @@ export const potliTheme = defineTheme({
     '--size-element-md': '52px',
     '--size-element-lg': '60px',
   },
+  /**
+   * Press feedback for touch: buttons and big tiles shrink slightly under the
+   * finger and spring back, so every tap visibly "lands" (Kshitij, 7 Dec).
+   * Reduced-motion users get no movement (see the @media rule in theme CSS output).
+   */
+  components: {
+    button: {
+      base: {
+        transitionProperty: 'transform, background-color, box-shadow',
+        transitionDuration: 'var(--duration-fast)',
+        transitionTimingFunction: 'var(--ease-standard)',
+        ':active': {transform: 'scale(0.96)'},
+      },
+    },
+    'clickable-card': {
+      base: {
+        transitionProperty: 'transform, box-shadow',
+        transitionDuration: 'var(--duration-fast)',
+        transitionTimingFunction: 'var(--ease-standard)',
+        ':active': {transform: 'scale(0.97)'},
+      },
+    },
+  },
 });

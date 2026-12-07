@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
 import {createAutoLock} from '../logic/autoLock';
+import {forgetOpenedScreens} from '../components/Loading';
 
 export const IDLE_LOCK_MS = 60_000;
 
@@ -17,7 +18,10 @@ const Ctx = createContext<Lock | null>(null);
  */
 export function LockProvider({children}: {children: ReactNode}) {
   const [isLocked, setLocked] = useState(true);
-  const lock = useCallback(() => setLocked(true), []);
+  const lock = useCallback(() => {
+    forgetOpenedScreens();
+    setLocked(true);
+  }, []);
   const unlock = useCallback(() => setLocked(false), []);
 
   useEffect(() => {

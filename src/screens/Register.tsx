@@ -49,7 +49,7 @@ export function Register() {
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
 
   return (
-    <Screen title="Family register">
+    <Screen title="Family register" loadingKey="register">
       <Text color="secondary">Everything the family owns, in one list. Secrets stay hidden here.</Text>
       {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
 
