@@ -1,3 +1,4 @@
+import {Layout} from '@astryxdesign/core/Layout';
 import {useState} from 'react';
 import {Center} from '@astryxdesign/core/Center';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -35,6 +36,7 @@ export function LockScreen() {
   };
 
   return (
+    <Layout height="auto">
     <Center minHeight="100dvh" padding={6}>
       <VStack gap={6} hAlign="center" maxWidth={440} width="100%">
         <img src="brand/potli-mark.svg" alt="Potli" width={140} height={140} />
@@ -88,5 +90,6 @@ export function LockScreen() {
         <Badge variant="yellow" label="Practice copy: made-up data only" />
       </VStack>
     </Center>
+    </Layout>
   );
 }

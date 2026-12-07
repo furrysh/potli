@@ -156,7 +156,7 @@ export const potliTheme = {
     "--color-success-muted": "light-dark(#bce0bb, #90ca903D)",
     "--color-error-muted": "light-dark(#ffc4be, #ff98903D)",
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
-    "--color-border": "light-dark(#00000014, #ffffff1a)",
+    "--color-border": "light-dark(#EADBC8, #3A2E24)",
     "--color-border-emphasized": "light-dark(#dbd3cb, #605043)",
     "--color-border-control": "light-dark(#978573, #8a7867)",
     "--color-skeleton": "light-dark(#dbd3cb, #605043)",
@@ -225,10 +225,12 @@ export const potliTheme = {
     "--size-element-lg": "60px"
   },
   localTokens: {
-    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"
+    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
+    "--potli-icon-chip": "light-dark(#FFE3C7, #3A2A1C)"
   },
   __localTokenOwners: {
-    "--astryx-theme-neutral-color-status-fill-accent": "neutral"
+    "--astryx-theme-neutral-color-status-fill-accent": "neutral",
+    "--potli-icon-chip": "potli"
   },
   __localTokenLineage: ["neutral","potli"],
   components: {
@@ -568,6 +570,23 @@ export const potliTheme = {
         "padding": "var(--spacing-3)"
       }
     },
+    "layout": {
+      "base": {
+        "backgroundColor": "var(--color-background-body)",
+        "minHeight": "100dvh",
+        "boxSizing": "border-box",
+        "paddingTop": "env(safe-area-inset-top, 0px)",
+        "paddingBottom": "env(safe-area-inset-bottom, 0px)",
+        "paddingLeft": "env(safe-area-inset-left, 0px)",
+        "paddingRight": "env(safe-area-inset-right, 0px)"
+      }
+    },
+    "nav-icon": {
+      "base": {
+        "backgroundColor": "var(--potli-icon-chip)",
+        "color": "var(--color-text-accent)"
+      }
+    },
     "clickable-card": {
       "base": {
         "transitionProperty": "transform, box-shadow",
@@ -617,6 +636,48 @@ export const potliTheme = {
               "base": 16,
               "ratio": 1.1736
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "motion": "reduce"
+        },
+        "value": {
+          "components": {
+            "button": {
+              "base": {
+                "transitionProperty": "background-color",
+                ":active": {
+                  "transform": "none"
+                }
+              }
+            },
+            "clickable-card": {
+              "base": {
+                "transitionProperty": "box-shadow",
+                ":active": {
+                  "transform": "none"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "when": {
+          "contrast": "more"
+        },
+        "value": {
+          "tokens": {
+            "--color-border": [
+              "#8A7867",
+              "#B8A796"
+            ],
+            "--color-text-secondary": [
+              "#2E2A26",
+              "#F0E6DA"
+            ]
           }
         }
       }

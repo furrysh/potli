@@ -48,7 +48,7 @@ export function Family() {
             <ListItem
               startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
               label={<Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>}
-              description={m.caretakerId ? `No phone. ${memberName(m.caretakerId)} looks after ${m.name}'s things.` : m.relation}
+              description={m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation}
             />
             {mine.length > 0 && (
               <List hasDividers density="spacious">
@@ -59,7 +59,7 @@ export function Family() {
                     swipe={d.id === 'iphone' ? undefined : swipe}
                     startContent={<Icon icon={d.kind === 'Laptop' ? ComputerDesktopIcon : DevicePhoneMobileIcon} size="lg" />}
                     label={<Text size="lg">{d.name}</Text>}
-                    description={`${d.kind} · used ${d.lastUsed}`}
+                    description={`Used ${d.lastUsed.toLowerCase()}`}
                     endContent={
                       d.memberId === ME && d.id === 'iphone' ? (
                         <Text type="supporting">This phone</Text>

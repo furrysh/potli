@@ -1,4 +1,6 @@
 import {VStack} from '@astryxdesign/core/VStack';
+import {Icon} from '@astryxdesign/core/Icon';
+import {ChevronRightIcon} from '@heroicons/react/24/outline';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -79,10 +81,13 @@ export function Register() {
                     itemKey={i.id}
                     startContent={<ItemBadge item={i} />}
                     label={<Text size="lg" weight="semibold">{i.title}</Text>}
-                    description={<Text type="supporting" color="secondary">{where ? `Kept in: ${where}` : nominee ? `Nominee: ${nominee}` : TYPE_LABEL[i.type]}</Text>}
-                    endContent={
-                      nominee === 'Not added' ? <Badge variant="warning" label="No nominee" /> : i.dueSoon ? <Badge variant="info" label={i.dueSoon} /> : undefined
+                    description={
+                      <VStack gap={1} hAlign="start">
+                        <Text type="supporting" color="secondary">{where ? `Kept in: ${where}` : nominee ? `Nominee: ${nominee}` : TYPE_LABEL[i.type]}</Text>
+                        {nominee === 'Not added' ? <Badge variant="warning" label="No nominee" /> : i.dueSoon ? <Badge variant="info" label={i.dueSoon} /> : null}
+                      </VStack>
                     }
+                    endContent={<Icon icon={ChevronRightIcon} color="secondary" />}
                     onClick={() => nav.go({name: 'item', id: i.id})}
                   />
                 );

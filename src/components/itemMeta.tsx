@@ -1,4 +1,4 @@
-import {Avatar} from '@astryxdesign/core/Avatar';
+import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {ListItem} from '@astryxdesign/core/List';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 import {useMemo} from 'react';
@@ -6,7 +6,19 @@ import {EyeIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Text} from '@astryxdesign/core/Text';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ChevronRightIcon} from '@heroicons/react/24/outline';
+import {
+  ChevronRightIcon,
+  CreditCardIcon,
+  DevicePhoneMobileIcon,
+  GlobeAltIcon,
+  BuildingLibraryIcon,
+  ChartBarIcon,
+  HeartIcon,
+  BanknotesIcon,
+  HomeModernIcon,
+  DocumentTextIcon,
+} from '@heroicons/react/24/outline';
+import type {ComponentType, SVGProps} from 'react';
 import type {Item, ItemType} from '../logic/types';
 import type {Category} from '../app/nav';
 import {possessive} from '../data/fakeFamily';
@@ -42,10 +54,21 @@ export function itemName(item: Item): string {
   return `${possessive(item.ownerId)} ${item.title}`;
 }
 
-/** A coloured initials badge stands in for bank logos in the mock-up. */
+export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>> = {
+  card: CreditCardIcon,
+  upi: DevicePhoneMobileIcon,
+  login: GlobeAltIcon,
+  bank: BuildingLibraryIcon,
+  demat: ChartBarIcon,
+  insurance: HeartIcon,
+  investment: BanknotesIcon,
+  loan: HomeModernIcon,
+  document: DocumentTextIcon,
+};
+
+/** A round icon chip says what kind of thing it is at a glance (no fake bank logos). */
 export function ItemBadge({item}: {item: Item}) {
-  const who = item.issuer ?? item.site ?? item.title;
-  return <Avatar name={who} size="lg" shape="rounded" tooltip={false} />;
+  return <NavIcon icon={<Icon icon={TYPE_ICON[item.type]} size="lg" />} />;
 }
 
 /**

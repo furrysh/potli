@@ -234,7 +234,7 @@
     --color-success-muted: light-dark(#bce0bb, #90ca903D);
     --color-error-muted: light-dark(#ffc4be, #ff98903D);
     --color-warning-muted: light-dark(#fae19e, #e2b6233D);
-    --color-border: light-dark(#00000014, #ffffff1a);
+    --color-border: light-dark(#EADBC8, #3A2E24);
     --color-border-emphasized: light-dark(#dbd3cb, #605043);
     --color-border-control: light-dark(#978573, #8a7867);
     --color-skeleton: light-dark(#dbd3cb, #605043);
@@ -311,6 +311,7 @@
     --color-border-error: var(--color-text-error);
     --duration-exit: var(--duration-fast);
     --astryx-theme-neutral-color-status-fill-accent: light-dark(#0074e2, #6d9cfe);
+    --potli-icon-chip: light-dark(#FFE3C7, #3A2A1C);
   }
 
   :scope {
@@ -1528,6 +1529,21 @@
     --astryx-section-padding: var(--spacing-3);
   }
 
+  .astryx-layout {
+    background-color: var(--color-background-body);
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .astryx-nav-icon {
+    background-color: var(--potli-icon-chip);
+    color: var(--color-text-accent);
+  }
+
   .astryx-clickable-card {
     transition-property: transform, box-shadow;
     transition-duration: var(--duration-fast);
@@ -1675,6 +1691,51 @@
     --font-family-body: Mukta, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-family-heading: Mukta, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-family-code: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @scope ([data-astryx-theme="potli"]) to ([data-astryx-theme]) {
+    .astryx-button {
+    transition-property: background-color;
+  }
+
+    @media not all and (pointer: coarse) {
+  .astryx-button:active {
+    transform: none;
+  }
+  }
+
+    @media (pointer: coarse) {
+  .astryx-button:is([data-astryx-press="on"], [data-astryx-press="on"] :where(:not([data-astryx-pressable], [data-astryx-press="on"] [data-astryx-pressable] *)), :where(:not([data-astryx-pressable])):has([data-astryx-press="on"])) {
+    transform: none;
+  }
+  }
+
+    .astryx-clickable-card {
+    transition-property: box-shadow;
+  }
+
+    @media not all and (pointer: coarse) {
+  .astryx-clickable-card:active {
+    transform: none;
+  }
+  }
+
+    @media (pointer: coarse) {
+  .astryx-clickable-card:is([data-astryx-press="on"], [data-astryx-press="on"] :where(:not([data-astryx-pressable], [data-astryx-press="on"] [data-astryx-pressable] *)), :where(:not([data-astryx-pressable])):has([data-astryx-press="on"])) {
+    transform: none;
+  }
+  }
+  }
+}
+
+@media (prefers-contrast: more) {
+  @scope ([data-astryx-theme="potli"]) to ([data-astryx-theme]) {
+    :scope:where([data-astryx-theme]) {
+    --color-border: light-dark(#8A7867, #B8A796);
+    --color-text-secondary: light-dark(#2E2A26, #F0E6DA);
   }
   }
 }

@@ -7,6 +7,8 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {Icon} from '@astryxdesign/core/Icon';
+import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {StackItem} from '@astryxdesign/core/Stack';
 import {Button} from '@astryxdesign/core/Button';
 import {Banner} from '@astryxdesign/core/Banner';
 import {List} from '@astryxdesign/core/List';
@@ -21,6 +23,7 @@ import {
   UsersIcon,
   Cog6ToothIcon,
   ClipboardDocumentListIcon,
+  ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import type {ComponentType, SVGProps} from 'react';
 import {Screen} from '../components/Screen';
@@ -79,7 +82,7 @@ export function Home() {
             {TILES.map(t => (
               <ClickableCard key={t.category} label={CATEGORY_TITLE[t.category]} onClick={() => nav.go({name: 'list', category: t.category})} padding={4} elevation="low" height="100%">
                 <VStack gap={2}>
-                  <Icon icon={t.icon} size="lg" color="accent" />
+                  <NavIcon icon={<Icon icon={t.icon} size="lg" />} />
                   <Heading level={3}>{CATEGORY_TITLE[t.category]}</Heading>
                   <Text type="supporting" color="secondary">
                     {t.hint}
@@ -90,13 +93,16 @@ export function Home() {
           </Grid>
           <ClickableCard label="Family register" onClick={() => nav.go({name: 'register'})} padding={4} elevation="low">
             <HStack gap={3} vAlign="center">
-              <Icon icon={ClipboardDocumentListIcon} size="lg" color="accent" />
+              <NavIcon icon={<Icon icon={ClipboardDocumentListIcon} size="lg" />} />
+              <StackItem size="fill">
               <VStack gap={1}>
-                <Heading level={2}>Family register</Heading>
+                <Heading level={3}>Family register</Heading>
                 <Text type="supporting" color="secondary">
                   What everyone owns, the nominees, and where papers are kept
                 </Text>
               </VStack>
+              </StackItem>
+              <Icon icon={ChevronRightIcon} color="secondary" />
             </HStack>
           </ClickableCard>
           <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'add'})} />
