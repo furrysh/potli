@@ -29,7 +29,7 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
-        <LayoutHeader padding={3}>
+        <LayoutHeader padding={3} role="banner">
           <VStack gap={2}>
             <HStack gap={2} vAlign="center">
               {nav.canGoBack ? (
@@ -50,7 +50,7 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
             </HStack>
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Heading level={1}>{title}</Heading>
-              <Badge variant="yellow" label="Practice copy" />
+              <Badge variant="yellow" label="Test version" />
             </HStack>
           </VStack>
         </LayoutHeader>

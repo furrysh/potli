@@ -22,7 +22,7 @@ import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
 import {ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
-import {members, memberName, ME} from '../../data/fakeFamily';
+import {memberName} from '../../app/family';
 import {FORMS, toDraft, buildSecrets, type ExtraSecret, type Field} from './forms';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
@@ -80,9 +80,14 @@ const filled = (fields: Field[], d: Record<string, string>) =>
  * the duplicate check runs on it, so nobody types everything and is then told
  * it already exists. There is no "save anyway".
  */
+/** Random entry id: reveals nothing about the entry or when it was made. */
+function newId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function AddFlow() {
   const nav = useNav();
-  const {items, addItem, restore, moveToBin} = useStore();
+  const {items, addItem, restore, moveToBin, me: ME, members} = useStore();
   const showToast = useToast();
   const [step, setStep] = useState<Step>('type');
   const [type, setType] = useState<ItemType>('card');
@@ -98,7 +103,7 @@ export function AddFlow() {
   const prev = () => (step === 'type' ? nav.back() : setStep(STEPS[STEPS.indexOf(step) - 1]));
   const duplicate = step === 'identity' ? findDuplicate(toDraft(type, owner, d), items) : null;
 
-  const save = () => {
+  const save = async () => {
     const title = form.makeTitle(d) || TYPE_LABEL[type];
     const facts: Array<[string, string]> = [...form.identity, ...form.details]
       .filter(f => (d[f.key] ?? '').trim())
@@ -106,7 +111,7 @@ export function AddFlow() {
     const secrets = buildSecrets(form, d, extras);
     const item: Item = {
       ...toDraft(type, owner, d),
-      id: `new-${Date.now()}`,
+      id: newId(),
       title,
       ownerId: owner,
       caretakerId: members.find(m => m.id === owner)?.caretakerId,
@@ -114,7 +119,7 @@ export function AddFlow() {
       facts: d.nominee || !['bank', 'insurance', 'demat', 'investment'].includes(type) ? facts : [...facts, ['Nominee', 'Not added']],
       secrets,
     };
-    addItem(item);
+    if (!(await addItem(item))) return;
     setSaved(item);
     setD({});
     setExtras([]);

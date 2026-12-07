@@ -1,101 +1,121 @@
-import {canDelete} from '../logic/permissions';
-import {createContext, useCallback, useContext, useMemo, useState, type ReactNode} from 'react';
-import {appendEntry, verifyDeviceLog} from '../logic/deviceLog';
-import type {DeviceEntry, Item} from '../logic/types';
-import {initialDeviceLog, initialDevices, initialItems, ME, type Device} from '../data/fakeFamily';
+import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {canChange} from '../logic/permissions';
+import type {DeviceEntry, Item, Member} from '../logic/types';
+import type {ActiveDevice} from '../logic/deviceLog';
+import type {Session} from '../vault/vault';
+import {clearFamily, setFamily} from './family';
 
 /**
- * In-memory practice store. Nothing here is ever written to browser storage
- * (localStorage, IndexedDB): a reload starts fresh and locked.
+ * The unlocked family data, decrypted in memory only. Every change is locked
+ * and signed by this phone before it is written (src/vault). Locking unmounts
+ * this provider, so nothing decrypted outlives it (review F13).
  */
 interface Store {
+  me: string;
+  members: Member[];
   items: Item[];
-  devices: Device[];
+  devices: ActiveDevice[];
   deviceLog: DeviceEntry[];
+  thisDeviceId: string;
+  /** Index of the first phone-list entry that failed its signature check, if any (review F4). */
+  logProblem: number | null;
+  /** Problems the user should know about (refused entries, failed saves). */
   notices: string[];
-  familyCopy: number;
-  lastSeenCopy: number;
-  addItem(item: Item): void;
+  saveItem(item: Item): Promise<boolean>;
+  addItem(item: Item): Promise<boolean>;
   moveToBin(id: string): void;
   restore(id: string): void;
-  addDevice(d: Device): void;
-  removeDevice(id: string): void;
-  injectFakeDevice(): void;
+  saveMembers(members: Member[]): Promise<boolean>;
   dismissNotice(n: string): void;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-export function StoreProvider({children}: {children: ReactNode}) {
-  const [items, setItems] = useState(initialItems);
-  const [devices, setDevices] = useState(initialDevices);
-  const [deviceLog, setDeviceLog] = useState(initialDeviceLog);
+export function StoreProvider({session, children}: {session: Session; children: ReactNode}) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
   const [notices, setNotices] = useState<string[]>([]);
-  const [familyCopy, setFamilyCopy] = useState(128);
+  const [isLoaded, setLoaded] = useState(false);
+  const me = session.memberId;
+  const note = useCallback((n: string) => setNotices(ns => (ns.includes(n) ? ns : [...ns, n])), []);
 
-  const bump = () => setFamilyCopy(c => c + 1);
-  const thisDevice = devices.find(d => d.memberId === ME)?.id ?? 'iphone';
+  const reload = useCallback(async () => {
+    const r = await session.load();
+    setFamily(me, r.members);
+    setMembers(r.members);
+    setItems(r.items);
+    setLoaded(true);
+    if (r.refused) note(`${r.refused} ${r.refused === 1 ? 'entry was' : 'entries were'} ignored because they were not signed by a family phone.`);
+  }, [session, me, note]);
 
-  const addItem = useCallback((item: Item) => {
-    setItems(xs => [...xs, item]);
-    bump();
-  }, []);
-  const moveToBin = useCallback((id: string) => {
-    // Only the owner (or a caretaker) may delete: the screens hide the button, and this refuses too.
-    setItems(xs => xs.map(x => (x.id === id && canDelete(x, ME) ? {...x, inBin: true} : x)));
-    bump();
-  }, []);
-  const restore = useCallback((id: string) => {
-    setItems(xs => xs.map(x => (x.id === id ? {...x, inBin: false} : x)));
-    bump();
-  }, []);
-  const addDevice = useCallback(
-    (d: Device) => {
-      setDevices(ds => [...ds, d]);
-      setDeviceLog(log =>
-        appendEntry(log, {deviceId: d.id, deviceName: d.name, memberId: d.memberId, action: 'add', approvedBy: thisDevice, checkedInPerson: true, when: 'Today'}),
-      );
-      setNotices(ns => [...ns, `New device added: ${d.name}`]);
-      bump();
+  useEffect(() => {
+    void reload();
+    return clearFamily;
+  }, [reload]);
+
+  const saveItem = useCallback(
+    async (item: Item) => {
+      try {
+        await session.saveItem(item);
+        setItems(xs => (xs.some(x => x.id === item.id) ? xs.map(x => (x.id === item.id ? item : x)) : [...xs, item]));
+        return true;
+      } catch (e) {
+        note(e instanceof Error && /owner or caretaker/.test(e.message) ? e.message : 'Potli could not save that. Please try again.');
+        return false;
+      }
     },
-    [thisDevice],
+    [session, note],
   );
-  const removeDevice = useCallback(
-    (id: string) => {
-      setDevices(ds => {
-        const d = ds.find(x => x.id === id);
-        if (d) {
-          setDeviceLog(log =>
-            appendEntry(log, {deviceId: d.id, deviceName: d.name, memberId: d.memberId, action: 'remove', approvedBy: thisDevice, checkedInPerson: false, when: 'Today'}),
-          );
-        }
-        return ds.filter(x => x.id !== id);
-      });
-      bump();
-    },
-    [thisDevice],
-  );
-  const injectFakeDevice = useCallback(() => {
-    // What someone with access to the shared Drive folder might try (review F4).
-    setDeviceLog(log =>
-      appendEntry(log, {deviceId: 'unknown-laptop', deviceName: 'Unknown laptop', memberId: 'dad', action: 'add', approvedBy: 'not-a-family-device', checkedInPerson: false, when: 'Today'}),
-    );
-  }, []);
-  const dismissNotice = useCallback((n: string) => setNotices(ns => ns.filter(x => x !== n)), []);
 
-  const value = useMemo(
-    () => ({items, devices, deviceLog, notices, familyCopy, lastSeenCopy: familyCopy, addItem, moveToBin, restore, addDevice, removeDevice, injectFakeDevice, dismissNotice}),
-    [items, devices, deviceLog, notices, familyCopy, addItem, moveToBin, restore, addDevice, removeDevice, injectFakeDevice, dismissNotice],
+  const setBin = useCallback(
+    (id: string, inBin: boolean) => {
+      const item = items.find(x => x.id === id);
+      // Only the owner (or a caretaker) may delete or bring back: the screens hide the button, and the vault refuses too.
+      if (item && canChange(item, me)) void saveItem({...item, inBin});
+    },
+    [items, me, saveItem],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+
+  const saveMembers = useCallback(
+    async (ms: Member[]) => {
+      try {
+        await session.saveMembers(ms);
+        setFamily(me, ms);
+        setMembers(ms);
+        return true;
+      } catch {
+        note('Potli could not save the family list. Please try again.');
+        return false;
+      }
+    },
+    [session, me, note],
+  );
+
+  const value = useMemo<Store>(
+    () => ({
+      me,
+      members,
+      items,
+      devices: [...session.devices.values()],
+      deviceLog: session.deviceLog,
+      thisDeviceId: session.identity.deviceId,
+      logProblem: session.logProblem,
+      notices,
+      saveItem,
+      addItem: saveItem,
+      moveToBin: id => setBin(id, true),
+      restore: id => setBin(id, false),
+      saveMembers,
+      dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
+    }),
+    [me, members, items, session, notices, saveItem, setBin, saveMembers],
+  );
+  // Render nothing until the family list is known, so names are never wrong.
+  return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;
 }
 
 export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('useStore outside StoreProvider');
   return s;
-}
-
-export function useDeviceLogCheck() {
-  return verifyDeviceLog(useStore().deviceLog);
 }

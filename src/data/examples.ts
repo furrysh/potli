@@ -1,35 +1,8 @@
 /**
- * MADE-UP PRACTICE DATA. Every number, PIN and password here is invented.
+ * MADE-UP EXAMPLE DATA. Every number, PIN and password here is invented.
  * Never put a real secret in this file, in the repository, or in a chat.
  */
-import {appendEntry} from '../logic/deviceLog';
-import type {DeviceEntry, Item} from '../logic/types';
-
-export interface Member {
-  id: string;
-  name: string;
-  relation: string;
-  /** Managed profile: no phone and no password; a caretaker looks after it. */
-  caretakerId?: string;
-}
-
-export const ME = 'mom'; // the person holding this phone in the practice copy
-
-export const members: Member[] = [
-  {id: 'mom', name: 'Mom', relation: 'Mother'},
-  {id: 'dad', name: 'Dad', relation: 'Father'},
-  {id: 'son', name: 'Rohan', relation: 'Son'},
-  {id: 'daughter', name: 'Meera', relation: 'Daughter'},
-  {id: 'grandpa', name: 'Grandpa', relation: 'Grandfather', caretakerId: 'son'},
-];
-
-export function memberName(id: string): string {
-  return members.find(m => m.id === id)?.name ?? 'Someone';
-}
-
-export function possessive(id: string): string {
-  return id === ME ? 'Your' : `${memberName(id)}'s`;
-}
+import type {Item} from '../logic/types';
 
 const pin = (label: string, value: string) => ({label, value, kind: 'pin' as const});
 const pw = (label: string, value: string) => ({label, value, kind: 'password' as const});
@@ -97,30 +70,12 @@ export const initialItems: Item[] = [
     secrets: [txt('Account number', '33445 56677')]},
 ];
 
-export interface Device {
-  id: string;
-  name: string;
-  memberId: string;
-  kind: 'Android phone' | 'iPhone' | 'Laptop' | 'iPad';
-  lastUsed: string;
-}
-
-export const initialDevices: Device[] = [
-  {id: 'pixel', name: "Dad's Pixel", memberId: 'dad', kind: 'Android phone', lastUsed: 'Today'},
-  {id: 'iphone', name: "Mom's iPhone", memberId: 'mom', kind: 'iPhone', lastUsed: 'Now'},
-  {id: 'rohan-oneplus', name: "Rohan's OnePlus", memberId: 'son', kind: 'Android phone', lastUsed: 'Yesterday'},
-  {id: 'meera-iphone', name: "Meera's iPhone", memberId: 'daughter', kind: 'iPhone', lastUsed: '3 days ago'},
-  {id: 'laptop', name: 'Family laptop', memberId: 'dad', kind: 'Laptop', lastUsed: 'Last week'},
-];
-
-export function initialDeviceLog(): DeviceEntry[] {
-  let log: DeviceEntry[] = [];
-  log = appendEntry(log, {deviceId: 'pixel', deviceName: "Dad's Pixel", memberId: 'dad', action: 'add', approvedBy: null, checkedInPerson: true, when: '1 Dec'});
-  log = appendEntry(log, {deviceId: 'iphone', deviceName: "Mom's iPhone", memberId: 'mom', action: 'add', approvedBy: 'pixel', checkedInPerson: true, when: '1 Dec'});
-  log = appendEntry(log, {deviceId: 'rohan-oneplus', deviceName: "Rohan's OnePlus", memberId: 'son', action: 'add', approvedBy: 'pixel', checkedInPerson: true, when: '2 Dec'});
-  log = appendEntry(log, {deviceId: 'meera-iphone', deviceName: "Meera's iPhone", memberId: 'daughter', action: 'add', approvedBy: 'iphone', checkedInPerson: true, when: '3 Dec'});
-  log = appendEntry(log, {deviceId: 'laptop', deviceName: 'Family laptop', memberId: 'dad', action: 'add', approvedBy: 'pixel', checkedInPerson: true, when: '4 Dec'});
-  return log;
+/**
+ * Made-up examples a family can load to try Potli (Settings). They all belong
+ * to the person trying it, because only an owner can add their own entries.
+ */
+export function exampleItems(ownerId: string): Item[] {
+  return initialItems.map(i => ({...i, id: `example-${i.id}`, ownerId, caretakerId: undefined, title: `${i.title} (example)`}));
 }
 
 export const BANKS = ['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of Maharashtra', 'Bank of Baroda', 'Canara Bank', 'Punjab National Bank', 'Union Bank of India', 'India Post', 'Other'];

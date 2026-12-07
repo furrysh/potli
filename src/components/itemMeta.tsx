@@ -21,7 +21,7 @@ import {
 import type {ComponentType, SVGProps} from 'react';
 import type {Item, ItemType} from '../logic/types';
 import type {Category} from '../app/nav';
-import {possessive} from '../data/fakeFamily';
+import {possessive} from '../app/family';
 
 export const CATEGORY_TYPES: Record<Category, ItemType[]> = {
   pins: ['card', 'upi'],

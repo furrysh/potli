@@ -23,7 +23,7 @@ export function About() {
       </VStack>
       <Divider />
       <VStack gap={1}>
-        <Text type="supporting" color="secondary">Version {APP_VERSION}, practice copy. Free and open-source code.</Text>
+        <Text type="supporting" color="secondary">Version {APP_VERSION}, test version. Free and open-source code.</Text>
         <Text type="supporting" color="secondary">Made by Furrysh.</Text>
       </VStack>
     </Screen>

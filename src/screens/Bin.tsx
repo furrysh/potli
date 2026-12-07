@@ -1,6 +1,8 @@
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
-import {EmptyState} from '@astryxdesign/core/EmptyState';
+import {Card} from '@astryxdesign/core/Card';
+import {Heading} from '@astryxdesign/core/Heading';
+import {VStack} from '@astryxdesign/core/VStack';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Screen} from '../components/Screen';
 import {ItemBadge, itemName} from '../components/itemMeta';
@@ -19,7 +21,12 @@ export function Bin() {
           ))}
         </List>
       ) : (
-        <EmptyState title="The Bin is empty" description="Nothing has been deleted." />
+        <Card padding={4}>
+          <VStack gap={1}>
+            <Heading level={2}>The Bin is empty</Heading>
+            <Text color="secondary">Nothing has been deleted.</Text>
+          </VStack>
+        </Card>
       )}
     </Screen>
   );

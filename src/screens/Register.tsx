@@ -16,7 +16,7 @@ import {Screen} from '../components/Screen';
 import {ItemBadge, TYPE_LABEL} from '../components/itemMeta';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {members, memberName} from '../data/fakeFamily';
+import {memberName} from '../app/family';
 import type {Item, ItemType} from '../logic/types';
 
 const REGISTER_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
@@ -46,7 +46,7 @@ function fact(i: Item, key: string) {
 /** The family register: what exists, the nominee, and where papers are kept. */
 export function Register() {
   const nav = useNav();
-  const {items} = useStore();
+  const {items, members} = useStore();
   const showToast = useToast();
   const shown = items.filter(i => !i.inBin && REGISTER_TYPES.includes(i.type));
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;

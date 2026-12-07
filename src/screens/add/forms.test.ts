@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {findDuplicate} from '../../logic/duplicates';
-import {initialItems} from '../../data/fakeFamily';
+import {initialItems} from '../../data/examples';
 import {toDraft} from './forms';
 
 describe('add flow duplicate check on the practice data', () => {

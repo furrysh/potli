@@ -18,11 +18,11 @@ import {SecretReveal, PinWarning} from '../components/SecretReveal';
 import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {ME, memberName} from '../data/fakeFamily';
+import {memberName} from '../app/family';
 
 export function ItemDetail({id}: {id: string}) {
   const nav = useNav();
-  const {items, moveToBin, restore} = useStore();
+  const {items, moveToBin, restore, me: ME} = useStore();
   const showToast = useToast();
   const [isConfirming, setConfirming] = useState(false);
   const item = items.find(i => i.id === id);

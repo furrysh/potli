@@ -2,19 +2,20 @@ import {useEffect, useState} from 'react';
 import {Theme} from '@astryxdesign/core/theme';
 import {themes, defaultThemeSlug} from './astryx-themes';
 import {LookProvider, type LookMode} from './app/look';
-import {LockProvider, useLock} from './app/lock';
+import {LockProvider} from './app/lock';
 import {NavProvider, useNav} from './app/nav';
 import {StoreProvider} from './app/store';
+import {VaultProvider, useVault} from './app/vault';
 import {Splash} from './screens/Splash';
-import {LockScreen} from './screens/LockScreen';
+import {ErasedScreen, LockScreen} from './screens/LockScreen';
+import {Setup} from './screens/Setup';
+import {Broken} from './screens/Broken';
 import {Home} from './screens/Home';
 import {ItemList} from './screens/ItemList';
 import {ItemDetail} from './screens/ItemDetail';
 import {AddFlow} from './screens/add/AddFlow';
 import {Register} from './screens/Register';
 import {Family} from './screens/Family';
-import {AddPhone} from './screens/AddPhone';
-import {Removed} from './screens/Removed';
 import {Settings} from './screens/Settings';
 import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
@@ -35,10 +36,6 @@ function CurrentScreen() {
       return <Register />;
     case 'family':
       return <Family />;
-    case 'addPhone':
-      return <AddPhone />;
-    case 'removed':
-      return <Removed deviceName={route.deviceName} memberId={route.memberId} />;
     case 'settings':
       return <Settings />;
     case 'phoneCheck':
@@ -50,14 +47,26 @@ function CurrentScreen() {
   }
 }
 
-function Gate() {
-  const {isLocked} = useLock();
-  // Locking unmounts every open screen, so nothing revealed survives it.
-  if (isLocked) return <LockScreen />;
+function Gate({isSplash}: {isSplash: boolean}) {
+  const v = useVault();
+  if (isSplash || v.phase === 'starting') return <Splash />;
+  if (v.phase === 'broken') return <Broken />;
+  if (v.phase === 'erased') return <ErasedScreen />;
+  if (v.phase === 'new') return <Setup />;
+  const isLocked = v.phase !== 'open' || !v.session;
   return (
-    <NavProvider>
-      <CurrentScreen />
-    </NavProvider>
+    <LockProvider isLocked={isLocked} onLock={v.lock}>
+      {/* Locking unmounts every open screen and the decrypted store, so nothing revealed survives it. */}
+      {isLocked || !v.session ? (
+        <LockScreen />
+      ) : (
+        <StoreProvider key={v.session.identity.deviceId} session={v.session}>
+          <NavProvider>
+            <CurrentScreen />
+          </NavProvider>
+        </StoreProvider>
+      )}
+    </LockProvider>
   );
 }
 
@@ -71,9 +80,9 @@ export default function App() {
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={look}>
       <LookProvider mode={look} setMode={setLook}>
-        <StoreProvider>
-          <LockProvider>{isSplash ? <Splash /> : <Gate />}</LockProvider>
-        </StoreProvider>
+        <VaultProvider>
+          <Gate isSplash={isSplash} />
+        </VaultProvider>
       </LookProvider>
     </Theme>
   );

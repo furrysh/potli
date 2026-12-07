@@ -1,4 +1,4 @@
-import {ME, memberName} from '../data/fakeFamily';
+import {memberName} from '../app/family';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -43,13 +43,12 @@ const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGEleme
   {category: 'insurance', icon: HeartIcon, hint: 'Life, health, vehicle'},
 ];
 
-/** First name of the person holding this phone, for the greeting. */
-const myName = memberName(ME);
-
 export function Home() {
   const nav = useNav();
   const del = useDeleteWithUndo();
-  const {items, notices, dismissNotice} = useStore();
+  const {items, notices, dismissNotice, me: ME} = useStore();
+  /** First name of the person holding this phone, for the greeting. */
+  const myName = memberName(ME);
   const [query, setQuery] = useState('');
   const results = searchItems(items, query);
 
