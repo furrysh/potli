@@ -8,11 +8,13 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Icon} from '@astryxdesign/core/Icon';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
-import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {checkFamilyCopy} from '../logic/rollback';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
+import {useLook, type LookMode} from '../app/look';
 
 declare const __BUILD_ID__: string;
 export const APP_VERSION = '0.1.0';
@@ -22,6 +24,7 @@ export function Settings() {
   const {familyCopy, lastSeenCopy, items, injectFakeDevice} = useStore();
   const [update, setUpdate] = useState<'none' | 'offered' | 'later'>('none');
   const [olderCopy, setOlderCopy] = useState<number | null>(null);
+  const look = useLook();
   const binCount = items.filter(i => i.inBin).length;
 
   return (
@@ -30,7 +33,7 @@ export function Settings() {
         <ListItem
           startContent={<Icon icon={FingerPrintIcon} size="lg" />}
           label={<Text size="lg" weight="semibold">Phone check</Text>}
-          description="Can this phone unlock Potli with a fingerprint?"
+          description="Can this phone use a fingerprint?"
           endContent={<Icon icon={ChevronRightIcon} />}
           onClick={() => nav.go({name: 'phoneCheck'})}
         />
@@ -48,6 +51,16 @@ export function Settings() {
           onClick={() => nav.go({name: 'about'})}
         />
       </List>
+
+      <Divider />
+      <VStack gap={3}>
+        <Heading level={2}>How Potli looks</Heading>
+        <SegmentedControl label="How Potli looks" size="lg" layout="fill" value={look.mode} onChange={v => look.setMode(v as LookMode)}>
+          <SegmentedControlItem value="light" label="Light" icon={<Icon icon={SunIcon} />} />
+          <SegmentedControlItem value="dark" label="Dark" icon={<Icon icon={MoonIcon} />} />
+          <SegmentedControlItem value="system" label="Phone" icon={<Icon icon={DevicePhoneMobileIcon} />} />
+        </SegmentedControl>
+      </VStack>
 
       <Divider />
       <VStack gap={3}>

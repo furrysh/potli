@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Theme} from '@astryxdesign/core/theme';
 import {themes, defaultThemeSlug} from './astryx-themes';
+import {LookProvider, type LookMode} from './app/look';
 import {LockProvider, useLock} from './app/lock';
 import {NavProvider, useNav} from './app/nav';
 import {StoreProvider} from './app/store';
@@ -62,15 +63,18 @@ function Gate() {
 
 export default function App() {
   const [isSplash, setSplash] = useState(true);
+  const [look, setLook] = useState<LookMode>('system');
   useEffect(() => {
     const t = setTimeout(() => setSplash(false), 1200);
     return () => clearTimeout(t);
   }, []);
   return (
-    <Theme theme={themes[defaultThemeSlug]}>
-      <StoreProvider>
-        <LockProvider>{isSplash ? <Splash /> : <Gate />}</LockProvider>
-      </StoreProvider>
+    <Theme theme={themes[defaultThemeSlug]} mode={look}>
+      <LookProvider mode={look} setMode={setLook}>
+        <StoreProvider>
+          <LockProvider>{isSplash ? <Splash /> : <Gate />}</LockProvider>
+        </StoreProvider>
+      </LookProvider>
     </Theme>
   );
 }

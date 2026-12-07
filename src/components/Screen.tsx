@@ -7,7 +7,8 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Badge} from '@astryxdesign/core/Badge';
 import {VStack} from '@astryxdesign/core/VStack';
-import {ArrowLeftIcon, LockClosedIcon} from '@heroicons/react/24/outline';
+import {ArrowLeftIcon, LockClosedIcon, MoonIcon, SunIcon} from '@heroicons/react/24/outline';
+import {useLook} from '../app/look';
 import {useNav} from '../app/nav';
 import {useLock} from '../app/lock';
 import {RowsSkeleton, useFirstOpen} from './Loading';
@@ -22,6 +23,7 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
   const nav = useNav();
   const isLoading = useFirstOpen(loadingKey ?? title, loadingKey ? 450 : 0);
   const {lock} = useLock();
+  const look = useLook();
   return (
     <Layout
       height="auto"
@@ -40,6 +42,14 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
                   <Badge variant="yellow" label="Practice copy" />
                 </HStack>
               </StackItem>
+              <Button
+                label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
+                isIconOnly
+                size="lg"
+                variant="secondary"
+                icon={<Icon icon={look.isDark ? SunIcon : MoonIcon} />}
+                onClick={() => look.setMode(look.isDark ? 'light' : 'dark')}
+              />
               <Button label="Lock" size="lg" variant="secondary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
             </HStack>
             <Heading level={1}>{title}</Heading>
