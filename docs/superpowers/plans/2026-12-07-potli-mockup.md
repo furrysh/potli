@@ -111,3 +111,11 @@ Anti-goals: any real secret, any network call to a third party, words like vault
 - [ ] `npx vitest run`, `npm run build`, `npx astryx doctor --built dist` all pass.
 - [ ] Click through at 390×844 in a browser; screenshot key screens.
 - [ ] Publish `dist/` as a private artifact; copy source to project files `potli-mockup/`.
+
+## Addendum (Kshitij, 7 Dec, during build)
+
+"Use skeletal loading screens, dynamic button sizes reacting to touch and swipe making them intuitive."
+- Skeletons: Home, lists, Family register and Family show a skeleton the first time each opens after unlocking (stands in for opening the locked data). Cleared on every lock.
+- Press feedback: every Button and tile shrinks slightly under the finger and springs back (theme `components`, uses Astryx's touch press system).
+- Swipe: on item rows, swipe right to open, left to delete (goes to Bin with Undo); on phone rows, swipe left to remove (still asks to confirm).
+- Ruling: the plan's rule "no hidden menus, swipes or long-presses" is kept in spirit: swipe is only a shortcut, every swipe action also has a visible button, so a parent never has to swipe.
