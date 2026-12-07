@@ -201,6 +201,15 @@ export const potliTheme = defineTheme({
         '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
       },
     },
+    /* Info notes in peacock, not stock blue. */
+    banner: {
+      'status:info': {
+        backgroundColor: 'light-dark(#E3F1EF, #10302E)',
+        color: 'light-dark(#0B3D3B, #CDE8E4)',
+        '--color-text-primary': 'light-dark(#0B3D3B, #CDE8E4)',
+        '--color-text-secondary': 'light-dark(#1F4F4C, #B5D9D4)',
+      },
+    },
     /* Info badges in peacock, not stock blue. */
     badge: {
       'variant:info': {backgroundColor: 'light-dark(#0E6B68, #4FC1BA)', color: 'light-dark(#FFFFFF, #0B2321)'},

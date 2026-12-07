@@ -1,3 +1,4 @@
+import {PasswordInput} from '../components/PasswordInput';
 import {Banner} from '@astryxdesign/core/Banner';
 import {attemptState, MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {Card} from '@astryxdesign/core/Card';
@@ -8,7 +9,6 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
-import {TextInput} from '@astryxdesign/core/TextInput';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Badge} from '@astryxdesign/core/Badge';
 import {FingerPrintIcon} from '@heroicons/react/24/outline';
@@ -97,14 +97,12 @@ export function LockScreen() {
           />
           {usePassword ? (
             <VStack gap={3}>
-              <TextInput
-                type="password"
+              <PasswordInput
                 label="Your four-word password"
                 description={`Four simple words with spaces. Practice password: ${PRACTICE_PASSWORD}`}
                 value={password}
                 onChange={setPassword}
                 onEnter={tryPassword}
-                size="lg"
                 hasAutoFocus
               />
               {state === 'warn' && (

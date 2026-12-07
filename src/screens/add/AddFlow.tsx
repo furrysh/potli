@@ -1,3 +1,4 @@
+import {PasswordInput} from '../../components/PasswordInput';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -44,13 +45,25 @@ function FieldInput({field, value, onChange}: {field: Field; value: string; onCh
     );
   }
   const isDigits = field.kind === 'digits' || field.kind === 'secret-pin';
+  if (field.kind === 'secret-pin' || field.kind === 'secret-password') {
+    return (
+      <PasswordInput
+        label={field.label}
+        description={field.description}
+        isOptional={field.isOptional}
+        isNumeric={isDigits}
+        value={value}
+        onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
+      />
+    );
+  }
   return (
     <TextInput
       label={field.label}
       description={field.description}
       placeholder={field.placeholder}
       value={value}
-      type={field.kind === 'secret-pin' || field.kind === 'secret-password' ? 'password' : isDigits ? 'tel' : 'text'}
+      type={isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
       size="lg"
       isOptional={field.isOptional}
@@ -214,12 +227,11 @@ export function AddFlow() {
                   <SegmentedControlItem value="pin" label="PIN (numbers)" />
                   <SegmentedControlItem value="password" label="Password" />
                 </SegmentedControl>
-                <TextInput
+                <PasswordInput
                   label={x.kind === 'pin' ? 'The PIN' : 'The password'}
-                  type="password"
+                  isNumeric={x.kind === 'pin'}
                   value={x.value}
                   onChange={v => setExtra(i, {value: x.kind === 'pin' ? v.replace(/\D/g, '').slice(0, 12) : v})}
-                  size="lg"
                 />
                 <Button label="Take this one out" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={() => setExtras(xs => xs.filter((_, j) => j !== i))} />
               </VStack>

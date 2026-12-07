@@ -1633,6 +1633,13 @@
     --color-text-secondary: light-dark(#6A4F45, #CDB6A8);
   }
 
+  .astryx-banner[data-status="info"] {
+    background-color: light-dark(#E3F1EF, #10302E);
+    color: light-dark(#0B3D3B, #CDE8E4);
+    --color-text-primary: light-dark(#0B3D3B, #CDE8E4);
+    --color-text-secondary: light-dark(#1F4F4C, #B5D9D4);
+  }
+
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }

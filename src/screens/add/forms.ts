@@ -58,7 +58,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     secretTitle: 'PINs for this UPI',
     secrets: [
       {key: 'UPI PIN', label: 'UPI PIN', kind: 'secret-pin', length: 6},
-      {key: 'App lock PIN', label: 'PIN to open the app (if it asks)', kind: 'secret-pin', length: 6, isOptional: true},
+      {key: 'App lock PIN', label: 'App lock PIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
     makeTitle: d => `${d.app} UPI`,
   },
@@ -73,8 +73,8 @@ export const FORMS: Record<ItemType, TypeForm> = {
     secretTitle: 'Passwords and PINs for this login',
     secrets: [
       {key: 'Password', label: 'Login password', kind: 'secret-password'},
-      {key: 'Transaction password', label: 'Transaction password (if there is one)', kind: 'secret-password', isOptional: true},
-      {key: 'App PIN (MPIN)', label: 'App PIN or MPIN (if there is one)', kind: 'secret-pin', length: 6, isOptional: true},
+      {key: 'Transaction password', label: 'Transaction password', kind: 'secret-password', isOptional: true},
+      {key: 'App PIN (MPIN)', label: 'App PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
     note: 'If Google Password Manager already keeps it, you can leave the password empty.',
     makeTitle: d => d.site,
@@ -91,7 +91,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     secrets: [
       {key: 'Net banking user ID', label: 'Net banking user ID', kind: 'secret-text', isOptional: true},
       {key: 'Net banking password', label: 'Login password', kind: 'secret-password', isOptional: true},
-      {key: 'Transaction password', label: 'Transaction password (for sending money)', kind: 'secret-password', isOptional: true},
+      {key: 'Transaction password', label: 'Transaction password', kind: 'secret-password', isOptional: true},
       {key: 'Mobile banking PIN (MPIN)', label: 'Bank app PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
     makeTitle: d => `${d.issuer} account`,
