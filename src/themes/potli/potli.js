@@ -55,13 +55,13 @@ export const potliTheme = {
     "--text-large-size": "var(--font-size-lg)",
     "--text-large-weight": "var(--font-weight-semibold)",
     "--text-large-leading": "1.4545",
-    "--text-label-size": "1.0625rem",
+    "--text-label-size": "1.125rem",
     "--text-label-weight": "var(--font-weight-medium)",
     "--text-label-leading": "1.5556",
     "--text-code-size": "var(--font-size-base)",
     "--text-code-weight": "var(--font-weight-normal)",
     "--text-code-leading": "1.5556",
-    "--text-supporting-size": "1.0625rem",
+    "--text-supporting-size": "1.125rem",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.6",
     "--text-display-1-size": "var(--font-size-5xl)",
@@ -418,6 +418,7 @@ export const potliTheme = {
         }
       },
       "base": {
+        "fontSize": "1.125rem",
         "fontWeight": "700",
         "transitionProperty": "transform, box-shadow, background-color, filter",
         "transitionDuration": "120ms",

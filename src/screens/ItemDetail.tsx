@@ -51,7 +51,7 @@ export function ItemDetail({id}: {id: string}) {
       {item.secrets.length > 1 && (
         <Card padding={4}>
           <VStack gap={4}>
-            <Text type="label" color="secondary">
+            <Text size="lg" color="secondary">
               {item.secrets.length} hidden things. Tap Show to see one for 30 seconds.
             </Text>
             {item.secrets.map((x, i) => (

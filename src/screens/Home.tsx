@@ -79,7 +79,7 @@ export function Home() {
       {query.trim() ? (
         results.length ? (
           <Card padding={3}>
-          <List hasDividers density="spacious" header={<Text type="label">{results.length} found</Text>}>
+          <List hasDividers density="spacious" header={<Text size="lg" weight="semibold">{results.length} found</Text>}>
             {results.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}

@@ -1,7 +1,9 @@
+import {Heading} from '@astryxdesign/core/Heading';
+import {Avatar} from '@astryxdesign/core/Avatar';
+import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
 import {canDelete} from '../logic/permissions';
 import {List} from '@astryxdesign/core/List';
-import {Text} from '@astryxdesign/core/Text';
 import {Screen} from '../components/Screen';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
@@ -21,7 +23,12 @@ export function ItemList({category}: {category: Category}) {
         if (!mine.length) return null;
         return (
           <Card key={m.id} padding={3}>
-          <List hasDividers density="spacious" header={<Text type="label" color="secondary">{m.name}</Text>}>
+          <List hasDividers density="spacious" header={
+            <HStack gap={2} vAlign="center">
+              <Avatar name={m.name} size="lg" tooltip={false} />
+              <Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>
+            </HStack>
+          }>
             {mine.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}

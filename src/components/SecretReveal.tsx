@@ -69,7 +69,7 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
   }
   return (
     <VStack gap={2}>
-      <Text type="label" color="secondary">
+      <Text size="lg" weight="semibold" color="secondary">
         {secret.label}
       </Text>
       {isShown ? (

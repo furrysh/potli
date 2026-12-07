@@ -71,8 +71,8 @@ export const potliTheme = defineTheme({
     '--color-border-control': ['#C79A5A', '#7E6347'],
     '--focus-outline-color': ['#1B1B1D', '#FFF4E8'],
     '--focus-outline-width': '3px',
-    '--text-supporting-size': '1.0625rem',
-    '--text-label-size': '1.0625rem',
+    '--text-supporting-size': '1.125rem',
+    '--text-label-size': '1.125rem',
     '--size-element-sm': '44px',
     '--size-element-md': '52px',
     '--size-element-lg': '60px',
@@ -111,6 +111,8 @@ export const potliTheme = defineTheme({
     /* Buttons you can feel: a raised edge that sinks when pressed. */
     button: {
       base: {
+        /* 18 px floor for every word a parent has to read (no smaller text). */
+        fontSize: '1.125rem',
         fontWeight: '700',
         transitionProperty: 'transform, box-shadow, background-color, filter',
         transitionDuration: '120ms',
