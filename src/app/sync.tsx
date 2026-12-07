@@ -1,0 +1,157 @@
+import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import {askGoogle, type GoogleAccess} from '../google/auth';
+import {googleReady} from '../google/config';
+import {createFamilyFiles, Drive, DriveRemote, type DriveFiles} from '../google/drive';
+import {syncOnce, type SyncResult} from '../sync/engine';
+import {FILE_NAMES, type Remote} from '../sync/remote';
+import type {Session, Vault} from '../vault/vault';
+
+export const DRIVE_FILES_KEY = 'driveFiles';
+
+let access: GoogleAccess | null = null; // memory only; dropped on lock
+
+export function forgetGoogle(): void {
+  access = null;
+}
+
+export function rememberGoogle(a: GoogleAccess): void {
+  access = a;
+}
+
+function tokenValid(): boolean {
+  return !!access && access.expiresAt > Date.now();
+}
+
+/** Gets a Drive token, opening Google sign-in only if needed (call from a tap). */
+export async function driveToken(interactive: boolean): Promise<string | null> {
+  if (tokenValid()) return access!.token;
+  if (!interactive || !googleReady()) return null;
+  const r = await askGoogle();
+  if ('failed' in r) return null;
+  access = r;
+  return r.token;
+}
+
+export type SyncStatus =
+  | {state: 'not-set-up'}
+  | {state: 'not-connected'}
+  | {state: 'idle' | 'working'; copy: number; lastSync: number | null}
+  | {state: 'problem'; message: string; copy: number};
+
+interface SyncApi {
+  status: SyncStatus;
+  files: DriveFiles | null;
+  /** First phone: create the family files in this Google account. */
+  connect(): Promise<boolean>;
+  /** Sync now; `interactive` allows the Google sign-in window. */
+  syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
+  shareWith(email: string): Promise<boolean>;
+  remote(interactive: boolean): Promise<Remote | null>;
+}
+
+const Ctx = createContext<SyncApi | null>(null);
+
+const PROBLEM: Record<string, string> = {
+  'older-copy': 'An older family copy was found in Google Drive and ignored. Someone may have put an old copy back. Nothing on this phone changed.',
+  'bad-signature': 'The family copy in Google Drive was changed by someone outside the family. Potli ignored it. Nothing on this phone changed.',
+  'bad-device-list': 'The family copy lists a phone that no family member added. Potli ignored it. Nothing on this phone changed.',
+  'not-on-list': 'This phone has been removed from the family.',
+  unreadable: 'The family copy in Google Drive could not be read. Nothing on this phone changed.',
+};
+
+export function SyncProvider({session, vault, onChanged, children}: {session: Session; vault: Vault; onChanged(): void; children: ReactNode}) {
+  const [files, setFiles] = useState<DriveFiles | null>(null);
+  const [status, setStatus] = useState<SyncStatus>(googleReady() ? {state: 'not-connected'} : {state: 'not-set-up'});
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const f = (await vault.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? null;
+      const copy = await session.lastSeenCopy();
+      if (!alive) return;
+      setFiles(f);
+      if (f && googleReady()) setStatus({state: 'idle', copy, lastSync: null});
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [vault, session]);
+
+  const remote = useCallback(
+    async (interactive: boolean) => {
+      if (!files) return null;
+      const token = await driveToken(interactive);
+      return token ? new DriveRemote(new Drive(token), files) : null;
+    },
+    [files],
+  );
+
+  // One sync at a time: a new request waits for the one in progress.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const syncNow = useCallback(
+    (interactive: boolean, extra: Record<string, string> = {}) => {
+      const run = async (): Promise<SyncResult | null> => {
+        if (!files) return null;
+        const copy = await session.lastSeenCopy();
+        try {
+          const r = await remote(interactive);
+          if (!r) return null;
+          setStatus({state: 'working', copy, lastSync: null});
+          const res = await syncOnce(session, r, extra);
+          if (res.ok) {
+            setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
+            if (res.received) onChanged();
+          } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
+          return res;
+        } catch {
+          setStatus({state: 'problem', message: 'Could not reach Google Drive. Your entries on this phone are fine; Potli will try again.', copy});
+          return null;
+        }
+      };
+      const next = queue.current.then(run, run);
+      queue.current = next;
+      return next;
+    },
+    [files, remote, session, onChanged],
+  );
+
+  const connect = useCallback(async () => {
+    const token = await driveToken(true);
+    if (!token) return false;
+    const f = await createFamilyFiles(new Drive(token), FILE_NAMES);
+    await vault.saveSetting(DRIVE_FILES_KEY, f);
+    setFiles(f);
+    setStatus({state: 'idle', copy: 0, lastSync: null});
+    const res = await syncOnce(session, new DriveRemote(new Drive(token), f));
+    if (res.ok) setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
+    return res.ok;
+  }, [vault, session]);
+
+  const shareWith = useCallback(
+    async (email: string) => {
+      if (!files) return false;
+      const token = await driveToken(true);
+      if (!token) return false;
+      try {
+        await new Drive(token).shareWith(files.folder, email);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [files],
+  );
+
+  // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
+  useEffect(() => {
+    if (files && tokenValid()) void syncNow(false);
+  }, [files, syncNow]);
+
+  return <Ctx.Provider value={{status, files, connect, syncNow, shareWith, remote}}>{children}</Ctx.Provider>;
+}
+
+export function useSync(): SyncApi {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSync outside SyncProvider');
+  return s;
+}

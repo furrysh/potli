@@ -11,6 +11,8 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon, SparklesIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
+import {useSync} from '../app/sync';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {Screen} from '../components/Screen';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
@@ -104,15 +106,7 @@ export function Settings() {
       </VStack>
 
       <Divider />
-      <VStack gap={3}>
-        <Heading level={2}>Family copy in Google Drive</Heading>
-        <MetadataList>
-          <MetadataListItem label="Status" icon={<Icon icon={CloudIcon} />}>
-            <Text size="lg">Not connected yet. Everything is kept locked on this phone only.</Text>
-          </MetadataListItem>
-        </MetadataList>
-        <Text type="supporting" color="secondary">Sharing with the family through Google Drive comes in the next update.</Text>
-      </VStack>
+      <DriveSection />
 
       <Divider />
       <VStack gap={3}>
@@ -153,5 +147,83 @@ export function Settings() {
         />
       )}
     </Screen>
+  );
+}
+
+function DriveSection() {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [shared, setShared] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const st = sync.status;
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await f();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>Family copy in Google Drive</Heading>
+      {st.state === 'not-set-up' && <Text color="secondary">Google sign-in for Potli is not set up yet, so everything stays locked on this phone only.</Text>}
+      {st.state === 'not-connected' && (
+        <>
+          <Text color="secondary">Keeps a locked copy in your Google Drive so family phones stay in step. Google cannot read it. Do this once, on one phone, for the whole family.</Text>
+          {problem && <Banner status="error" title={problem} />}
+          <Button
+            label="Connect Google Drive"
+            variant="primary"
+            size="lg"
+            width="100%"
+            icon={<Icon icon={CloudIcon} />}
+            isLoading={isBusy}
+            onClick={() => run(async () => (await sync.connect().catch(() => false)) || setProblem('Could not connect Google Drive. Please try again.'))}
+          />
+        </>
+      )}
+      {(st.state === 'idle' || st.state === 'working' || st.state === 'problem') && (
+        <>
+          <MetadataList>
+            <MetadataListItem label="Status" icon={<Icon icon={CloudIcon} />}>
+              <Text size="lg">{st.state === 'working' ? 'Updating…' : st.state === 'problem' ? 'Needs attention' : st.lastSync ? 'Up to date' : 'Connected'}</Text>
+            </MetadataListItem>
+            <MetadataListItem label="Copy number">
+              <Text size="lg">{st.copy}</Text>
+            </MetadataListItem>
+          </MetadataList>
+          {st.state === 'problem' && <Banner status="warning" title={st.message} />}
+          <Button label="Update the family copy now" size="lg" width="100%" isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
+          <Card padding={3}>
+            <VStack gap={3}>
+              <Heading level={3}>Let a family member use the copy</Heading>
+              <Text color="secondary">Type their Gmail address. Google sends them an email; then add their phone from Family and phones.</Text>
+              <TextInput label="Their Gmail address" type="email" value={email} onChange={setEmail} size="lg" />
+              {shared && <Banner status="success" title={`Shared with ${shared}.`} />}
+              {problem && <Banner status="error" title={problem} />}
+              <Button
+                label="Share the family copy"
+                size="lg"
+                width="100%"
+                isDisabled={!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())}
+                isLoading={isBusy}
+                onClick={() =>
+                  run(async () => {
+                    if (await sync.shareWith(email)) {
+                      setShared(email.trim());
+                      setEmail('');
+                    } else setProblem('Could not share. Check the address and try again.');
+                  })
+                }
+              />
+            </VStack>
+          </Card>
+        </>
+      )}
+    </VStack>
   );
 }

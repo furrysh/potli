@@ -13,24 +13,32 @@ import type {Remote} from './remote';
 export interface Invite {
   secret: Uint8Array;
   expires: number; // ms since 1970
+  /** Drive ids of the family's files, in FILE_NAMES order, so the new phone can pick them. */
+  files: string[];
+  /**
+   * The inviting phone's device id (a fingerprint of its signing key). The new
+   * phone only accepts a family whose list shows it was added by this phone,
+   * so a fake family planted in Drive cannot capture it.
+   */
+  approver: string;
 }
 
 export const INVITE_MINUTES = 15;
 
-export function newInvite(now = Date.now()): Invite {
-  return {secret: random(16), expires: now + INVITE_MINUTES * 60_000};
+export function newInvite(now = Date.now(), files: string[] = [], approver = ''): Invite {
+  return {secret: random(16), expires: now + INVITE_MINUTES * 60_000, files, approver};
 }
 
-/** What the QR code carries. */
+/** What the QR code carries (never any key: the secret only proves the phones met). */
 export function inviteCode(inv: Invite): string {
-  return `potli:1:${b64(inv.secret)}:${inv.expires}`;
+  return `potli:1:${b64(inv.secret)}:${inv.expires}:${inv.approver}:${inv.files.join('.')}`;
 }
 
 export function readInviteCode(code: string): Invite | null {
-  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16})$/.exec(code.trim());
+  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})$/.exec(code.trim());
   if (!m) return null;
   try {
-    return {secret: fromB64(m[1]), expires: Number(m[2])};
+    return {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};
   } catch {
     return null;
   }

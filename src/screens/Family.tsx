@@ -15,6 +15,7 @@ import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {DevicePhoneMobileIcon, PlusIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {useStore} from '../app/store';
+import {useNav} from '../app/nav';
 import {memberName} from '../app/family';
 
 function when(iso: string): string {
@@ -29,7 +30,7 @@ function newMemberId(): string {
 export function Family() {
   const {members, devices, deviceLog, logProblem, me, thisDeviceId, saveMembers} = useStore();
   const [isAdding, setAdding] = useState(false);
-  const [isPhoneNote, setPhoneNote] = useState(false);
+  const nav = useNav();
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
 
@@ -102,16 +103,7 @@ export function Family() {
         <Button label="Add someone without a phone" size="lg" width="100%" icon={<Icon icon={UserPlusIcon} />} onClick={() => setAdding(true)} />
       )}
       <Divider />
-      <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setPhoneNote(true)} />
-      {isPhoneNote && (
-        <Banner
-          status="info"
-          title="Coming in the next update"
-          description="Adding family phones needs the family copy in Google Drive, which is being built now."
-          isDismissable
-          onDismiss={() => setPhoneNote(false)}
-        />
-      )}
+      <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
 
       <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Phone history (who added each phone)</Text>}>
         <List hasDividers>

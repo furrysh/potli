@@ -23,7 +23,7 @@ async function family() {
   const mom = await momVault.createFamily({name: 'Mom', relation: 'Mother', deviceName: "Mom's phone", password: 'lotus kettle rain mango'});
   expect((await syncOnce(mom, remote)).ok).toBe(true);
 
-  const inv = newInvite();
+  const inv = newInvite(Date.now(), ['famId123456', 'inboxId1234', 'entriesId12'], mom.identity.deviceId);
   const scanned = readInviteCode(inviteCode(inv))!;
   const dadVault = await Vault.open(new MemoryKV(), fast);
   const pending = dadVault.prepareJoin({memberName: 'Dad', deviceName: "Dad's phone"});
@@ -31,6 +31,7 @@ async function family() {
 
   const req = await findJoinRequest(remote, inv);
   expect(req).not.toBeNull();
+  expect(scanned.files).toEqual(inv.files);
   expect(wordsFor(inv, req!)).toEqual(wordsFor(scanned, pending.request)); // same six words on both screens
   const dadId = 'dad-member';
   const {members} = await mom.load();
@@ -39,7 +40,7 @@ async function family() {
   expect((await syncOnce(mom, remote, {[req!.deviceId]: sealedFamilyKey})).ok).toBe(true);
 
   const fam = JSON.parse((await remote.read('family'))!) as FamilyFile;
-  const dad = await dadVault.completeJoin(pending, {log: fam.deviceLog, sealedFamilyKey: fam.sealedKeys[req!.deviceId], password: 'cotton meadow silver bridge'});
+  const dad = await dadVault.completeJoin(pending, {log: fam.deviceLog, sealedFamilyKey: fam.sealedKeys[req!.deviceId], password: 'cotton meadow silver bridge', approver: scanned.approver});
   expect((await syncOnce(dad, remote)).ok).toBe(true);
   return {remote, mom, dad, momVault, dadVault, dadId};
 }
@@ -114,6 +115,19 @@ describe('family sync through a shared copy', () => {
     const fam = JSON.parse((await remote.read('family'))!) as FamilyFile;
     await remote.write('family', JSON.stringify({...fam, copy: fam.copy + 5}));
     expect(await syncOnce(mom, remote)).toMatchObject({ok: false, problem: 'bad-signature'});
+  });
+
+  it('a new phone refuses a family it was not added to by the inviting phone', async () => {
+    const realVault = await Vault.open(new MemoryKV(), fast);
+    const real = await realVault.createFamily({name: 'Mom', relation: '', deviceName: 'M', password: 'lotus kettle rain mango'});
+    const inv = newInvite(Date.now(), [], real.identity.deviceId);
+    // An attacker with Drive access builds a fake family that "approves" the new phone.
+    const fakeVault = await Vault.open(new MemoryKV(), fast);
+    const fake = await fakeVault.createFamily({name: 'X', relation: '', deviceName: 'X', password: 'lotus kettle rain mango'});
+    const newVault = await Vault.open(new MemoryKV(), fast);
+    const pending = newVault.prepareJoin({memberName: 'Dad', deviceName: 'D'});
+    const {log, sealedFamilyKey} = await fake.approveDevice(pending.request, 'dad');
+    await expect(newVault.completeJoin(pending, {log, sealedFamilyKey, password: 'cotton meadow silver bridge', approver: inv.approver})).rejects.toThrow(/not added by/);
   });
 
   it('a request made without the QR secret is never found', async () => {

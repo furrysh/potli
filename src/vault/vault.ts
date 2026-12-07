@@ -27,7 +27,7 @@ interface DeviceFile {
   familyKey: string;
 }
 
-const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy'};
+const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
 
@@ -62,6 +62,15 @@ export class Vault {
 
   async hasPasskey(): Promise<boolean> {
     return !!(await this.kv.get<DeviceFile>(K.device))?.passkey;
+  }
+
+  /** Plain, non-secret settings kept on this phone (for example Drive file ids). */
+  async setting<T>(key: string): Promise<T | undefined> {
+    return this.kv.get<T>(K.setting + key);
+  }
+
+  async saveSetting(key: string, value: unknown): Promise<void> {
+    await this.kv.set(K.setting + key, value);
   }
 
   async wrongPasswords(): Promise<number> {
@@ -119,11 +128,14 @@ export class Vault {
    * phone list, opens the family key sealed for this phone, and saves it all
    * locked under the new member's password.
    */
-  async completeJoin(pending: PendingJoin, args: {log: DeviceEntry[]; sealedFamilyKey: string; password: string}): Promise<Session> {
+  async completeJoin(pending: PendingJoin, args: {log: DeviceEntry[]; sealedFamilyKey: string; password: string; approver: string}): Promise<Session> {
     const id = deviceIdentity(pending.deviceSecret);
     const check = verifyDeviceLog(args.log);
     const me = check.active.get(id.deviceId);
     if (!check.ok || !me) throw new Error('This phone is not on the family list yet.');
+    // Must have been added by the phone that showed the invite (not by a family planted in Drive).
+    const myEntry = args.log.find(e => e.deviceId === id.deviceId && e.action === 'add');
+    if (!args.approver || myEntry?.approvedBy !== args.approver) throw new Error('This phone was not added by the family phone that showed the code.');
     const fk = openFamilyKey(fromB64(args.sealedFamilyKey), id);
     const salt = random(16);
     const pwKey = await passwordKey(args.password, salt, this.opts.memoryKiB, this.opts.iterations);

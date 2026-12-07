@@ -9,6 +9,7 @@ export type Route =
   | {name: 'add'}
   | {name: 'register'}
   | {name: 'family'}
+  | {name: 'addPhone'}
   | {name: 'settings'}
   | {name: 'phoneCheck'}
   | {name: 'bin'}
