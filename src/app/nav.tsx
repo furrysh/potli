@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 
 export type Category = 'pins' | 'logins' | 'money' | 'insurance';
 
@@ -30,19 +30,39 @@ const Ctx = createContext<Nav | null>(null);
 /** A tiny screen stack. The phone's own Back button (browser history) works too. */
 export function NavProvider({children}: {children: ReactNode}) {
   const [stack, setStack] = useState<Route[]>([{name: 'home'}]);
+  const skipPop = useRef(false);
 
   useEffect(() => {
-    const onPop = () => setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
+    const onPop = () => {
+      if (skipPop.current) {
+        skipPop.current = false;
+        return;
+      }
+      setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const go = useCallback((r: Route) => {
-    history.pushState(null, '');
+    try {
+      history.pushState(null, '');
+    } catch {
+      // Some preview frames refuse history; the on-screen Back button still works.
+    }
     setStack(s => [...s, r]);
     window.scrollTo(0, 0);
   }, []);
-  const back = useCallback(() => history.back(), []);
+  const back = useCallback(() => {
+    // Pop our own stack directly; keep browser history in step when it is there.
+    setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
+    skipPop.current = true;
+    try {
+      history.back();
+    } catch {
+      skipPop.current = false;
+    }
+  }, []);
   const replace = useCallback((r: Route) => setStack(s => [...s.slice(0, -1), r]), []);
   const reset = useCallback(() => setStack([{name: 'home'}]), []);
 
