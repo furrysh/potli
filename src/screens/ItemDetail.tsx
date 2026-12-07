@@ -1,5 +1,5 @@
 import {Card} from '@astryxdesign/core/Card';
-import {canDelete} from '../logic/permissions';
+import {canChange, canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -81,16 +81,18 @@ export function ItemDetail({id}: {id: string}) {
 
       <Divider />
       <VStack gap={3}>
-        <Button
-          label="Change details"
-          size="lg"
-          width="100%"
-          icon={<Icon icon={PencilSquareIcon} />}
-          onClick={() => showToast({body: 'Changing details comes in the first working version.'})}
-        />
-        {!item.inBin && !canDelete(item, ME) && (
+        {canChange(item, ME) && (
+          <Button
+            label="Change details"
+            size="lg"
+            width="100%"
+            icon={<Icon icon={PencilSquareIcon} />}
+            onClick={() => showToast({body: 'Changing details comes in the first working version.'})}
+          />
+        )}
+        {!canChange(item, ME) && (
           <Text type="supporting" color="secondary">
-            Only {item.caretakerId ? `${memberName(item.ownerId)} or ${memberName(item.caretakerId)}` : memberName(item.ownerId)} can delete this.
+            Only {item.caretakerId ? `${memberName(item.ownerId)} or ${memberName(item.caretakerId)}` : memberName(item.ownerId)} can change or delete this.
           </Text>
         )}
         {!item.inBin && canDelete(item, ME) && (

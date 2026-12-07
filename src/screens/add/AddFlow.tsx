@@ -1,3 +1,4 @@
+import {canChange} from '../../logic/permissions';
 import {PasswordInput} from '../../components/PasswordInput';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -189,7 +190,9 @@ export function AddFlow() {
                 ) : (
                   <>
                     <Button label="Open it" variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
-                    <Button label="Update it" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
+                    {canChange(duplicate, ME) && (
+                      <Button label="Update it" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
+                    )}
                   </>
                 )}
                 <Text type="supporting" color="secondary">
