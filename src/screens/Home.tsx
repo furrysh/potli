@@ -1,3 +1,5 @@
+import {ME} from '../data/fakeFamily';
+import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Grid} from '@astryxdesign/core/Grid';
@@ -66,7 +68,7 @@ export function Home() {
         results.length ? (
           <List hasDividers density="spacious" header={<Text type="label">{results.length} found</Text>}>
             {results.map(i => (
-              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={() => del(i)} />
+              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}
           </List>
         ) : (

@@ -1,3 +1,4 @@
+import {canDelete} from '../logic/permissions';
 import {createContext, useCallback, useContext, useMemo, useState, type ReactNode} from 'react';
 import {appendEntry, verifyDeviceLog} from '../logic/deviceLog';
 import type {DeviceEntry, Item} from '../logic/types';
@@ -40,7 +41,8 @@ export function StoreProvider({children}: {children: ReactNode}) {
     bump();
   }, []);
   const moveToBin = useCallback((id: string) => {
-    setItems(xs => xs.map(x => (x.id === id ? {...x, inBin: true} : x)));
+    // Only the owner (or a caretaker) may delete: the screens hide the button, and this refuses too.
+    setItems(xs => xs.map(x => (x.id === id && canDelete(x, ME) ? {...x, inBin: true} : x)));
     bump();
   }, []);
   const restore = useCallback((id: string) => {

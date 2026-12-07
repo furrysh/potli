@@ -1,3 +1,4 @@
+import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -16,7 +17,7 @@ import {SecretReveal} from '../components/SecretReveal';
 import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {memberName} from '../data/fakeFamily';
+import {ME, memberName} from '../data/fakeFamily';
 
 export function ItemDetail({id}: {id: string}) {
   const nav = useNav();
@@ -76,7 +77,12 @@ export function ItemDetail({id}: {id: string}) {
           icon={<Icon icon={PencilSquareIcon} />}
           onClick={() => showToast({body: 'Changing details comes in the first working version.'})}
         />
-        {!item.inBin && (
+        {!item.inBin && !canDelete(item, ME) && (
+          <Text type="supporting" color="secondary">
+            Only {item.caretakerId ? `${memberName(item.ownerId)} or ${memberName(item.caretakerId)}` : memberName(item.ownerId)} can delete this.
+          </Text>
+        )}
+        {!item.inBin && canDelete(item, ME) && (
           <Button label="Delete" variant="destructive" size="lg" width="100%" icon={<Icon icon={TrashIcon} />} onClick={() => setConfirming(true)} />
         )}
       </VStack>
