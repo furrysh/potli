@@ -31,6 +31,8 @@ export const potliTheme = defineTheme({
     '--color-text-accent': ['#A63A00', '#FF9A4D'],
     '--focus-outline-color': ['#1B1B1D', '#FFF4E8'],
     '--focus-outline-width': '3px',
+    '--text-supporting-size': '1.0625rem',
+    '--text-label-size': '1.0625rem',
     '--size-element-sm': '44px',
     '--size-element-md': '52px',
     '--size-element-lg': '60px',

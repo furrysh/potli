@@ -1,0 +1,56 @@
+import type {ReactNode} from 'react';
+import {Layout, LayoutContent, LayoutHeader} from '@astryxdesign/core/Layout';
+import {HStack} from '@astryxdesign/core/HStack';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {Heading} from '@astryxdesign/core/Heading';
+import {Button} from '@astryxdesign/core/Button';
+import {Icon} from '@astryxdesign/core/Icon';
+import {Badge} from '@astryxdesign/core/Badge';
+import {VStack} from '@astryxdesign/core/VStack';
+import {ArrowLeftIcon, LockClosedIcon} from '@heroicons/react/24/outline';
+import {useNav} from '../app/nav';
+import {useLock} from '../app/lock';
+
+export const CONTENT_WIDTH = 640;
+
+/**
+ * Every screen: a big Back button in the same place (top left), the title,
+ * and Lock always in the top right. One task per screen.
+ */
+export function Screen({title, children}: {title: string; children: ReactNode}) {
+  const nav = useNav();
+  const {lock} = useLock();
+  return (
+    <Layout
+      height="auto"
+      contentWidth={CONTENT_WIDTH}
+      header={
+        <LayoutHeader hasDivider padding={3}>
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center">
+              {nav.canGoBack ? (
+                <Button label="Back" size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} onClick={nav.back} />
+              ) : (
+                <img src="brand/potli-icon.svg" alt="" width={52} height={52} />
+              )}
+              <StackItem size="fill">
+                <HStack>
+                  <Badge variant="yellow" label="Practice copy" />
+                </HStack>
+              </StackItem>
+              <Button label="Lock" size="lg" variant="secondary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
+            </HStack>
+            <Heading level={1}>{title}</Heading>
+          </VStack>
+        </LayoutHeader>
+      }
+      content={
+        <LayoutContent role="main" padding={4}>
+          <VStack gap={6} paddingBlockEnd={10}>
+            {children}
+          </VStack>
+        </LayoutContent>
+      }
+    />
+  );
+}
