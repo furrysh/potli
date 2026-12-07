@@ -1,3 +1,4 @@
+import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -46,11 +47,15 @@ export function Family() {
         return (
           <Card key={m.id} padding={3}>
             <VStack gap={2}>
-            <ListItem
-              startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
-              label={<Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>}
-              description={m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation}
-            />
+            <HStack gap={3} vAlign="center">
+              <Avatar name={m.name} size="lg" tooltip={false} />
+              <VStack gap={0}>
+                <Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>
+                <Text type="supporting" color="secondary">
+                  {m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation}
+                </Text>
+              </VStack>
+            </HStack>
             {mine.length > 0 && (
               <List hasDividers density="spacious">
                 {mine.map(d => (

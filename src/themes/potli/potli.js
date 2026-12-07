@@ -434,6 +434,7 @@ export const potliTheme = {
       },
       "variant:secondary": {
         "backgroundColor": "var(--color-background-surface)",
+        "color": "light-dark(#1B1B1D, #FBEFE4)",
         "boxShadow": "inset 0 0 0 1.5px var(--potli-zari-soft), 0 3px 0 var(--potli-edge-plain)",
         ":active": {
           "transform": "translateY(2px)",
@@ -585,7 +586,9 @@ export const potliTheme = {
         },
         "@dark": {
           "--color-text-secondary": "#c6b5ab"
-        }
+        },
+        "backgroundImage": "linear-gradient(160deg, var(--potli-saffron-a) 0%, var(--potli-saffron-b) 100%)",
+        "borderColor": "var(--potli-zari)"
       },
       "variant:pink": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
@@ -631,6 +634,11 @@ export const potliTheme = {
         "@dark": {
           "--color-text-secondary": "#d1c3bb"
         }
+      },
+      "variant:muted": {
+        "backgroundColor": "var(--color-background-muted)",
+        "borderStyle": "dashed",
+        "borderColor": "var(--potli-zari)"
       }
     },
     "section": {
@@ -640,7 +648,9 @@ export const potliTheme = {
     },
     "layout": {
       "base": {
-        "backgroundColor": "var(--color-background-body)",
+        "backgroundColor": "var(--color-background-body)"
+      },
+      "height:auto": {
         "minHeight": "100dvh",
         "boxSizing": "border-box",
         "paddingTop": "env(safe-area-inset-top, 0px)",

@@ -82,6 +82,12 @@ export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>>
   document: DocumentTextIcon,
 };
 
+/** The kind's icon in its jewel colour, for lists of kinds (add flow). */
+export function TypeChip({type}: {type: ItemType}) {
+  const cat = categoryOf(type);
+  return <NavIcon icon={<Icon icon={TYPE_ICON[type]} size="lg" color={cat ? CATEGORY_TONE[cat].icon : 'secondary'} />} />;
+}
+
 /** A round icon chip says what kind of thing it is at a glance (no fake bank logos). */
 export function ItemBadge({item}: {item: Item}) {
   const cat = categoryOf(item.type);

@@ -19,7 +19,7 @@ import {useNav} from '../../app/nav';
 import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
-import {ItemBadge, itemName, TYPE_LABEL} from '../../components/itemMeta';
+import {ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
 import {members, memberName, ME} from '../../data/fakeFamily';
 import {FORMS, toDraft, buildSecrets, type ExtraSecret, type Field} from './forms';
 
@@ -116,11 +116,13 @@ export function AddFlow() {
       {step === 'type' && (
         <VStack gap={3}>
           <Heading level={2}>What do you want to save?</Heading>
+          <Card padding={3}>
           <List hasDividers density="spacious">
             {TYPES.map(t => (
               <ListItem
                 key={t}
                 itemKey={t}
+                startContent={<TypeChip type={t} />}
                 label={<Text size="lg" weight="semibold">{TYPE_LABEL[t]}</Text>}
                 endContent={<Icon icon={ChevronRightIcon} />}
                 onClick={() => {
@@ -131,6 +133,7 @@ export function AddFlow() {
               />
             ))}
           </List>
+          </Card>
         </VStack>
       )}
 

@@ -772,6 +772,7 @@
 
   .astryx-button[data-variant="secondary"] {
     background-color: var(--color-background-surface);
+    color: light-dark(#1B1B1D, #FBEFE4);
     box-shadow: inset 0 0 0 1.5px var(--potli-zari-soft), 0 3px 0 var(--potli-edge-plain);
   }
 
@@ -1189,6 +1190,8 @@
 
   .astryx-card[data-variant="orange"] {
     --color-text-secondary: light-dark(#474747, #b9b9b9);
+    background-image: linear-gradient(160deg, var(--potli-saffron-a) 0%, var(--potli-saffron-b) 100%);
+    border-color: var(--potli-zari);
   }
 
   :is(.astryx-card[data-variant="orange"]):where(:scope[data-theme="dark"] *):where(:not(:scope [data-astryx-media] *)) {
@@ -1547,12 +1550,21 @@
   }
   }
 
+  .astryx-card[data-variant="muted"] {
+    background-color: var(--color-background-muted);
+    border-style: dashed;
+    border-color: var(--potli-zari);
+  }
+
   .astryx-section {
     --astryx-section-padding: var(--spacing-3);
   }
 
   .astryx-layout {
     background-color: var(--color-background-body);
+  }
+
+  .astryx-layout[data-height="auto"] {
     min-height: 100dvh;
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);

@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -29,6 +30,7 @@ export function Settings() {
 
   return (
     <Screen title="Settings">
+      <Card padding={3}>
       <List hasDividers density="spacious">
         <ListItem
           startContent={<Icon icon={FingerPrintIcon} size="lg" />}
@@ -51,6 +53,7 @@ export function Settings() {
           onClick={() => nav.go({name: 'about'})}
         />
       </List>
+      </Card>
 
       <Divider />
       <VStack gap={3}>

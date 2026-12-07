@@ -21,7 +21,7 @@ Approaches considered:
 
 Screens (one task per screen, big Back in the same place, no swipes or long-press):
 1. **Opening screen**: Potli logo, "by Furrysh" with small icon at the bottom (brand rule).
-2. **Lock screen**: big "Unlock with fingerprint" (passkey is primary, F3); small "Use my password instead" (fallback; four words); "10 wrong tries erase this phone's copy" note. No Furrysh logo here.
+2. **Lock screen**: big "Unlock with fingerprint" (passkey is primary, F3); small "Use my password instead" (fallback; four words); "3 wrong passwords erase this phone's copy" note (changed 7 Dec; fingerprint failures do not count). No Furrysh logo here.
 3. **Home**: one big search box "Type a bank, card, app or website", four big tiles (PINs and cards, Website and app passwords, Bank and deposits, Insurance), a Family register tile, and an always-visible Lock button.
 4. **List / search results**: rows with a coloured initials badge (no real bank logos), item name, owner ("Mom's SBI debit card").
 5. **Item detail**: family-visible fields; secret hidden until "Show PIN"; PIN in large spaced digits, hides after 30 s with a countdown; warning "Banks never ask for this. Never read it out on a phone call."; no Copy for PINs (F8), Copy only for long website passwords with a clipboard warning. Edit and Delete ("You can bring it back for 30 days").

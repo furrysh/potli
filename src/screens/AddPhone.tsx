@@ -1,3 +1,4 @@
+import {HStack} from '@astryxdesign/core/HStack';
 import {useMemo, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -86,11 +87,16 @@ export function AddPhone() {
           <Heading level={2}>Do both phones show these six words?</Heading>
           <Text color="secondary">Hold the phones side by side and check every word.</Text>
           <Card variant="muted" padding={4}>
-            <Grid columns={2} gap={3}>
+            <Grid columns={2} gap={4}>
               {words.map((w, i) => (
-                <Text key={i} size="2xl" weight="bold">
-                  {i + 1}. {w}
-                </Text>
+                <HStack key={i} gap={2} vAlign="center">
+                  <Text size="lg" color="secondary" hasTabularNumbers>
+                    {i + 1}
+                  </Text>
+                  <Text size="xl" weight="bold">
+                    {w}
+                  </Text>
+                </HStack>
               ))}
             </Grid>
           </Card>
