@@ -3,6 +3,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
+import {StackItem} from '@astryxdesign/core/Stack';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Icon} from '@astryxdesign/core/Icon';
 import {useToast} from '@astryxdesign/core/Toast';
@@ -22,7 +23,7 @@ type Secret = Item['secrets'][number];
  * PINs are shown in large spaced digits and are never copied (review F8);
  * only long website passwords get Copy, with a plain warning.
  */
-export function SecretReveal({secret}: {secret: Secret}) {
+export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: Secret; isCompact?: boolean; hasWarning?: boolean}) {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const showToast = useToast();
   const isShown = secondsLeft > 0;
@@ -41,6 +42,31 @@ export function SecretReveal({secret}: {secret: Secret}) {
   const isPin = secret.kind === 'pin';
   const canCopy = secret.kind === 'password' && secret.value.length >= 12;
 
+  const showButton = (
+    <Button
+      label={`Show ${secret.label}`}
+      variant="primary"
+      size="lg"
+      width="100%"
+      icon={<Icon icon={EyeIcon} />}
+      onClick={() => setSecondsLeft(REVEAL_SECONDS)}
+    />
+  );
+  // Several secrets on one entry: one row each (name on the left, Show on the right).
+  if (isCompact && !isShown) {
+    return (
+      <HStack gap={3} vAlign="center">
+        <StackItem size="fill">
+          <Text size="lg" weight="semibold">
+            {secret.label}
+          </Text>
+        </StackItem>
+        <StackItem size="static">
+          <Button label="Show" aria-label={`Show ${secret.label}`} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
+        </StackItem>
+      </HStack>
+    );
+  }
   return (
     <VStack gap={2}>
       <Text type="label" color="secondary">
@@ -74,21 +100,23 @@ export function SecretReveal({secret}: {secret: Secret}) {
           </HStack>
         </VStack>
       ) : (
-        <Button
-          label={`Show ${secret.label}`}
-          variant="primary"
-          size="lg"
-          width="100%"
-          icon={<Icon icon={EyeIcon} />}
-          onClick={() => setSecondsLeft(REVEAL_SECONDS)}
-        />
+        showButton
       )}
-      {isPin && (
+      {(hasWarning ?? isPin) && (
         <HStack gap={1} vAlign="start">
           <Icon icon={ExclamationTriangleIcon} color="warning" />
           <Text type="supporting">Banks never ask for this. Never read it out on a phone call.</Text>
         </HStack>
       )}
     </VStack>
+  );
+}
+
+export function PinWarning() {
+  return (
+    <HStack gap={1} vAlign="start">
+      <Icon icon={ExclamationTriangleIcon} color="warning" />
+      <Text type="supporting">Banks never ask for these. Never read them out on a phone call.</Text>
+    </HStack>
   );
 }

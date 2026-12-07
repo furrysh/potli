@@ -12,7 +12,8 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ChevronRightIcon, CheckCircleIcon, InformationCircleIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, CheckCircleIcon, InformationCircleIcon, PlusIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Screen} from '../../components/Screen';
 import {useNav} from '../../app/nav';
 import {useStore} from '../../app/store';
@@ -20,7 +21,7 @@ import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
 import {ItemBadge, itemName, TYPE_LABEL} from '../../components/itemMeta';
 import {members, memberName, ME} from '../../data/fakeFamily';
-import {FORMS, toDraft, type Field} from './forms';
+import {FORMS, toDraft, buildSecrets, type ExtraSecret, type Field} from './forms';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
 const STEPS: Step[] = ['type', 'owner', 'identity', 'details', 'secret', 'done'];
@@ -49,7 +50,7 @@ function FieldInput({field, value, onChange}: {field: Field; value: string; onCh
       description={field.description}
       placeholder={field.placeholder}
       value={value}
-      type={field.kind.startsWith('secret') ? 'password' : isDigits ? 'tel' : 'text'}
+      type={field.kind === 'secret-pin' || field.kind === 'secret-password' ? 'password' : isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
       size="lg"
       isOptional={field.isOptional}
@@ -74,6 +75,8 @@ export function AddFlow() {
   const [owner, setOwner] = useState(ME);
   const [d, setD] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Item | null>(null);
+  const [extras, setExtras] = useState<ExtraSecret[]>([]);
+  const setExtra = (i: number, patch: Partial<ExtraSecret>) => setExtras(xs => xs.map((x, j) => (j === i ? {...x, ...patch} : x)));
 
   const form = FORMS[type];
   const set = (k: string) => (v: string) => setD(x => ({...x, [k]: v}));
@@ -85,10 +88,8 @@ export function AddFlow() {
     const title = form.makeTitle(d) || TYPE_LABEL[type];
     const facts: Array<[string, string]> = [...form.identity, ...form.details]
       .filter(f => (d[f.key] ?? '').trim())
-      .map(f => [f.label.replace(/\?$/, ''), d[f.key]]);
-    const secrets = form.secrets
-      .filter(f => (d[f.key] ?? '').trim())
-      .map(f => ({label: f.key, value: d[f.key], kind: f.kind === 'secret-pin' ? ('pin' as const) : ('password' as const)}));
+      .map(f => [f.factLabel ?? f.label.replace(/\?$/, ''), d[f.key]]);
+    const secrets = buildSecrets(form, d, extras);
     const item: Item = {
       ...toDraft(type, owner, d),
       id: `new-${Date.now()}`,
@@ -102,6 +103,7 @@ export function AddFlow() {
     addItem(item);
     setSaved(item);
     setD({});
+    setExtras([]);
     setStep('done');
     showToast({body: `${itemName(item)} saved.`, endContent: <Button label="Undo" size="sm" onClick={() => moveToBin(item.id)} />});
   };
@@ -201,6 +203,34 @@ export function AddFlow() {
           {form.secrets.map(f => (
             <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} />
           ))}
+          {extras.map((x, i) => (
+            <Card key={i} padding={4}>
+              <VStack gap={3}>
+                <TextInput label="What is it called?" placeholder="Cheque book PIN" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
+                <SegmentedControl label="PIN or password" size="lg" layout="fill" value={x.kind} onChange={v => setExtra(i, {kind: v as ExtraSecret['kind'], value: ''})}>
+                  <SegmentedControlItem value="pin" label="PIN (numbers)" />
+                  <SegmentedControlItem value="password" label="Password" />
+                </SegmentedControl>
+                <TextInput
+                  label={x.kind === 'pin' ? 'The PIN' : 'The password'}
+                  type="password"
+                  value={x.value}
+                  onChange={v => setExtra(i, {value: x.kind === 'pin' ? v.replace(/\D/g, '').slice(0, 12) : v})}
+                  size="lg"
+                />
+                <Button label="Take this one out" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={() => setExtras(xs => xs.filter((_, j) => j !== i))} />
+              </VStack>
+            </Card>
+          ))}
+          {type !== 'document' && (
+            <Button
+              label="Add another PIN or password"
+              size="lg"
+              width="100%"
+              icon={<Icon icon={PlusIcon} />}
+              onClick={() => setExtras(xs => [...xs, {label: '', kind: 'pin', value: ''}])}
+            />
+          )}
           {form.note && <Banner status="info" icon={<Icon icon={InformationCircleIcon} />} title={form.note} />}
           <Text type="supporting" color="secondary">
             Only your family can open this. Not even the makers of Potli can see it.

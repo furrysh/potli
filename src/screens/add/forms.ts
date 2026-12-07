@@ -1,7 +1,7 @@
-import type {DraftRecord, ItemType} from '../../logic/types';
+import type {DraftRecord, Item, ItemType} from '../../logic/types';
 import {BANKS} from '../../data/fakeFamily';
 
-export type FieldKind = 'text' | 'digits' | 'choice' | 'secret-pin' | 'secret-password';
+export type FieldKind = 'text' | 'digits' | 'choice' | 'secret-pin' | 'secret-password' | 'secret-text';
 
 export interface Field {
   key: string;
@@ -12,6 +12,8 @@ export interface Field {
   length?: number;
   options?: string[];
   isOptional?: boolean;
+  /** Shorter name shown on the saved entry. */
+  factLabel?: string;
 }
 
 export interface TypeForm {
@@ -53,20 +55,27 @@ export const FORMS: Record<ItemType, TypeForm> = {
       {key: 'app', label: 'Which app?', kind: 'choice', options: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Bank app', 'Other']},
       {key: 'bankName', label: 'Linked bank', kind: 'choice', options: BANKS},
     ],
-    secretTitle: 'What is the UPI PIN?',
-    secrets: [{key: 'UPI PIN', label: 'UPI PIN', kind: 'secret-pin', length: 6}],
+    secretTitle: 'PINs for this UPI',
+    secrets: [
+      {key: 'UPI PIN', label: 'UPI PIN', kind: 'secret-pin', length: 6},
+      {key: 'App lock PIN', label: 'PIN to open the app (if it asks)', kind: 'secret-pin', length: 6, isOptional: true},
+    ],
     makeTitle: d => `${d.app} UPI`,
   },
   login: {
     identityTitle: 'Which website or app?',
     identity: [
-      {key: 'site', label: 'Website or app name', kind: 'text', placeholder: 'amazon.in'},
-      {key: 'username', label: 'User ID, email or phone used to sign in', kind: 'text', placeholder: 'name@example.com'},
+      {key: 'site', label: 'Website or app name', factLabel: 'Website or app', kind: 'text', placeholder: 'amazon.in'},
+      {key: 'username', label: 'User ID, email or phone used to sign in', factLabel: 'Signs in with', kind: 'text', placeholder: 'name@example.com'},
     ],
     detailsTitle: 'Anything else?',
     details: [{key: 'secondStep', label: 'Where does the OTP go?', kind: 'text', placeholder: 'Mom’s phone', isOptional: true}],
-    secretTitle: 'What is the password?',
-    secrets: [{key: 'Password', label: 'Password', kind: 'secret-password'}],
+    secretTitle: 'Passwords and PINs for this login',
+    secrets: [
+      {key: 'Password', label: 'Login password', kind: 'secret-password'},
+      {key: 'Transaction password', label: 'Transaction password (if there is one)', kind: 'secret-password', isOptional: true},
+      {key: 'App PIN (MPIN)', label: 'App PIN or MPIN (if there is one)', kind: 'secret-pin', length: 6, isOptional: true},
+    ],
     note: 'If Google Password Manager already keeps it, you can leave the password empty.',
     makeTitle: d => d.site,
   },
@@ -78,8 +87,13 @@ export const FORMS: Record<ItemType, TypeForm> = {
     ],
     detailsTitle: 'About the account',
     details: [bank, {key: 'holders', label: 'Account holders', kind: 'text', placeholder: 'Mom, Dad (joint)'}, {key: 'nominee', label: 'Nominee', kind: 'text', placeholder: 'Rohan', isOptional: true}],
-    secretTitle: 'Net banking (optional)',
-    secrets: [{key: 'Net banking password', label: 'Net banking password', kind: 'secret-password'}],
+    secretTitle: 'Net banking and the bank app (all optional)',
+    secrets: [
+      {key: 'Net banking user ID', label: 'Net banking user ID', kind: 'secret-text', isOptional: true},
+      {key: 'Net banking password', label: 'Login password', kind: 'secret-password', isOptional: true},
+      {key: 'Transaction password', label: 'Transaction password (for sending money)', kind: 'secret-password', isOptional: true},
+      {key: 'Mobile banking PIN (MPIN)', label: 'Bank app PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
+    ],
     makeTitle: d => `${d.issuer} account`,
   },
   demat: {
@@ -87,8 +101,12 @@ export const FORMS: Record<ItemType, TypeForm> = {
     identity: [{key: 'boId', label: 'BO ID (16 characters)', kind: 'text', placeholder: '1208160000123456', description: 'On the broker’s welcome letter or app profile'}],
     detailsTitle: 'About the account',
     details: [{key: 'issuer', label: 'Broker', kind: 'choice', options: ['Zerodha', 'Groww', 'Upstox', 'ICICI Direct', 'HDFC Securities', 'Other']}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
-    secretTitle: 'What is the TPIN?',
-    secrets: [{key: 'TPIN', label: 'TPIN', kind: 'secret-pin', length: 6}],
+    secretTitle: 'PINs and passwords for this account',
+    secrets: [
+      {key: 'TPIN', label: 'TPIN (for selling shares)', kind: 'secret-pin', length: 6},
+      {key: 'Broker app password', label: 'Broker app or website password', kind: 'secret-password', isOptional: true},
+      {key: 'Broker app PIN', label: 'Broker app PIN', kind: 'secret-pin', length: 6, isOptional: true},
+    ],
     makeTitle: d => `${d.issuer} DEMAT account`,
   },
   insurance: {
@@ -152,4 +170,27 @@ export function toDraft(type: ItemType, owner: string, d: Record<string, string>
     docType: d.docType,
     holder: type === 'document' ? owner : undefined,
   };
+}
+
+/** One more PIN or password the person names themselves ("Cheque book PIN"). */
+export interface ExtraSecret {
+  label: string;
+  kind: 'pin' | 'password';
+  value: string;
+}
+
+/**
+ * Everything hidden on one entry: each filled field of the form, then any
+ * extra ones the person added. Empty ones are skipped. An entry can hold as
+ * many as it needs (login + transaction password + app PIN, Kshitij, 7 Dec).
+ */
+export function buildSecrets(form: TypeForm, d: Record<string, string>, extras: ExtraSecret[]): Item['secrets'] {
+  const kindOf = (k: FieldKind) => (k === 'secret-pin' ? ('pin' as const) : k === 'secret-text' ? ('text' as const) : ('password' as const));
+  const fromForm = form.secrets
+    .filter(f => (d[f.key] ?? '').trim())
+    .map(f => ({label: f.key, value: d[f.key], kind: kindOf(f.kind)}));
+  const fromExtras = extras
+    .filter(x => x.value.trim())
+    .map(x => ({label: x.label.trim() || (x.kind === 'pin' ? 'Another PIN' : 'Another password'), value: x.value, kind: x.kind}));
+  return [...fromForm, ...fromExtras];
 }

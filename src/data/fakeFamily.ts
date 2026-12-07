@@ -66,7 +66,7 @@ export const initialItems: Item[] = [
   {id: 'i10', type: 'bank', title: 'SBI savings account', ownerId: 'mom', issuer: 'SBI', ifsc: 'SBIN0004321', accountNumber: '30012345678',
     nominee: 'Rohan',
     facts: [['Branch', 'Kothrud, Pune'], ['IFSC', 'SBIN0004321'], ['Account ends with', '5678'], ['Holders', 'Mom, Dad (joint)'], ['Nominee', 'Rohan']],
-    secrets: [txt('Net banking user ID', 'mom_practice'), pw('Net banking password', 'Lotus-Kettle-Rain-42')]},
+    secrets: [txt('Net banking user ID', 'mom_practice'), pw('Net banking password', 'Lotus-Kettle-Rain-42'), pw('Transaction password', 'Mango-Bridge-Tiger-17'), pin('Mobile banking PIN (MPIN)', '3091')]},
   {id: 'i11', type: 'bank', title: 'HDFC savings account', ownerId: 'dad', issuer: 'HDFC Bank', ifsc: 'HDFC0000123', accountNumber: '50100987654321',
     facts: [['Branch', 'FC Road, Pune'], ['IFSC', 'HDFC0000123'], ['Account ends with', '4321'], ['Holders', 'Dad'], ['Nominee', 'Not added']],
     secrets: [txt('Customer ID', '88776655'), pw('Net banking password', 'Cotton-Meadow-Silver-31')]},

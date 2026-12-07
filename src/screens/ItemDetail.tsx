@@ -1,3 +1,4 @@
+import {Card} from '@astryxdesign/core/Card';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -13,7 +14,7 @@ import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {useToast} from '@astryxdesign/core/Toast';
 import {PencilSquareIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
-import {SecretReveal} from '../components/SecretReveal';
+import {SecretReveal, PinWarning} from '../components/SecretReveal';
 import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
@@ -46,13 +47,23 @@ export function ItemDetail({id}: {id: string}) {
         <Banner status="warning" title="This is in the Bin" description="It will be removed for good after 30 days." endContent={<Button label="Bring it back" onClick={() => restore(item.id)} />} />
       )}
 
-      {item.secrets.length > 0 && (
-        <VStack gap={5}>
-          {item.secrets.map(s => (
-            <SecretReveal key={s.label} secret={s} />
-          ))}
-        </VStack>
+      {item.secrets.length === 1 && <SecretReveal secret={item.secrets[0]} />}
+      {item.secrets.length > 1 && (
+        <Card padding={4}>
+          <VStack gap={4}>
+            <Text type="label" color="secondary">
+              {item.secrets.length} hidden things. Tap Show to see one for 30 seconds.
+            </Text>
+            {item.secrets.map((x, i) => (
+              <VStack key={x.label} gap={4}>
+                {i > 0 && <Divider />}
+                <SecretReveal secret={x} isCompact hasWarning={false} />
+              </VStack>
+            ))}
+          </VStack>
+        </Card>
       )}
+      {item.secrets.length > 1 && item.secrets.some(x => x.kind === 'pin' || x.kind === 'password') && <PinWarning />}
 
       <Divider />
       <MetadataList title={<Heading level={3}>What the family can see</Heading>}>

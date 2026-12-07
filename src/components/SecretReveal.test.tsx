@@ -37,4 +37,11 @@ describe('SecretReveal', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Show Password'}));
     expect(screen.getByRole('button', {name: /copy/i})).toBeTruthy();
   });
+
+  it('in a row of several, the Show button still names what it shows', () => {
+    render(<SecretReveal secret={{label: 'Transaction password', value: 'Mango-Bridge-Tiger-17', kind: 'password'}} isCompact hasWarning={false} />);
+    expect(screen.queryByText('Mango-Bridge-Tiger-17')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'Show Transaction password'}));
+    expect(screen.getByText('Mango-Bridge-Tiger-17')).toBeTruthy();
+  });
 });
