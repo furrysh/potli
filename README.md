@@ -1,32 +1,40 @@
-# React + TypeScript + Vite
+# Potli
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Potli is a family locker by Furrysh: one safe place for a family's PINs, passwords,
+bank, DEMAT and insurance details. It runs in the browser and installs like an app
+on iPhone and Android. Data stays on the family's own storage (their Google Drive
+or the device), encrypted on the device before it is saved. There is no Potli server.
 
-Currently, two official plugins are available:
+> **Never put real family secrets in this repository, in issues, or in test data.**
+> Use the made-up family in `src/data/fakeFamily.ts` and `example.com` addresses only.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Status
 
-## React Compiler
+Day 1 clickable mock-up (fake data, no real encryption yet). The real app is built
+on top of it, keeping the logic in `src/logic/`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run it on a computer
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci        # installs the exact pinned versions from package-lock.json
+npm run dev   # opens a local preview
+npm test      # runs the tests
+npm run build # makes the files that get published
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Folders
+
+- `src/` the app (Vite + React + TypeScript, Astryx design system with the `potli` theme)
+- `src/logic/` duplicate checks, auto-lock, device log, rollback check, six-word check
+- `branding/` logo and icon files (English, Hindi/Marathi, Bengali)
+- `docs/` the mock-up plan
+
+## Security rules for this repo
+
+- Every dependency is pinned to an exact version; GitHub Actions are pinned to a commit.
+- Changes reach `main` only through a pull request that passes the checks.
+- See [SECURITY.md](SECURITY.md) to report a problem.
+
+## Licence
+
+Not decided yet. All rights reserved by Furrysh until a licence is added.
