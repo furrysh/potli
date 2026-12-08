@@ -1,0 +1,57 @@
+name: live-check
+
+# Every day, checks that potli.furrysh.com serves exactly the files of the latest
+# release. If anything differs, it opens an issue, which GitHub emails to the owner (review F1).
+on:
+  schedule:
+    - cron: '23 1 * * *' # 06:53 India time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SITE: https://potli.furrysh.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Latest release fingerprints
+        id: release
+        run: |
+          if ! gh release download --repo "$GITHUB_REPOSITORY" --pattern release-hashes.txt --output release-hashes.txt; then
+            echo "No published release yet: nothing to check."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compare live site
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          if scripts/check-live.sh release-hashes.txt "$SITE" > result.txt; then cat result.txt; exit 0; fi
+          # A release published minutes ago may still be reaching Google's caches: look again once.
+          cat result.txt
+          echo "Checking again in 15 minutes."
+          sleep 900
+          if scripts/check-live.sh release-hashes.txt "$SITE" > result.txt; then cat result.txt; exit 0; fi
+          cat result.txt
+          {
+            echo "The daily check found files on $SITE that are not the files of the latest release."
+            echo
+            echo "Do not open Potli on a new phone until this is understood. Phones that already have Potli keep their installed copy."
+            echo
+            echo '```'
+            cat result.txt
+            echo '```'
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Live site does not match the release" --body-file issue.md
+          exit 1

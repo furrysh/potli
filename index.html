@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Review F1/F2: nothing loads from other websites; no inline or eval'd scripts. 'wasm-unsafe-eval' only lets the bundled libsodium and Argon2 WebAssembly run; JavaScript eval stays blocked. -->
+    <!-- Review F1/F2: nothing loads from other websites; no inline or eval'd scripts. The one Trusted Types policy, potli-sw, only allows ./sw.js (the offline copy). 'wasm-unsafe-eval' only lets the bundled libsodium and Argon2 WebAssembly run; JavaScript eval stays blocked. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types potli-sw"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -14,7 +14,12 @@
     <link rel="icon" href="brand/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="brand/potli-icon.svg" />
     <link rel="apple-touch-icon" href="brand/apple-touch-icon.png" />
-    <title>Potli (practice copy)</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Potli" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Potli</title>
   </head>
   <body>
     <div id="root"></div>
