@@ -4,7 +4,6 @@ import {IndexedKV, type KV} from '../vault/storage';
 import {Vault, type PendingJoin, type Session, type UnlockResult} from '../vault/vault';
 import type {DeviceEntry, FamilyProfile} from '../logic/types';
 import {forgetOpenedScreens} from '../components/Loading';
-import {forgetGoogle} from './sync';
 
 export type Phase = 'starting' | 'new' | 'locked' | 'open' | 'erased' | 'broken';
 
@@ -69,7 +68,8 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
 
   const lock = useCallback(() => {
     forgetOpenedScreens();
-    forgetGoogle();
+    // The Google pass stays (memory only): it opens only the locked family file, and
+    // dropping it on every lock stopped updates until Potli was opened afresh.
     setSession(s => {
       s?.close();
       return null;

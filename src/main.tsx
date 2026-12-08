@@ -8,11 +8,15 @@ import '@fontsource/mukta/700.css';
 import '@fontsource/mukta/800.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
+import {wakeGoogle} from './google/auth';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+void wakeGoogle().then(leaving => {
+  if (leaving) return;
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
 
 if (import.meta.env.PROD) registerOfflineCopy();

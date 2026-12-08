@@ -24,6 +24,7 @@ import {exampleItems} from '../data/examples';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {passkeysAvailable} from '../crypto/passkey';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
+import {GRACE_CHOICES, lockGraceMinutes, setLockGraceMinutes} from '../app/lock';
 import {useLook, type LookMode} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 
@@ -118,6 +119,9 @@ export function Settings() {
       </VStack>
 
       <Divider />
+      <LockGrace />
+
+      <Divider />
       <FamilySection />
 
       <Divider />
@@ -165,6 +169,31 @@ export function Settings() {
   );
 }
 
+/** How long Potli stays open after the screen goes dark or another app opens. */
+function LockGrace() {
+  const [minutes, setMinutes] = useState(lockGraceMinutes());
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>Lock after leaving Potli</Heading>
+      <Text color="secondary">If the screen goes dark or you open another app, Potli waits this long before it locks, so you do not lose what you were typing.</Text>
+      <SegmentedControl
+        label="Lock after leaving Potli"
+        size="lg"
+        layout="fill"
+        value={String(minutes)}
+        onChange={v => {
+          setLockGraceMinutes(Number(v));
+          setMinutes(Number(v));
+        }}
+      >
+        {GRACE_CHOICES.map(n => (
+          <SegmentedControlItem key={n} value={String(n)} label={n === 0 ? 'At once' : `${n} min`} />
+        ))}
+      </SegmentedControl>
+    </VStack>
+  );
+}
+
 /** Turning on documents (once, for the family) and allowing them on each phone. */
 function DocumentsSetting() {
   const sync = useSync();
@@ -181,7 +210,7 @@ function DocumentsSetting() {
           </>
         )}
         {sync.docs === 'off' &&
-          (sync.files?.folder ? (
+          (sync.files?.main ? (
             <>
               <Text color="secondary">Keep scanned papers and PDFs with your entries, locked like everything else. Turn this on once for the whole family.</Text>
               <Button label="Turn on documents" variant="primary" size="lg" width="100%" isLoading={isBusy} onClick={() => { setBusy(true); void sync.turnOnDocs().finally(() => setBusy(false)); }} />

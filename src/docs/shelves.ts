@@ -5,7 +5,7 @@ import {readShelf, shelfOf, SHELVES, type ShelfFile} from './lock';
 /** The few Drive calls documents need, by file id. */
 export interface ShelfStore {
   read(fileId: string): Promise<string | null>;
-  update(fileId: string, text: string): Promise<void>;
+  update(fileId: string, text: string): Promise<unknown>;
 }
 
 /** Makes the family's document files in the family folder. */
@@ -52,16 +52,26 @@ export async function fetchDoc(store: ShelfStore, shelves: string[], id: string)
   return readShelf(await store.read(shelves[shelfOf(id, shelves.length)])).docs[id] ?? null;
 }
 
-/** Older families had four document files: puts all their documents into one new file. */
-export async function mergeShelves(store: ShelfStore, old: string[], create: (name: string, text: string) => Promise<string>): Promise<string> {
+/** All documents of older families' separate document files, as one shelf. */
+export async function readAllShelves(store: Pick<ShelfStore, 'read'>, old: string[]): Promise<ShelfFile> {
   const all: ShelfFile = readShelf(null);
   for (const id of old) {
     const t = await store.read(id);
     if (t === null) throw new Error('Document file missing');
     Object.assign(all.docs, readShelf(t).docs);
   }
-  const id = await create('potli-documents', JSON.stringify(all));
-  const check = readShelf(await store.read(id));
-  if (Object.keys(check.docs).length !== Object.keys(all.docs).length) throw new Error('Document file not written');
-  return id;
+  return all;
+}
+
+/** Puts older families' document files into one place (the family file), keeping what is there. */
+export async function mergeShelves(store: ShelfStore, old: string[], into: string): Promise<void> {
+  const all = await readAllShelves(store, old.filter(id => id !== into));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const target = readShelf(await store.read(into));
+    const merged: ShelfFile = {format: 'potli-docs/1', docs: {...all.docs, ...target.docs}};
+    await store.update(into, JSON.stringify(merged));
+    const check = readShelf(await store.read(into));
+    if (Object.keys(all.docs).every(id => check.docs[id])) return;
+  }
+  throw new Error('Document file keeps changing');
 }

@@ -29,7 +29,8 @@ describe('LockProvider', () => {
     expect(screen.getByText('locked')).toBeTruthy();
   });
 
-  it('locks when the app is hidden, dropping what was on screen', () => {
+  it('locks a few minutes after the app is hidden, dropping what was on screen', () => {
+    localStorage.removeItem('potli-lock-grace');
     render(<Harness />);
     act(() => screen.getByText('locked').click());
     expect(screen.getByText('open')).toBeTruthy();
@@ -37,11 +38,26 @@ describe('LockProvider', () => {
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
+    expect(screen.getByText('open')).toBeTruthy(); // a quick look at another app keeps the place
+    act(() => vi.advanceTimersByTime(3 * 60_000));
     expect(screen.getByText('locked')).toBeTruthy();
     Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});
   });
 
-  it('locks after a minute without use', () => {
+  it('locks at once when hidden if the person chose "At once"', () => {
+    localStorage.setItem('potli-lock-grace', '0');
+    render(<Harness />);
+    act(() => screen.getByText('locked').click());
+    Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByText('locked')).toBeTruthy();
+    Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});
+    localStorage.removeItem('potli-lock-grace');
+  });
+
+  it('locks after a while without use', () => {
     render(<Harness />);
     act(() => screen.getByText('locked').click());
     act(() => vi.advanceTimersByTime(IDLE_LOCK_MS));

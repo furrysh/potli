@@ -73,7 +73,7 @@ describe('one family file', () => {
     const moved = await moveToOneFile(drive, {folder: 'folder', files: old, docs: ['d1']});
     expect(moved.main).toBeTruthy();
     expect(moved.files).toBeUndefined();
-    expect(moved.docs).toEqual(['d1']);
+    expect(moved.docs).toBeUndefined();
     expect(movedTo(drive.files.get(old.family)!)).toEqual({to: moved.main});
     expect(await moveToOneFile(drive, {folder: '', files: old})).toMatchObject({next: moved.main});
 

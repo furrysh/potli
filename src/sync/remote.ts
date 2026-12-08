@@ -32,9 +32,13 @@ export interface OneFile {
   write(text: string): Promise<void>;
 }
 
+/** Parts of the one family file: the family copy, and the locked documents. */
+export type PartName = FileName | 'docs';
+const PARTS: string[] = [...FILE_NAMES, 'docs'];
+
 export interface PackedFile {
   format: 'potli-copy/2';
-  parts: Partial<Record<FileName, string>>;
+  parts: Partial<Record<PartName, string>>;
 }
 
 /** Left in an old family file (v0.2.5 and before) once its contents moved into one file. */
@@ -51,7 +55,7 @@ export function unpack(text: string | null): PackedFile | null {
     const p = JSON.parse(text) as PackedFile;
     if (p?.format !== 'potli-copy/2' || typeof p.parts !== 'object' || !p.parts) return null;
     const parts: PackedFile['parts'] = {};
-    for (const [k, v] of Object.entries(p.parts)) if (typeof v === 'string' && (FILE_NAMES as string[]).includes(k)) parts[k as FileName] = v;
+    for (const [k, v] of Object.entries(p.parts)) if (typeof v === 'string' && PARTS.includes(k)) parts[k as PartName] = v;
     return {format: 'potli-copy/2', parts};
   } catch {
     return null;
@@ -93,10 +97,10 @@ export class PackedRemote implements Remote {
     return p;
   }
   /** Reads within a few seconds of each other (one sync round) share one download. */
-  async read(name: FileName) {
+  async read(name: PartName) {
     return (await this.load(false)).parts[name] ?? null;
   }
-  async write(name: FileName, text: string) {
+  async write(name: PartName, text: string) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const p = await this.load(true);
       p.parts[name] = text;

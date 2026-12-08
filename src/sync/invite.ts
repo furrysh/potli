@@ -21,23 +21,36 @@ export interface Invite {
    * so a fake family planted in Drive cannot capture it.
    */
   approver: string;
-  /** The family's name, shown on the new phone before joining. A hint only: the six words are the check. */
+  /** The family's name, shown on the new phone before joining. A hint only. */
   family?: string;
+  /** Who the new phone is for, chosen on the family phone; the new phone shows it instead of asking. */
+  member?: string;
 }
 
 export const INVITE_MINUTES = 15;
 
-export function newInvite(now = Date.now(), files: string[] = [], approver = '', family = ''): Invite {
+/** Six matching words on both phones before approving. Off: the family phone allows with one tap (the QR secret proves the phones met). */
+export const SHOW_WORDS = false;
+
+export function newInvite(now = Date.now(), files: string[] = [], approver = '', family = '', member = ''): Invite {
   const inv: Invite = {secret: random(16), expires: now + INVITE_MINUTES * 60_000, files, approver};
   const name = family.trim().slice(0, 40);
   if (name) inv.family = name;
+  const who = member.trim().slice(0, 40);
+  if (who) inv.member = who;
   return inv;
 }
 
 /** What the QR code carries (never any key: the secret only proves the phones met). */
 export function inviteCode(inv: Invite): string {
   const base = `potli:1:${b64(inv.secret)}:${inv.expires}:${inv.approver}:${inv.files.join('.')}`;
+  if (inv.member) return `${base}:${inv.family ? b64(utf8(inv.family)) : ''}:${b64(utf8(inv.member))}`;
   return inv.family ? `${base}:${b64(utf8(inv.family))}` : base;
+}
+
+function cleanName(b: string): string {
+  // eslint-disable-next-line no-control-regex
+  return fromUtf8(fromB64(b)).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
 }
 
 export function readInviteCode(code: string): Invite | null {
@@ -51,15 +64,14 @@ export function readInviteCode(code: string): Invite | null {
       return null;
     }
   }
-  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})(?::([A-Za-z0-9_-]{1,240}))?$/.exec(text);
+  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})(?::([A-Za-z0-9_-]{0,240}))?(?::([A-Za-z0-9_-]{1,240}))?$/.exec(text);
   if (!m) return null;
   try {
     const inv: Invite = {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};
-    if (m[5]) {
-      // eslint-disable-next-line no-control-regex
-      const name = fromUtf8(fromB64(m[5])).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
-      if (name) inv.family = name;
-    }
+    const family = m[5] ? cleanName(m[5]) : '';
+    if (family) inv.family = family;
+    const member = m[6] ? cleanName(m[6]) : '';
+    if (member) inv.member = member;
     return inv;
   } catch {
     return null;

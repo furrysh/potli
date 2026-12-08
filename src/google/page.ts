@@ -51,7 +51,8 @@ function arrival(): {ask: GoogleAsk; token?: TokenResponse} | null {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   // Google returns our nonce as "state": anything else did not come from this sign-in.
   if (q.get('state') !== ask.nonce) return {ask, token: {error: 'failed'}};
-  if (q.get('error')) return {ask, token: {error: q.get('error') === 'access_denied' ? 'cancelled' : 'failed'}};
+  const err = q.get('error');
+  if (err) return {ask, token: {error: err === 'access_denied' ? 'cancelled' : /_required$/.test(err) ? 'needs-sign-in' : 'failed'}};
   return {ask, token: {access_token: q.get('access_token') ?? undefined, expires_in: Number(q.get('expires_in') ?? 3600)}};
 }
 
@@ -64,7 +65,9 @@ function goToGoogle(ask: GoogleAsk) {
     state: ask.nonce,
     include_granted_scopes: 'true',
   });
-  if (ask.pick.length) q.set('prompt', 'consent');
+  if (ask.hint) q.set('login_hint', ask.hint);
+  if (ask.silent) q.set('prompt', 'none');
+  else if (ask.pick.length) q.set('prompt', 'consent');
   location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
 }
 
@@ -98,7 +101,7 @@ async function main() {
     return goToGoogle(ask);
   }
   const token = got.token;
-  if (!token.access_token) return reply({nonce: ask.nonce, ok: false, reason: token.error === 'cancelled' ? 'cancelled' : 'failed'});
+  if (!token.access_token) return reply({nonce: ask.nonce, ok: false, reason: token.error === 'cancelled' || token.error === 'needs-sign-in' ? token.error : 'failed'});
   const expiresAt = Date.now() + ((token.expires_in ?? 3600) - 60) * 1000;
   if (!ask.pick.length) return reply({nonce: ask.nonce, ok: true, token: token.access_token, expiresAt, picked: []});
 

@@ -2,7 +2,7 @@ import {open, seal, type Sealed} from '../crypto/aead';
 import {deviceIdentity, familyKeys, newSecret, openFamilyKey, sealFamilyKeyFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
 import {createPasskey, unlockWithPasskey, type PasskeyRecord, type PasskeyResult} from '../crypto/passkey';
 import {DEFAULT_ITERATIONS, DEFAULT_MEMORY_KIB, passwordKey, type PasswordParams} from '../crypto/password';
-import {b64, fromB64, random, wipe} from '../crypto/sodium';
+import {b64, fromB64, fromUtf8, random, utf8, wipe} from '../crypto/sodium';
 import {MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
@@ -27,7 +27,7 @@ interface DeviceFile {
   familyKey: string;
 }
 
-const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:'};
+const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:', draft: 'draft'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
 const PROFILE_ID = 'family-profile';
@@ -406,6 +406,30 @@ export class Session {
   }
 
   /** A document's locked pages kept on this phone; `pending` until they are in Google Drive. */
+  /**
+   * What was on screen when Potli locked (the page, and what was typed so far),
+   * locked with the family key on this phone only, so unlocking can carry on.
+   */
+  async saveDraft(draft: unknown, now = Date.now()): Promise<void> {
+    this.live();
+    if (draft === null) return this.kv.del(K.draft);
+    await this.kv.set(K.draft, seal(this.keys.recordKey, utf8(JSON.stringify({at: now, draft})), `potli/draft/v1:${this.identity.deviceId}`));
+  }
+
+  /** The draft, if it is younger than `maxAgeMs`; it is used up either way. */
+  async takeDraft<T>(maxAgeMs: number, now = Date.now()): Promise<T | null> {
+    this.live();
+    const sealed = await this.kv.get<Sealed>(K.draft);
+    await this.kv.del(K.draft);
+    if (!sealed) return null;
+    try {
+      const {at, draft} = JSON.parse(fromUtf8(open(this.keys.recordKey, sealed, `potli/draft/v1:${this.identity.deviceId}`))) as {at: number; draft: T};
+      return now - at <= maxAgeMs ? draft : null;
+    } catch {
+      return null;
+    }
+  }
+
   async keepDoc(id: string, sealed: Sealed, pending: boolean): Promise<void> {
     this.live();
     await this.kv.set(K.doc + id, {sealed, pending});
