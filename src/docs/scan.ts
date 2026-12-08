@@ -12,11 +12,8 @@ export interface ScannedPage {
  * A photo of a paper: finds its four corners (scanic, MIT, WebAssembly on the
  * phone), straightens it, and cleans it up. Falls back to the whole photo.
  */
-export async function scanPhoto(file: File): Promise<ScannedPage> {
-  if (!/^image\//.test(file.type)) throw new Error('Not a picture');
-  const bmp = await createImageBitmap(file);
-  const photo = fit(bmp, 2200);
-  bmp.close();
+export async function scanPhoto(shot: HTMLCanvasElement): Promise<ScannedPage> {
+  const photo = fit(shot, 2200);
   const whole = toPage(cleanUp(fit(photo)));
   try {
     const {scanDocument} = await import('scanic');

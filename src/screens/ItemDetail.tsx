@@ -20,6 +20,10 @@ import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {Documents} from '../components/Documents';
+import type {ItemType} from '../logic/types';
+
+/** Papers belong with accounts, policies, deposits, loans and documents, not with PINs or passwords. */
+const DOC_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
 
 export function ItemDetail({id}: {id: string}) {
   const nav = useNav();
@@ -80,8 +84,12 @@ export function ItemDetail({id}: {id: string}) {
       )}
       {item.dueSoon && <Banner status="info" title={item.dueSoon} />}
 
-      <Divider />
-      <Documents item={item} />
+      {DOC_TYPES.includes(item.type) && (
+        <>
+          <Divider />
+          <Documents item={item} />
+        </>
+      )}
 
       <Divider />
       <VStack gap={3}>

@@ -30,7 +30,8 @@ function newMemberId(): string {
 
 /** Link the new phone's camera opens; the code after # never reaches any website. */
 export function joinLink(code: string): string {
-  return `${location.origin}${location.pathname}#join=${encodeURIComponent(code)}`;
+  // The code uses only letters, digits and - _ . : so it goes in as it is: a shorter link makes a QR code that is easier to scan.
+  return `${location.origin}${location.pathname}#join=${code}`;
 }
 
 /**
@@ -57,7 +58,7 @@ export function AddPhone() {
     if (!sync.files) return;
     const r = await sync.remote(interactive);
     if (!r) return interactive ? setProblem('Could not sign in to Google. Please try again.') : undefined;
-    setInvite(newInvite(Date.now(), [...FILE_NAMES.map(n => sync.files!.files[n]), ...(sync.files.docs ?? [])], v.session!.identity.deviceId, profile?.name ?? ''));
+    setInvite(newInvite(Date.now(), FILE_NAMES.map(n => sync.files!.files[n]), v.session!.identity.deviceId, profile?.name ?? ''));
     setStep('code');
   };
 
@@ -142,7 +143,7 @@ export function AddPhone() {
             <Heading level={2}>Scan this with the new phone</Heading>
             <Text justify="center">In Potli on the new phone, tap “Join my family's Potli”, then “Scan the code”.</Text>
             <Center>
-              <QrCode text={joinLink(code)} label="Invite code for the new phone" />
+              <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label="Invite code for the new phone" />
             </Center>
             <Text color="secondary" justify="center">
               Waiting for the new phone… The code works for 15 minutes.

@@ -61,7 +61,8 @@ interface SyncApi {
   /** Make the family's document files (the phone that made the family copy). */
   turnOnDocs(): Promise<boolean>;
   /** One-time Google file pick so this phone can reach the document files. */
-  allowDocs(): void;
+  /** Asks Google for the documents files; `fromHome` returns to Home afterwards. */
+  allowDocs(fromHome?: boolean): void;
   /** Locks pages as a new document (kept here, sent at the next update); returns its reference for the entry. */
   lockPages(name: string, pages: string[]): Promise<DocRef>;
   /** Opens a document: from this phone, or from Google Drive (may go to Google sign-in for `itemId`). */
@@ -191,8 +192,8 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     void syncNow(false);
     return true;
   }, [files, shelves, session, saveFiles, syncNow]);
-  const allowDocs = useCallback(() => {
-    if (shelves.length) goToGoogle({kind: 'docs'}, shelves);
+  const allowDocs = useCallback((fromHome?: boolean) => {
+    if (shelves.length) goToGoogle(fromHome ? {kind: 'docs', home: true} : {kind: 'docs'}, shelves);
   }, [shelves]);
   const lockPages = useCallback(
     async (name: string, pages: string[]) => {
