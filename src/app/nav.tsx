@@ -33,7 +33,7 @@ export function NavProvider({children}: {children: ReactNode}) {
   const [stack, setStack] = useState<Route[]>(() => {
     const kind = peekArrival()?.purpose.kind;
     if (kind === 'addPhone') return [{name: 'home'}, {name: 'family'}, {name: 'addPhone'}];
-    if (kind === 'connect' || kind === 'share' || kind === 'sync') return [{name: 'home'}, {name: 'settings'}];
+    if (kind === 'connect' || kind === 'share' || kind === 'sync' || kind === 'access') return [{name: 'home'}, {name: 'settings'}];
     return [{name: 'home'}];
   });
   const skipPop = useRef(false);

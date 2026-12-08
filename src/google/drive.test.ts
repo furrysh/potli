@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createFamilyFiles, Drive, DriveRemote} from './drive';
+import {createFamilyFiles, Drive, DriveRemote, listAccess, removeAccess} from './drive';
 
 function fakeFetch() {
   const calls: Array<{url: string; method: string; auth: string; body: string}> = [];
@@ -32,5 +32,53 @@ describe('Drive', () => {
     expect(await remote.read('inbox')).toBeNull();
     expect(calls.every(c => c.auth === 'Bearer TOKEN')).toBe(true);
     expect(calls.every(c => c.url.startsWith('https://www.googleapis.com/'))).toBe(true);
+  });
+});
+
+describe('who can open the family copy', () => {
+  const ids = {folder: 'FOLDER', files: {family: 'F1', inbox: 'F2'}} as unknown as import('./drive').DriveFiles;
+  const perms: Record<string, Array<Record<string, string>>> = {
+    FOLDER: [
+      {id: 'p-owner', type: 'user', role: 'owner', emailAddress: 'Mom@example.com', displayName: 'Mom'},
+      {id: 'p-dad', type: 'user', role: 'writer', emailAddress: 'dad@example.com', displayName: 'Dad'},
+    ],
+    F1: [
+      {id: 'p-owner', type: 'user', role: 'owner', emailAddress: 'mom@example.com'},
+      {id: 'p-dad', type: 'user', role: 'writer', emailAddress: 'dad@example.com'},
+      {id: 'p-link', type: 'anyone', role: 'reader'},
+    ],
+    F2: [{id: 'p-owner', type: 'user', role: 'owner', emailAddress: 'mom@example.com'}],
+  };
+  function fake() {
+    const deleted: string[] = [];
+    const f = (async (url: string, init: RequestInit) => {
+      const m = /files\/([^/]+)\/permissions(?:\/([^/?]+))?/.exec(url)!;
+      if (init.method === 'DELETE') {
+        deleted.push(`${m[1]}/${m[2]}`);
+        // Removing it from the folder also removes the inherited copy on its files.
+        return new Response(null, {status: m[1] === 'FOLDER' ? 204 : 404});
+      }
+      return new Response(JSON.stringify({permissions: perms[m[1]]}));
+    }) as unknown as typeof fetch;
+    return {drive: new Drive('T', f), deleted};
+  }
+
+  it('lists each person once, owner first, and shows link sharing', async () => {
+    const {drive} = fake();
+    const list = await listAccess(drive, ids);
+    expect(list.map(a => [a.kind, a.email, a.role])).toEqual([
+      ['user', 'mom@example.com', 'owner'],
+      ['anyone', '', 'reader'],
+      ['user', 'dad@example.com', 'writer'],
+    ]);
+    expect(list[2].grants).toHaveLength(2);
+  });
+
+  it('removes from the folder first and refuses to remove the owner', async () => {
+    const {drive, deleted} = fake();
+    const list = await listAccess(drive, ids);
+    await removeAccess(drive, ids, list[2]);
+    expect(deleted).toEqual(['FOLDER/p-dad', 'F1/p-dad']);
+    await expect(removeAccess(drive, ids, list[0])).rejects.toThrow();
   });
 });
