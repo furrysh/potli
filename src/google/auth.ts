@@ -12,6 +12,7 @@ export interface GoogleAccess {
 export type GooglePurpose =
   | {kind: 'connect'}
   | {kind: 'sync'}
+  | {kind: 'wake'}
   | {kind: 'access'}
   | {kind: 'docs'; home?: boolean}
   | {kind: 'doc'; itemId: string}
@@ -35,11 +36,56 @@ export interface GoogleArrival {
  */
 const MAX_AGE = 10 * 60_000;
 
-export function goToGoogle(purpose: GooglePurpose, pick: string[] = []): void {
+/** This phone uses Google Drive for the family copy, and with which account (a hint for Google, not a secret). */
+const GOOGLE_ON = 'potli-google';
+export function rememberGoogleAccount(email?: string): void {
+  try {
+    const prev = JSON.parse(localStorage.getItem(GOOGLE_ON) ?? 'null') as {hint?: string} | null;
+    localStorage.setItem(GOOGLE_ON, JSON.stringify({hint: email ?? prev?.hint ?? ''}));
+  } catch {
+    // Storage refused: Google simply asks which account.
+  }
+}
+function googleAccount(): {hint: string} | null {
+  try {
+    return JSON.parse(localStorage.getItem(GOOGLE_ON) ?? 'null') as {hint: string} | null;
+  } catch {
+    return null;
+  }
+}
+
+export function goToGoogle(purpose: GooglePurpose, pick: string[] = [], silent = false): void {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({nonce, purpose, at: Date.now()}));
   sessionStorage.removeItem(REPLY_KEY);
-  location.assign(`google.html#${encodeAsk({nonce, pick})}`);
+  const hint = googleAccount()?.hint || undefined;
+  location.assign(`google.html#${encodeAsk({nonce, pick, silent, hint})}`);
+}
+
+const WOKE = 'potli-google-woke';
+/**
+ * When Potli opens on a phone that uses Google Drive, it first fetches a fresh
+ * Google pass without showing anything (about a second), before the lock
+ * screen. Then the family copy keeps updating for the next hour without going
+ * to Google in the middle of something. Skipped when offline, right after
+ * coming back from Google, or if tried in the last few minutes.
+ */
+export async function wakeGoogle(): Promise<boolean> {
+  try {
+    if (!googleAccount() || arrival || sessionStorage.getItem(PENDING_KEY) || location.hash.includes('join=')) return false;
+    if (Date.now() - Number(sessionStorage.getItem(WOKE) ?? 0) < 5 * 60_000) return false;
+    if (!navigator.onLine) return false;
+    // Only leave the app when Google can be reached right now.
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 2000);
+    await fetch('https://www.googleapis.com/discovery/v1/apis?name=drive&preferred=true&fields=kind', {signal: ctl.signal, cache: 'no-store', referrerPolicy: 'no-referrer'});
+    clearTimeout(t);
+    sessionStorage.setItem(WOKE, String(Date.now()));
+    goToGoogle({kind: 'wake'}, [], true);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Reads (and removes) what came back from Google. Exported for tests. */

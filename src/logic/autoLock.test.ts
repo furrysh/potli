@@ -27,6 +27,31 @@ describe('createAutoLock', () => {
     a.hidden();
     expect(onLock).toHaveBeenCalledTimes(1);
   });
+  it('with a grace time, a short switch away keeps it open', () => {
+    const onLock = vi.fn();
+    let t = 0;
+    const a = createAutoLock({idleMs: 60_000, graceMs: 180_000, onLock, now: () => t});
+    a.hidden();
+    t = 120_000;
+    vi.advanceTimersByTime(120_000);
+    a.visible();
+    expect(onLock).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(59_000);
+    expect(onLock).not.toHaveBeenCalled();
+  });
+  it('locks once the grace time has passed, even if timers slept in the background', () => {
+    const onLock = vi.fn();
+    let t = 0;
+    const a = createAutoLock({idleMs: 60_000, graceMs: 180_000, onLock, now: () => t});
+    a.hidden();
+    t = 200_000; // the phone slept: no timer fired
+    a.visible();
+    expect(onLock).toHaveBeenCalledTimes(1);
+    const b = createAutoLock({idleMs: 60_000, graceMs: 180_000, onLock, now: () => t});
+    b.hidden();
+    vi.advanceTimersByTime(180_000);
+    expect(onLock).toHaveBeenCalledTimes(2);
+  });
   it('dispose stops the timer', () => {
     const onLock = vi.fn();
     const a = createAutoLock({idleMs: 60_000, onLock});

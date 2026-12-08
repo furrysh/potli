@@ -4,6 +4,7 @@ import {themes, defaultThemeSlug} from './astryx-themes';
 import {LookProvider, type LookMode} from './app/look';
 import {LockProvider} from './app/lock';
 import {NavProvider, useNav} from './app/nav';
+import {DraftProvider} from './app/draft';
 import {StoreProvider, useStore} from './app/store';
 import {SyncProvider, useSync} from './app/sync';
 import type {ReactNode} from 'react';
@@ -90,9 +91,11 @@ function Gate({isSplash}: {isSplash: boolean}) {
       ) : (
         <StoreProvider key={v.session.identity.deviceId} session={v.session}>
           <WithSync vault={v.vault!}>
-            <NavProvider>
-              <CurrentScreen />
-            </NavProvider>
+            <DraftProvider session={v.session}>
+              <NavProvider>
+                <CurrentScreen />
+              </NavProvider>
+            </DraftProvider>
           </WithSync>
         </StoreProvider>
       )}

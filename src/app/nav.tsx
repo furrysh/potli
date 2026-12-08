@@ -1,4 +1,5 @@
 import {peekArrival} from '../google/auth';
+import {useDraft} from './draft';
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 
 export type Category = 'pins' | 'logins' | 'money' | 'insurance';
@@ -30,8 +31,11 @@ const Ctx = createContext<Nav | null>(null);
 /** A tiny screen stack. The phone's own Back button (browser history) works too. */
 export function NavProvider({children}: {children: ReactNode}) {
   // Back from Google sign-in: open the screen that asked for it.
+  const draft = useDraft();
   const [stack, setStack] = useState<Route[]>(() => {
     const kind = peekArrival()?.purpose.kind;
+    // Unlocked again soon after locking: reopen the same page.
+    if (!kind && draft?.restoredStack) return draft.restoredStack;
     const a = peekArrival()?.purpose;
     if (a?.kind === 'doc') return [{name: 'home'}, {name: 'item', id: a.itemId}];
     if (a?.kind === 'docs' && a.home) return [{name: 'home'}];
@@ -40,6 +44,7 @@ export function NavProvider({children}: {children: ReactNode}) {
     return [{name: 'home'}];
   });
   const skipPop = useRef(false);
+  useEffect(() => draft?.putStack(stack), [stack, draft]);
 
   // A screen stack restored after Google needs matching history entries, or Back would leave the page.
   const restored = useRef(stack.length);

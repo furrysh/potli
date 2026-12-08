@@ -29,6 +29,12 @@ export class Drive {
     return res;
   }
 
+  /** The signed-in Google account's address (a hint so Google need not ask which account next time). */
+  async whoAmI(): Promise<string> {
+    const res = await this.call(`${API}/about?fields=user(emailAddress)`);
+    return ((await res.json()) as {user?: {emailAddress?: string}}).user?.emailAddress ?? '';
+  }
+
   async createFolder(name: string): Promise<string> {
     const res = await this.call(`${API}/files?fields=id`, {
       method: 'POST',
@@ -57,8 +63,20 @@ export class Drive {
     }
   }
 
-  async update(fileId: string, text: string): Promise<void> {
-    await this.call(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+  /** Writes the file; returns Drive's new version number for it (when Drive says). */
+  async update(fileId: string, text: string): Promise<string> {
+    const res = await this.call(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    try {
+      return String(((await res.json()) as {version?: string | number}).version ?? '');
+    } catch {
+      return '';
+    }
+  }
+
+  /** Drive's version number for a file: goes up on every change (a tiny call, no download). */
+  async version(fileId: string): Promise<string> {
+    const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=version`);
+    return String(((await res.json()) as {version?: string | number}).version ?? '');
   }
 
   /** Lets a family member's Google account read and write the family folder. */
@@ -201,13 +219,53 @@ export class DriveRemote implements Remote {
   }
 }
 
+/**
+ * The last copy of each family file this phone read or wrote, with Drive's
+ * version number. The family file also holds the documents, so Potli downloads
+ * it again only when the version says something changed.
+ */
+const copies = new Map<string, {version: string; text: string | null}>();
+
+/** The one family file, read only when it changed. */
+export function oneFile(drive: Drive, id: string): PackedRemote {
+  return new PackedRemote({
+    read: async () => {
+      const version = await drive.version(id).catch(() => '');
+      const kept = copies.get(id);
+      if (version && kept?.version === version) return kept.text;
+      const text = await drive.read(id);
+      if (version) copies.set(id, {version, text});
+      return text;
+    },
+    write: async text => {
+      const version = await drive.update(id, text);
+      if (version) copies.set(id, {version, text});
+      else copies.delete(id);
+    },
+  });
+}
+
 /** The family copy in Drive: the one file, or an older family's three. */
 export function familyRemote(drive: Drive, ids: DriveFiles): Remote | null {
-  if (ids.main) {
-    const id = ids.main;
-    return new PackedRemote({read: () => drive.read(id), write: t => drive.update(id, t)});
-  }
+  if (ids.main) return oneFile(drive, ids.main);
   return ids.files ? new DriveRemote(drive, ids.files) : null;
+}
+
+/** Can this phone open this documents file? The family file always; others once picked. */
+export function canOpenDocs(ids: DriveFiles | null, shelf: string): boolean {
+  return !!ids && (shelf === ids.main || !!ids.docs?.includes(shelf));
+}
+
+/** Documents by file id: kept inside the family file, or (older families) in files of their own. */
+export function docStore(drive: Drive, ids: DriveFiles) {
+  const main = ids.main ? oneFile(drive, ids.main) : null;
+  return {
+    read: (fileId: string) => (main && fileId === ids.main ? main.read('docs') : drive.read(fileId)),
+    update: async (fileId: string, text: string) => {
+      if (main && fileId === ids.main) await main.write('docs', text);
+      else await drive.update(fileId, text);
+    },
+  };
 }
 
 /** First phone of the family: makes the folder and the fixed, empty files. */

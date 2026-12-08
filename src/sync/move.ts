@@ -1,11 +1,11 @@
 import type {DriveFiles} from '../google/drive';
-import {mergeShelves} from '../docs/shelves';
+import {readAllShelves} from '../docs/shelves';
 import {FILE_NAMES, movedTo, unpack, type FileName, type MovedFile, type PackedFile} from './remote';
 
 /** The Drive calls moving needs, by file id. */
 export interface MoveDrive {
   read(fileId: string): Promise<string | null>;
-  update(fileId: string, text: string): Promise<void>;
+  update(fileId: string, text: string): Promise<unknown>;
   createFile(name: string, parentId: string, text: string): Promise<string>;
 }
 
@@ -31,11 +31,11 @@ export async function moveToOneFile(drive: MoveDrive, ids: DriveFiles, shelves: 
     if (t) parts[n] = t;
   }
   const folder = ids.folder;
-  // Older families' four document files go into one too, so other phones allow both in one go.
-  const docs = shelves.length > 1 && shelves.every(id => ids.docs?.includes(id)) ? await mergeShelves(drive, shelves, (name, t) => drive.createFile(name, folder, t)) : undefined;
+  // Documents move into the same file, so other phones pick just this one file.
+  if (shelves.length && shelves.every(id => ids.docs?.includes(id))) parts.docs = JSON.stringify(await readAllShelves(drive, shelves));
   const main = await drive.createFile('potli-family', folder, JSON.stringify({format: 'potli-copy/2', parts} satisfies PackedFile));
   const check = unpack(await drive.read(main));
-  if (!check || FILE_NAMES.some(n => check.parts[n] !== parts[n])) throw new Error('The new family file was not written');
-  await drive.update(oldFamily, JSON.stringify({format: 'potli-moved/1', to: main, ...(docs ? {docs} : {})} satisfies MovedFile));
-  return {folder, main, ...(docs ? {docs: [docs]} : ids.docs ? {docs: ids.docs} : {})};
+  if (!check || [...FILE_NAMES, 'docs' as const].some(n => check.parts[n] !== parts[n])) throw new Error('The new family file was not written');
+  await drive.update(oldFamily, JSON.stringify({format: 'potli-moved/1', to: main} satisfies MovedFile));
+  return {folder, main};
 }

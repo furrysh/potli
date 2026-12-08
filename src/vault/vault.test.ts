@@ -57,6 +57,17 @@ describe('Vault', () => {
     expect(everything).not.toContain(PW);
   });
 
+  it('keeps what was being typed locked, for a short while, once', async () => {
+    const s = await newFamily();
+    await s.saveDraft({stack: ['add'], typed: {pin: 'DRAFT-PIN-5521'}}, 1000);
+    const everything = JSON.stringify(await Promise.all((await kv.keys('')).map(k => kv.get(k))));
+    expect(everything).not.toContain('DRAFT-PIN-5521');
+    expect(await s.takeDraft(60_000, 2000)).toEqual({stack: ['add'], typed: {pin: 'DRAFT-PIN-5521'}});
+    expect(await s.takeDraft(60_000, 2000)).toBeNull(); // used up
+    await s.saveDraft({x: 1}, 1000);
+    expect(await s.takeDraft(60_000, 1000 + 61_000)).toBeNull(); // too old
+  });
+
   it('opens again with the right password and shows saved entries', async () => {
     const s = await newFamily();
     await s.saveItem(card(s.memberId));

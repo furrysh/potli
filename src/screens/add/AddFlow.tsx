@@ -1,6 +1,7 @@
 import {canChange} from '../../logic/permissions';
 import {PasswordInput} from '../../components/PasswordInput';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {useDraft} from '../../app/draft';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -22,7 +23,6 @@ import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
 import {ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
-import {memberName} from '../../app/family';
 import {FORMS, MONTHS, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
@@ -157,25 +157,43 @@ function newId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+interface AddDraft {
+  step: Step;
+  type: ItemType;
+  owner: string;
+  typed: Record<string, string>;
+  extras: ExtraSecret[];
+  opened: string[];
+}
+
 export function AddFlow() {
   const nav = useNav();
   const {items, addItem, restore, moveToBin, me: ME, members} = useStore();
   const showToast = useToast();
-  const [step, setStep] = useState<Step>('type');
-  const [type, setType] = useState<ItemType>('card');
-  const [owner, setOwner] = useState(ME);
-  const [typed, setD] = useState<Record<string, string>>({});
+  // Unlocked again soon after locking mid-entry: carry on with what was typed.
+  const draft = useDraft();
+  const [kept] = useState(() => draft?.takeScreen<AddDraft>('add') ?? null);
+  const [step, setStep] = useState<Step>(kept?.step ?? 'type');
+  const [type, setType] = useState<ItemType>(kept?.type ?? 'card');
+  const [owner, setOwner] = useState(kept?.owner ?? ME);
+  const [typed, setD] = useState<Record<string, string>>(kept?.typed ?? {});
   const d = typed;
   const [saved, setSaved] = useState<Item | null>(null);
-  const [extras, setExtras] = useState<ExtraSecret[]>([]);
+  const [extras, setExtras] = useState<ExtraSecret[]>(kept?.extras ?? []);
   /** Secret questions opened with their "Add …" button; the first one is always shown. */
-  const [opened, setOpened] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[]>(kept?.opened ?? []);
+  useEffect(() => {
+    draft?.putScreen('add', step === 'type' || step === 'done' ? null : ({step, type, owner, typed, extras, opened} satisfies AddDraft));
+  }, [draft, step, type, owner, typed, extras, opened]);
   const setExtra = (i: number, patch: Partial<ExtraSecret>) => setExtras(xs => xs.map((x, j) => (j === i ? {...x, ...patch} : x)));
 
   const form = FORMS[type];
   const set = (k: string) => (v: string) => setD(x => ({...x, [k]: v}));
-  const next = () => setStep(STEPS[STEPS.indexOf(step) + 1]);
-  const prev = () => (step === 'type' ? nav.back() : setStep(STEPS[STEPS.indexOf(step) - 1]));
+  // Only your own entries, or those of someone without a phone whom you look after (the rule every phone checks).
+  const owners = members.filter(m => m.id === ME || m.caretakerId === ME);
+  const steps = owners.length > 1 ? STEPS : STEPS.filter(x => x !== 'owner');
+  const next = () => setStep(steps[steps.indexOf(step) + 1]);
+  const prev = () => (step === 'type' ? nav.back() : setStep(steps[steps.indexOf(step) - 1]));
   const duplicate = step === 'identity' ? findDuplicate(toDraft(type, owner, d), items) : null;
 
   const save = async () => {
@@ -208,10 +226,11 @@ export function AddFlow() {
     showToast({body: `${itemName(item)} saved.`, endContent: <Button label="Undo" variant="primary" onClick={() => moveToBin(item.id)} />});
   };
 
-  const stepNo = STEPS.indexOf(step) + 1;
+  const stepNo = steps.indexOf(step) + 1;
+  const total = steps.length - 1;
   return (
     <Screen title="Add something">
-      {step !== 'done' && <ProgressBar label={`Step ${stepNo} of 5`} value={stepNo} max={5} />}
+      {step !== 'done' && <ProgressBar label={`Step ${stepNo} of ${total}`} value={stepNo} max={total} />}
 
       {step === 'type' && (
         <VStack gap={3}>
@@ -227,6 +246,7 @@ export function AddFlow() {
                 endContent={<Icon icon={ChevronRightIcon} />}
                 onClick={() => {
                   setType(t);
+                  setOwner(ME);
                   setD({});
                   setOpened([]);
                   next();
@@ -242,13 +262,13 @@ export function AddFlow() {
         <VStack gap={3}>
           <Heading level={2}>Whose is it?</Heading>
           <List hasDividers density="spacious">
-            {members.map(m => (
+            {owners.map(m => (
               <ListItem
                 key={m.id}
                 itemKey={m.id}
                 startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
                 label={<Text size="lg" weight="semibold">{m.id === ME ? `Mine (${m.name})` : m.name}</Text>}
-                description={m.caretakerId ? `No phone. ${memberName(m.caretakerId)} looks after it.` : m.relation}
+                description={m.caretakerId ? 'No phone. You look after it.' : m.relation}
                 endContent={<Icon icon={ChevronRightIcon} />}
                 onClick={() => {
                   setOwner(m.id);

@@ -13,7 +13,7 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {CameraIcon, DocumentTextIcon} from '@heroicons/react/24/outline';
 import {useSync} from '../app/sync';
-import {CameraShot} from './CameraShot';
+import {PaperScanner, type KeptPage} from './PaperScanner';
 import {useStore} from '../app/store';
 import {canChange} from '../logic/permissions';
 import type {DocRef, Item} from '../logic/types';
@@ -24,7 +24,7 @@ const one = (f: File | File[] | null) => (Array.isArray(f) ? f[0] : f) ?? null;
 const mb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const today = () => new Date().toLocaleDateString('en-IN', {day: 'numeric', month: 'short'});
 
-type Draft = {source: 'scan' | 'pdf'; name: string; pages: Array<{page: string; whole?: string; straightened?: boolean; useWhole?: boolean}>; note?: string};
+type Draft = {source: 'scan' | 'pdf'; name: string; pages: Array<{page: string}>; note?: string};
 
 /** Papers and PDFs kept with an entry: scan, shrink a PDF, open, remove. */
 export function Documents({item}: {item: Item}) {
@@ -40,20 +40,10 @@ export function Documents({item}: {item: Item}) {
   const [fetchProblem, setFetchProblem] = useState<{ref: DocRef; why: 'needs-google' | 'missing'} | null>(null);
 
   const [isCamera, setCamera] = useState(false);
-  const addPhoto = async (f: HTMLCanvasElement | null) => {
-    if (!f) return;
+  const addScans = (pages: KeptPage[]) => {
     setProblem(null);
-    setBusy('Straightening the page…');
-    try {
-      const {scanPhoto} = await import('../docs/scan');
-      const p = await scanPhoto(f);
-      setDraft(d => ({source: 'scan', name: d?.name ?? `Scan ${today()}`, pages: [...(d?.pages ?? []), p].slice(0, MAX_PAGES)}));
-      setCamera(false);
-    } catch {
-      setProblem('That photo could not be used. Try again in good light, with the whole paper in view.');
-    } finally {
-      setBusy(null);
-    }
+    setCamera(false);
+    if (pages.length) setDraft(d => ({source: 'scan', name: d?.name ?? `Scan ${today()}`, pages: [...(d?.pages ?? []), ...pages].slice(0, MAX_PAGES)}));
   };
 
   const addPdf = async (f: File | null) => {
@@ -80,7 +70,7 @@ export function Documents({item}: {item: Item}) {
     if (!draft) return;
     setBusy('Locking the document…');
     try {
-      const pages = draft.pages.map(p => (p.useWhole && p.whole ? p.whole : p.page));
+      const pages = draft.pages.map(p => p.page);
       const ref = await sync.lockPages(draft.name, pages);
       if (await saveItem({...item, docs: [...docs, ref]})) {
         setDraft(null);
@@ -161,6 +151,7 @@ export function Documents({item}: {item: Item}) {
         />
       )}
       {fetchProblem?.why === 'missing' && <Banner status="warning" title="This document has not reached Google Drive yet" description="The phone that added it sends it at its next update. Try again later." />}
+      {isCamera && <PaperScanner already={draft?.source === 'scan' ? draft.pages.length : 0} max={MAX_PAGES} onDone={addScans} onClose={() => setCamera(false)} />}
       {problem && <Banner status="error" title={problem} />}
       {busy && busy !== 'Opening…' && <Text color="secondary">{busy}</Text>}
 
@@ -171,31 +162,19 @@ export function Documents({item}: {item: Item}) {
             {draft.note && <Text color="secondary">{draft.note}</Text>}
             {draft.pages.map((p, i) => (
               <VStack key={i} gap={2}>
-                <img src={p.useWhole && p.whole ? p.whole : p.page} alt={`Page ${i + 1}`} width="100%" style={{borderRadius: 'var(--radius-inner)'}} />
-                {draft.source === 'scan' && !p.straightened && <Text type="supporting" color="secondary">Potli could not find the paper's edges, so it kept the whole photo.</Text>}
-                {draft.source === 'scan' && p.straightened && (
-                  <Button
-                    label={p.useWhole ? 'Use the straightened page' : 'Use the whole photo instead'}
-                    variant="ghost"
-                    size="lg"
-                    onClick={() => setDraft(d => d && {...d, pages: d.pages.map((x, j) => (j === i ? {...x, useWhole: !x.useWhole} : x))})}
-                  />
-                )}
+                <img src={p.page} alt={`Page ${i + 1}`} width="100%" style={{borderRadius: 'var(--radius-inner)'}} />
                 {draft.pages.length > 1 && (
-                  <Button label={`Take out page ${i + 1}`} variant="ghost" size="lg" onClick={() => setDraft(d => d && {...d, pages: d.pages.filter((_, j) => j !== i)})} />
+                  <Button label={`Remove page ${i + 1}`} size="lg" width="100%" onClick={() => setDraft(d => d && {...d, pages: d.pages.filter((_, j) => j !== i)})} />
                 )}
               </VStack>
             ))}
-            {draft.source === 'scan' && draft.pages.length < MAX_PAGES &&
-              (isCamera ? (
-                <CameraShot onShot={c => void addPhoto(c)} onClose={() => setCamera(false)} isBusy={!!busy} />
-              ) : (
-                <Button label="Scan another page" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
-              ))}
+            {draft.source === 'scan' && draft.pages.length < MAX_PAGES && (
+              <Button label="Scan more pages" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
+            )}
             <TextInput label="Name of this document" value={draft.name} onChange={v => setDraft(d => d && {...d, name: v})} size="lg" />
-            <Text type="supporting" color="secondary">About {mb(draft.pages.reduce((s, p) => s + pageBytes(p.useWhole && p.whole ? p.whole : p.page), 0))}, locked before it leaves this phone.</Text>
+            <Text type="supporting" color="secondary">About {mb(draft.pages.reduce((s, p) => s + pageBytes(p.page), 0))}, locked before it leaves this phone.</Text>
             <Button label="Save document" variant="primary" size="lg" width="100%" isLoading={!!busy} isDisabled={!draft.name.trim() || !draft.pages.length} onClick={() => void save()} />
-            <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => setDraft(null)} />
+            <Button label={draft.source === 'scan' ? 'Throw away this scan' : 'Throw away this PDF'} variant="destructive" size="lg" width="100%" isDisabled={!!busy} onClick={() => setDraft(null)} />
           </VStack>
         </Card>
       )}
@@ -203,14 +182,10 @@ export function Documents({item}: {item: Item}) {
       {mayChange && !draft && (
         <Card padding={3}>
           <VStack gap={3}>
-            {isCamera ? (
-              <CameraShot onShot={c => void addPhoto(c)} onClose={() => setCamera(false)} isBusy={!!busy} />
-            ) : (
-              <VStack gap={1}>
-                <Button label="Scan a paper" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
-                <Text type="supporting" color="secondary">Opens the camera. Potli straightens the page and makes it easy to read.</Text>
-              </VStack>
-            )}
+            <VStack gap={1}>
+              <Button label="Scan a paper" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
+              <Text type="supporting" color="secondary">Opens the camera full screen. Potli finds the paper and straightens it.</Text>
+            </VStack>
             <FileInput
               label="Add a PDF"
               description="Potli makes it much smaller before keeping it."

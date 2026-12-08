@@ -181,7 +181,7 @@ function DocumentsSetting() {
           </>
         )}
         {sync.docs === 'off' &&
-          (sync.files?.folder ? (
+          (sync.files?.main ? (
             <>
               <Text color="secondary">Keep scanned papers and PDFs with your entries, locked like everything else. Turn this on once for the whole family.</Text>
               <Button label="Turn on documents" variant="primary" size="lg" width="100%" isLoading={isBusy} onClick={() => { setBusy(true); void sync.turnOnDocs().finally(() => setBusy(false)); }} />

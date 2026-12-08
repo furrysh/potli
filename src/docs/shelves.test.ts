@@ -65,7 +65,8 @@ describe('document files', () => {
     const docs = [lockDoc('PAN card', [page]), lockDoc('Policy', [page]), lockDoc('Deed', [page]), lockDoc('Will', [page])];
     for (const d of docs) await mom.keepDoc(d.ref.id, d.sealed, true);
     expect(await sendDocs(drive, four, mom)).toBe(4);
-    const one = await mergeShelves(drive, four, (name, text) => drive.create(name, text));
+    const one = await drive.create('family', JSON.stringify({format: 'potli-docs/1', docs: {}}));
+    await mergeShelves(drive, four, one);
     for (const d of docs) expect(unlockDoc(d.ref, (await fetchDoc(drive, [one], d.ref.id))!)).toEqual([page]);
   });
 });

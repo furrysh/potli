@@ -181,4 +181,11 @@ describe('invite code', () => {
     expect(readInviteCode(inviteCode(inv))?.family).toBe('शर्मा परिवार');
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId')))?.family).toBeUndefined();
   });
+
+  it('carries who the new phone is for, with or without a family name', () => {
+    const both = readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456', 'docsId123456'], 'approverId', 'Sharma', ' निक्का ')));
+    expect(both).toMatchObject({family: 'Sharma', member: 'निक्का', files: ['famId123456', 'docsId123456']});
+    expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))).toMatchObject({member: 'Nikka'});
+    expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))?.family).toBeUndefined();
+  });
 });

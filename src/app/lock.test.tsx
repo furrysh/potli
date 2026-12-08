@@ -29,7 +29,7 @@ describe('LockProvider', () => {
     expect(screen.getByText('locked')).toBeTruthy();
   });
 
-  it('locks when the app is hidden, dropping what was on screen', () => {
+  it('locks a minute after the app is hidden, dropping what was on screen', () => {
     render(<Harness />);
     act(() => screen.getByText('locked').click());
     expect(screen.getByText('open')).toBeTruthy();
@@ -37,11 +37,13 @@ describe('LockProvider', () => {
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
+    expect(screen.getByText('open')).toBeTruthy(); // a quick look at another app keeps the place
+    act(() => vi.advanceTimersByTime(60_000));
     expect(screen.getByText('locked')).toBeTruthy();
     Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});
   });
 
-  it('locks after a minute without use', () => {
+  it('locks after a while without use', () => {
     render(<Harness />);
     act(() => screen.getByText('locked').click());
     act(() => vi.advanceTimersByTime(IDLE_LOCK_MS));
