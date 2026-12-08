@@ -47,6 +47,8 @@ interface SyncApi {
   connect(): Promise<boolean>;
   /** What happened after coming back from Google sign-in, shown in Settings. */
   googleMessage: {ok: boolean; text: string} | null;
+  /** Set once Potli is back from a successful Google sign-in, with what it went for. */
+  backFrom: GooglePurpose['kind'] | null;
   /** Sync now; `interactive` allows the Google sign-in window. */
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
   shareWith(email: string): Promise<boolean>;
@@ -189,6 +191,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   // Back from Google sign-in: keep the token in memory and finish what was started.
   const [googleMessage, setGoogleMessage] = useState<{ok: boolean; text: string} | null>(null);
   const fail = (text: string) => setGoogleMessage({ok: false, text});
+  const [backFrom, setBackFrom] = useState<GooglePurpose['kind'] | null>(null);
   useEffect(() => {
     if (!loaded) return;
     const a = takeArrival('connect', 'sync', 'share', 'addPhone', 'access');
@@ -198,6 +201,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       return;
     }
     access = a.result;
+    setBackFrom(a.purpose.kind);
     void loadPeople(false);
     if (a.purpose.kind === 'connect' && !files)
       void connect()
@@ -218,7 +222,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     }
   }, [files, syncNow, loadPeople]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {
