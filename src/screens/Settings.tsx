@@ -27,7 +27,7 @@ import {useLook, type LookMode} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 
 declare const __BUILD_ID__: string;
-export const APP_VERSION = '0.2.3';
+import {APP_VERSION} from '../app/version';
 
 export function Settings() {
   const nav = useNav();

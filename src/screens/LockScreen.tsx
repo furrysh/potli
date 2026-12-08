@@ -8,6 +8,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {FingerPrintIcon} from '@heroicons/react/24/outline';
 import {PasswordInput} from '../components/PasswordInput';
+import {APP_VERSION} from '../app/version';
 import {LockFrame} from '../components/LockFrame';
 import {attemptState, MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {useVault} from '../app/vault';
@@ -119,6 +120,9 @@ export function LockScreen() {
         After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.
       </Text>
       <Badge variant="yellow" label="Test version: use made-up data only" />
+      <Text type="supporting" color="secondary" justify="center">
+        Version {APP_VERSION}
+      </Text>
     </LockFrame>
   );
 }

@@ -4,7 +4,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {Center} from '@astryxdesign/core/Center';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Screen} from '../components/Screen';
-import {APP_VERSION} from './Settings';
+import {APP_VERSION} from '../app/version';
 import {useLook} from '../app/look';
 
 export function About() {
