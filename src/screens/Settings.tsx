@@ -165,9 +165,39 @@ export function Settings() {
   );
 }
 
+/** Turning on documents (once, for the family) and allowing them on each phone. */
+function DocumentsSetting() {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  return (
+    <Card padding={3}>
+      <VStack gap={3}>
+        <Heading level={3}>Documents</Heading>
+        {sync.docs === 'ready' && <Text color="secondary">On. Scanned papers and PDFs are locked on the phone, then kept in the family copy. Add them from any entry.</Text>}
+        {sync.docs === 'needs-pick' && (
+          <>
+            <Text color="secondary">The family keeps documents in Google Drive. Allow this phone to open them: Google asks you to select the Potli files once.</Text>
+            <Button label="Allow documents on this phone" variant="primary" size="lg" width="100%" onClick={() => sync.allowDocs()} />
+          </>
+        )}
+        {sync.docs === 'off' &&
+          (sync.files?.folder ? (
+            <>
+              <Text color="secondary">Keep scanned papers and PDFs with your entries, locked like everything else. Turn this on once for the whole family.</Text>
+              <Button label="Turn on documents" variant="primary" size="lg" width="100%" isLoading={isBusy} onClick={() => { setBusy(true); void sync.turnOnDocs().finally(() => setBusy(false)); }} />
+            </>
+          ) : (
+            <Text color="secondary">Not turned on yet. The family member who connected Google Drive can turn on documents in their Settings.</Text>
+          ))}
+      </VStack>
+    </Card>
+  );
+}
+
 /** The family's name and photo, shared with every family phone. */
 function FamilySection() {
   const {profile, saveProfile} = useStore();
+  const sync = useSync();
   const [name, setName] = useState(profile?.name ?? '');
   const [photo, setPhoto] = useState<string | undefined>(profile?.photo);
   const [saved, setSaved] = useState(false);
@@ -179,7 +209,7 @@ function FamilySection() {
       <TextInput label="Family name" placeholder="Sharma family" value={name} onChange={v => { setName(v); setSaved(false); }} size="lg" />
       <FamilyPhotoInput name={name} photo={photo} onChange={p => { setPhoto(p); setSaved(false); }} />
       {saved && <Banner status="success" title="Saved. Other family phones get it at their next update." />}
-      <Button label="Save family name and photo" variant="primary" size="lg" width="100%" isDisabled={!changed} onClick={() => void saveProfile({name, photo}).then(ok => setSaved(ok))} />
+      <Button label="Save family name and photo" variant="primary" size="lg" width="100%" isDisabled={!changed} onClick={() => void saveProfile({name, photo}).then(ok => { setSaved(ok); if (ok && name.trim() !== (profile?.name ?? '')) void sync.renameFolder(name); })} />
     </VStack>
   );
 }
@@ -307,6 +337,7 @@ function DriveSection() {
           </MetadataList>
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
           <Button label="Update the family copy now" size="lg" width="100%" isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
+          <DocumentsSetting />
           <PeopleWithAccess />
           <Card padding={3}>
             <VStack gap={3}>

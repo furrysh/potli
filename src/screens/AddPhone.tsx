@@ -57,7 +57,7 @@ export function AddPhone() {
     if (!sync.files) return;
     const r = await sync.remote(interactive);
     if (!r) return interactive ? setProblem('Could not sign in to Google. Please try again.') : undefined;
-    setInvite(newInvite(Date.now(), FILE_NAMES.map(n => sync.files!.files[n]), v.session!.identity.deviceId, profile?.name ?? ''));
+    setInvite(newInvite(Date.now(), [...FILE_NAMES.map(n => sync.files!.files[n]), ...(sync.files.docs ?? [])], v.session!.identity.deviceId, profile?.name ?? ''));
     setStep('code');
   };
 

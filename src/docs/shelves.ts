@@ -1,0 +1,53 @@
+import type {Sealed} from '../crypto/aead';
+import type {Session} from '../vault/vault';
+import {readShelf, shelfOf, SHELVES} from './lock';
+
+/** The few Drive calls documents need, by file id. */
+export interface ShelfStore {
+  read(fileId: string): Promise<string | null>;
+  update(fileId: string, text: string): Promise<void>;
+}
+
+/** Makes the family's document files in the family folder. */
+export async function makeShelves(create: (name: string, text: string) => Promise<string>): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < SHELVES; i++) ids.push(await create(`potli-docs-${i}`, JSON.stringify(readShelf(null))));
+  return ids;
+}
+
+/**
+ * Puts this phone's new documents into the family's document files and takes
+ * out removed ones. Each file is read, changed and written, then read again to
+ * make sure another phone did not write over it at the same moment.
+ */
+export async function sendDocs(store: ShelfStore, shelves: string[], session: Session): Promise<number> {
+  if (shelves.length < SHELVES) return 0;
+  const pending = await session.pendingDocs();
+  const gone = await session.droppedDocs();
+  if (!pending.length && !gone.length) return 0;
+  let sent = 0;
+  for (let s = 0; s < SHELVES; s++) {
+    const add = pending.filter(p => shelfOf(p.id) === s);
+    const drop = gone.filter(id => shelfOf(id) === s);
+    if (!add.length && !drop.length) continue;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const shelf = readShelf(await store.read(shelves[s]));
+      for (const p of add) shelf.docs[p.id] = p.sealed;
+      for (const id of drop) delete shelf.docs[id];
+      await store.update(shelves[s], JSON.stringify(shelf));
+      const check = readShelf(await store.read(shelves[s]));
+      if (add.every(p => check.docs[p.id]) && drop.every(id => !check.docs[id])) break;
+      if (attempt === 2) throw new Error('Document file keeps changing');
+    }
+    for (const p of add) await session.docSent(p.id);
+    for (const id of drop) await session.docSent(id, true);
+    sent += add.length + drop.length;
+  }
+  return sent;
+}
+
+/** Fetches one document's locked pages from its file. */
+export async function fetchDoc(store: ShelfStore, shelves: string[], id: string): Promise<Sealed | null> {
+  if (shelves.length < SHELVES) return null;
+  return readShelf(await store.read(shelves[shelfOf(id)])).docs[id] ?? null;
+}

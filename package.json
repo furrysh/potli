@@ -20,9 +20,11 @@
     "hash-wasm": "4.13.0",
     "jsqr": "1.4.0",
     "libsodium-wrappers": "0.8.4",
+    "pdfjs-dist": "6.5.438",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "scanic": "1.8.0"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.3",

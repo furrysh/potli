@@ -37,6 +37,22 @@ export interface Item extends DraftRecord {
   nominee?: string;
   dueSoon?: string;
   inBin?: boolean;
+  /** Scanned papers and PDFs kept with this entry (locked separately, see src/docs). */
+  docs?: DocRef[];
+}
+
+/**
+ * A document's pages are locked with their own key, which lives only here, inside
+ * the locked and signed entry. The pages sit in one of the family's document files.
+ */
+export interface DocRef {
+  id: string;
+  name: string;
+  pages: number;
+  bytes: number;
+  /** base64url XChaCha20 key for this document's pages. */
+  key: string;
+  addedAt: string;
 }
 
 export interface DeviceEntry {

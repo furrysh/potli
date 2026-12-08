@@ -75,6 +75,10 @@ export class Drive {
     return ((await res.json()) as {permissions?: Permission[]}).permissions ?? [];
   }
 
+  async rename(fileId: string, name: string): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})});
+  }
+
   async parents(fileId: string): Promise<string[]> {
     try {
       const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=parents`);
@@ -112,7 +116,7 @@ interface Permission {
 export async function listAccess(drive: Drive, ids: DriveFiles): Promise<DriveAccess[]> {
   const byKey = new Map<string, DriveAccess>();
   const folder = await folderOf(drive, ids);
-  for (const fileId of [folder, ...Object.values(ids.files)].filter(Boolean)) {
+  for (const fileId of [folder, ...Object.values(ids.files), ...(ids.docs ?? [])].filter(Boolean)) {
     let list: Permission[];
     try {
       list = await drive.permissions(fileId);
@@ -160,6 +164,8 @@ export async function removeAccess(drive: Drive, ids: DriveFiles, a: DriveAccess
 export interface DriveFiles {
   folder: string;
   files: Record<FileName, string>;
+  /** The document files this phone can reach (made here, or picked once). */
+  docs?: string[];
 }
 
 export class DriveRemote implements Remote {
@@ -183,8 +189,14 @@ export class DriveRemote implements Remote {
 }
 
 /** First phone of the family: makes the folder and the fixed, empty files. */
-export async function createFamilyFiles(drive: Drive, names: FileName[]): Promise<DriveFiles> {
-  const folder = await drive.createFolder('Potli family copy (locked)');
+/** The Drive folder's name: after the family, so several families never look alike in Drive. */
+export function folderName(family?: string): string {
+  const n = (family ?? '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(0, 40);
+  return n ? `Potli – ${n} (locked)` : 'Potli family copy (locked)';
+}
+
+export async function createFamilyFiles(drive: Drive, names: FileName[], family?: string): Promise<DriveFiles> {
+  const folder = await drive.createFolder(folderName(family));
   const files = {} as Record<FileName, string>;
   for (const n of names) files[n] = await drive.createFile(`potli-${n}`, folder, '');
   return {folder, files};
