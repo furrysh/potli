@@ -394,6 +394,11 @@ export const potliTheme = {
         "@dark": {
           "--color-text-secondary": "#d1c3bb"
         }
+      },
+      "base": {
+        "backgroundColor": "var(--color-background-surface)",
+        "--color-text-primary": "light-dark(#1B1B1D, #FBEFE4)",
+        "--color-text-secondary": "light-dark(#6A4F45, #CDB6A8)"
       }
     },
     "citation": {

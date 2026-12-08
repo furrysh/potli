@@ -37,6 +37,17 @@ describe('Vault', () => {
     expect(members).toEqual([{id: s.memberId, name: 'Asha', relation: 'Mother'}]);
   });
 
+  it('keeps the family name and photo locked, and drops anything that is not a small picture', async () => {
+    const s = await newFamily();
+    expect((await s.load()).profile).toBeNull();
+    await s.saveProfile({name: '  Sharma family ', photo: 'data:image/jpeg;base64,QUJD'});
+    expect((await s.load()).profile).toEqual({name: 'Sharma family', photo: 'data:image/jpeg;base64,QUJD'});
+    await s.saveProfile({name: 'Sharma family', photo: 'javascript:alert(1)'});
+    expect((await s.load()).profile).toEqual({name: 'Sharma family'});
+    const everything = JSON.stringify(await Promise.all((await kv.keys('')).map(k => kv.get(k))));
+    expect(everything).not.toContain('Sharma');
+  });
+
   it('stores nothing readable on the device', async () => {
     const s = await newFamily();
     await s.saveItem(card(s.memberId, {secrets: [{label: 'PIN', value: 'SECRET-PIN-7319', kind: 'pin'}]}));

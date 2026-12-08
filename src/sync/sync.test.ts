@@ -175,4 +175,10 @@ describe('invite code', () => {
     expect(readInviteCode(`  ${link}\n`)?.approver).toBe('approverId');
     expect(readInviteCode('https://potli.furrysh.com/#join=%E0%A4')).toBeNull();
   });
+
+  it('carries the family name, in any script, and still reads codes without one', () => {
+    const inv = newInvite(Date.now(), ['famId123456'], 'approverId', '  शर्मा परिवार  ');
+    expect(readInviteCode(inviteCode(inv))?.family).toBe('शर्मा परिवार');
+    expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId')))?.family).toBeUndefined();
+  });
 });

@@ -6,7 +6,7 @@ import {b64, fromB64, random, wipe} from '../crypto/sodium';
 import {MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
-import type {DeviceEntry, Item, Member} from '../logic/types';
+import {cleanProfile, type DeviceEntry, type FamilyProfile, type Item, type Member} from '../logic/types';
 import {isNewer, openRecord, sealRecord, type Envelope} from './records';
 import type {KV} from './storage';
 
@@ -30,6 +30,7 @@ interface DeviceFile {
 const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
+const PROFILE_ID = 'family-profile';
 
 export type VaultState = 'new' | 'locked';
 
@@ -82,7 +83,7 @@ export class Vault {
   }
 
   /** First phone of a new family: makes the family key and this device's keys. */
-  async createFamily(args: {name: string; relation: string; deviceName: string; password: string}): Promise<Session> {
+  async createFamily(args: {name: string; relation: string; deviceName: string; password: string; family?: FamilyProfile}): Promise<Session> {
     const deviceSecret = newSecret();
     const familyKey = newSecret();
     const id = deviceIdentity(deviceSecret);
@@ -110,6 +111,7 @@ export class Vault {
     const session = await this.startSession(deviceSecret, file);
     wipe(familyKey);
     await session.saveMembers([{id: memberId, name: args.name.trim(), relation: args.relation.trim()}]);
+    if (args.family && cleanProfile(args.family)) await session.saveProfile(args.family);
     return session;
   }
 
@@ -246,6 +248,7 @@ function extendsLog(longer: DeviceEntry[], shorter: DeviceEntry[]): boolean {
 
 export interface LoadResult {
   members: Member[];
+  profile: FamilyProfile | null;
   items: Item[];
   /** Entries refused because their signature, author or permission did not check out. */
   refused: number;
@@ -326,6 +329,7 @@ export class Session {
   async load(): Promise<LoadResult> {
     this.live();
     let members: Member[] = [];
+    let profile: FamilyProfile | null = null;
     const items: Item[] = [];
     let refused = 0;
     for (const key of await this.kv.keys(K.rec)) {
@@ -337,6 +341,7 @@ export class Session {
         continue;
       }
       if (env.kind === 'members') members = r.body as Member[];
+      else if (env.kind === 'family') profile = cleanProfile(r.body);
       else {
         const item = r.body as Item;
         // The stored copy must itself respect the owner rule (it was checked against the version before when it arrived).
@@ -344,7 +349,7 @@ export class Session {
         else items.push(item);
       }
     }
-    return {members, items, refused};
+    return {members, profile, items, refused};
   }
 
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
@@ -371,6 +376,15 @@ export class Session {
     await this.kv.set(K.rec + MEMBERS_ID, env);
   }
 
+  /** The family's name and photo. Any family member may change them. */
+  async saveProfile(p: FamilyProfile): Promise<void> {
+    this.live();
+    const body = cleanProfile(p) ?? {name: ''};
+    const prev = await this.current(PROFILE_ID);
+    const env = sealRecord({kind: 'family', id: PROFILE_ID, version: (prev?.env.version ?? 0) + 1, body, ...this.keys, device: this.identity});
+    await this.kv.set(K.rec + PROFILE_ID, env);
+  }
+
   /** Every locked entry on this phone, as stored (for sync). */
   async envelopes(): Promise<Envelope[]> {
     this.live();
@@ -394,6 +408,8 @@ export class Session {
     if (mine && !isNewer(env, mine)) return 'same-or-older';
     const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
+    // The family's member list and its name and photo each live under one fixed id.
+    if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && env.id !== PROFILE_ID)) return 'refused';
     if (env.kind === 'item') {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';

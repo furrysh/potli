@@ -12,6 +12,7 @@ import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon, SparklesIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
+import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import type {DriveAccess} from '../google/drive';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -117,6 +118,9 @@ export function Settings() {
       </VStack>
 
       <Divider />
+      <FamilySection />
+
+      <Divider />
       <DriveSection />
 
       <Divider />
@@ -158,6 +162,25 @@ export function Settings() {
         />
       )}
     </Screen>
+  );
+}
+
+/** The family's name and photo, shared with every family phone. */
+function FamilySection() {
+  const {profile, saveProfile} = useStore();
+  const [name, setName] = useState(profile?.name ?? '');
+  const [photo, setPhoto] = useState<string | undefined>(profile?.photo);
+  const [saved, setSaved] = useState(false);
+  const changed = name.trim() !== (profile?.name ?? '') || photo !== profile?.photo;
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>Family name and photo</Heading>
+      <Text color="secondary">Every family phone shows these, and a new phone sees the name before it joins.</Text>
+      <TextInput label="Family name" placeholder="Sharma family" value={name} onChange={v => { setName(v); setSaved(false); }} size="lg" />
+      <FamilyPhotoInput name={name} photo={photo} onChange={p => { setPhoto(p); setSaved(false); }} />
+      {saved && <Banner status="success" title="Saved. Other family phones get it at their next update." />}
+      <Button label="Save family name and photo" variant="primary" size="lg" width="100%" isDisabled={!changed} onClick={() => void saveProfile({name, photo}).then(ok => setSaved(ok))} />
+    </VStack>
   );
 }
 

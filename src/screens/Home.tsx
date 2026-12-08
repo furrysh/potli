@@ -1,4 +1,5 @@
 import {memberName} from '../app/family';
+import {FamilyBadge} from '../components/FamilyBadge';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -45,7 +46,7 @@ const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGEleme
 export function Home() {
   const nav = useNav();
   const del = useDeleteWithUndo();
-  const {items, notices, dismissNotice, me: ME} = useStore();
+  const {items, notices, dismissNotice, me: ME, profile} = useStore();
   /** First name of the person holding this phone, for the greeting. */
   const myName = memberName(ME);
   const [query, setQuery] = useState('');
@@ -59,6 +60,7 @@ export function Home() {
       ))}
       <Card variant="purple" padding={5}>
         <VStack gap={4}>
+          {profile && <FamilyBadge profile={profile} />}
           <VStack gap={1}>
             <Heading level={2}>Namaste, {myName}</Heading>
             <Text color="secondary">Everything the family keeps, tied up in one potli.</Text>

@@ -5,7 +5,7 @@ import type {ActiveDevice} from '../logic/deviceLog';
 import {identityKey} from '../logic/duplicates';
 import type {Item} from '../logic/types';
 
-export type RecordKind = 'item' | 'members';
+export type RecordKind = 'item' | 'members' | 'family';
 
 /**
  * One locked entry as it is stored on the phone and (later) in Drive. Only the

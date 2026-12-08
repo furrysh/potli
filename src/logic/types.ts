@@ -60,6 +60,22 @@ export interface DeviceEntry {
   when: string;
 }
 
+/** The family's own name and photo, shown on Home and when adding a phone. */
+export interface FamilyProfile {
+  name: string;
+  /** A small JPEG as a data: URL (about 320 px square), or none. */
+  photo?: string;
+}
+
+/** Keeps only a sane name and a small JPEG/WebP data URL, whatever arrived. */
+export function cleanProfile(p: unknown): FamilyProfile | null {
+  if (!p || typeof p !== 'object') return null;
+  const o = p as Record<string, unknown>;
+  const name = typeof o.name === 'string' ? o.name.trim().slice(0, 40) : '';
+  const photo = typeof o.photo === 'string' && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(o.photo) && o.photo.length <= 200_000 ? o.photo : undefined;
+  return name || photo ? {name, ...(photo ? {photo} : {})} : null;
+}
+
 export interface Member {
   id: string;
   name: string;
