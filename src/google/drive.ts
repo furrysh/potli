@@ -69,6 +69,91 @@ export class Drive {
       body: JSON.stringify({role: 'writer', type: 'user', emailAddress: email.trim()}),
     });
   }
+
+  async permissions(fileId: string): Promise<Permission[]> {
+    const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}/permissions?fields=permissions(id,type,role,emailAddress,displayName)`);
+    return ((await res.json()) as {permissions?: Permission[]}).permissions ?? [];
+  }
+
+  async parents(fileId: string): Promise<string[]> {
+    try {
+      const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=parents`);
+      return ((await res.json()) as {parents?: string[]}).parents ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  async removePermission(fileId: string, permissionId: string): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(fileId)}/permissions/${encodeURIComponent(permissionId)}`, {method: 'DELETE'});
+  }
+}
+
+/** One Google account (or link) that can open the family copy. */
+export interface DriveAccess {
+  key: string;
+  kind: 'user' | 'anyone' | 'other';
+  email: string;
+  name: string;
+  role: string;
+  /** Where this access is granted: the folder and/or single files. */
+  grants: {fileId: string; permissionId: string}[];
+}
+
+interface Permission {
+  id: string;
+  type: string;
+  role: string;
+  emailAddress?: string;
+  displayName?: string;
+}
+
+/** Everyone who can open the family folder or any of its files, owner first. */
+export async function listAccess(drive: Drive, ids: DriveFiles): Promise<DriveAccess[]> {
+  const byKey = new Map<string, DriveAccess>();
+  const folder = await folderOf(drive, ids);
+  for (const fileId of [folder, ...Object.values(ids.files)].filter(Boolean)) {
+    let list: Permission[];
+    try {
+      list = await drive.permissions(fileId);
+    } catch (e) {
+      // A joined phone may not reach the folder itself; its files still show inherited access.
+      if (fileId === folder && e instanceof DriveError && (e.status === 403 || e.status === 404)) continue;
+      throw e;
+    }
+    for (const p of list) {
+      const kind = p.type === 'user' ? 'user' : p.type === 'anyone' ? 'anyone' : 'other';
+      const email = (p.emailAddress ?? '').toLowerCase();
+      const key = kind === 'user' && email ? email : `${p.type}:${p.id}`;
+      const a = byKey.get(key) ?? {key, kind, email, name: p.displayName ?? '', role: p.role, grants: []};
+      if (p.role === 'owner') a.role = 'owner';
+      a.grants.push({fileId, permissionId: p.id});
+      byKey.set(key, a);
+    }
+  }
+  return [...byKey.values()].sort((x, y) => Number(y.role === 'owner') - Number(x.role === 'owner') || x.email.localeCompare(y.email));
+}
+
+/** A joining phone knows only the family files; the folder is their parent in Drive. */
+async function folderOf(drive: Drive, ids: DriveFiles): Promise<string> {
+  if (ids.folder) return ids.folder;
+  const first = Object.values(ids.files).find(Boolean);
+  return first ? ((await drive.parents(first))[0] ?? '') : '';
+}
+
+/** Takes the access away everywhere it was granted: the folder first, then any single file. */
+export async function removeAccess(drive: Drive, ids: DriveFiles, a: DriveAccess): Promise<void> {
+  if (a.role === 'owner') throw new Error('The owner cannot be removed');
+  const folder = await folderOf(drive, ids);
+  const grants = [...a.grants].sort((x, y) => Number(y.fileId === folder) - Number(x.fileId === folder));
+  for (const g of grants) {
+    try {
+      await drive.removePermission(g.fileId, g.permissionId);
+    } catch (e) {
+      // Access a file had only through the folder is already gone once the folder's is removed.
+      if (!(e instanceof DriveError && e.status === 404) || g.fileId === folder) throw e;
+    }
+  }
 }
 
 /** The ids of the family's fixed files in Drive. Not secret; kept on each phone. */

@@ -9,9 +9,11 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Icon} from '@astryxdesign/core/Icon';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
-import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon, SparklesIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, FingerPrintIcon, TrashIcon, InformationCircleIcon, CloudIcon, SunIcon, MoonIcon, DevicePhoneMobileIcon, SparklesIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
+import type {DriveAccess} from '../google/drive';
+import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Screen} from '../components/Screen';
 import {useNav} from '../app/nav';
@@ -25,7 +27,7 @@ import {useLook, type LookMode} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 
 declare const __BUILD_ID__: string;
-export const APP_VERSION = '0.2.2';
+import {APP_VERSION} from '../app/version';
 
 export function Settings() {
   const nav = useNav();
@@ -159,6 +161,79 @@ export function Settings() {
   );
 }
 
+function accessLabel(a: DriveAccess): {title: string; detail: string} {
+  if (a.kind === 'anyone') return {title: 'Anyone with the link', detail: 'Anyone who gets the link can open the locked copy. Remove this.'};
+  if (a.kind === 'other') return {title: 'A group or domain', detail: 'Shared outside one person. Remove it unless you set it up.'};
+  const who = a.name && a.name.toLowerCase() !== a.email ? a.email : '';
+  if (a.role === 'owner') return {title: a.name || a.email, detail: [who, 'Owner of the copy. Cannot be removed.'].filter(Boolean).join(' · ')};
+  return {title: a.name || a.email, detail: [who, a.role === 'reader' || a.role === 'commenter' ? 'Can open it' : 'Can open and update it'].filter(Boolean).join(' · ')};
+}
+
+/** Every Google account (or link) that can open the family copy, each with a Remove button. */
+function PeopleWithAccess() {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<DriveAccess | null>(null);
+  const [message, setMessage] = useState<{ok: boolean; text: string} | null>(null);
+  const people = sync.people;
+  const confirmRemove = async () => {
+    const a = removing;
+    if (!a) return;
+    setRemoving(null);
+    setBusy(true);
+    const ok = await sync.removePerson(a);
+    setBusy(false);
+    const name = accessLabel(a).title;
+    setMessage(ok ? {ok: true, text: `${name} can no longer open the family copy.`} : {ok: false, text: `Could not remove ${name}. Only the owner of the copy, or someone who can update it, can remove people. Try again.`});
+  };
+
+  return (
+    <Card padding={3}>
+      <VStack gap={3}>
+        <Heading level={3}>Who can open the family copy</Heading>
+        <Text color="secondary">Only these Google accounts can open the locked copy in Google Drive. Check this list now and then.</Text>
+        {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
+        {sync.peopleProblem && <Banner status="error" title={sync.peopleProblem} />}
+        {people === null ? (
+          <Button label="Show who has access" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} isLoading={isBusy} onClick={() => void sync.loadPeople(true)} />
+        ) : (
+          <List hasDividers density="spacious">
+            {people.map(a => {
+              const l = accessLabel(a);
+              return (
+                <ListItem
+                  key={a.key}
+                  itemKey={a.key}
+                  label={<Text size="lg" weight="semibold">{l.title}</Text>}
+                  description={
+                    <VStack gap={1} hAlign="start">
+                      <Text type="supporting" color="secondary">{l.detail}</Text>
+                      {a.kind !== 'user' && <Badge variant="error" label="Not a family member" />}
+                      {a.role !== 'owner' && <Button label="Remove" variant="destructive" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />}
+                    </VStack>
+                  }
+                />
+              );
+            })}
+          </List>
+        )}
+        {people !== null && <Text type="supporting" color="secondary">To change someone's address, share with the new address below, then remove the old one.</Text>}
+      </VStack>
+      {removing && (
+        <AlertDialog
+          isOpen
+          onOpenChange={o => !o && setRemoving(null)}
+          title={`Remove ${accessLabel(removing).title}?`}
+          description="They can no longer open the family copy in Google Drive, so their phone stops getting new entries. What is already on their phone stays there."
+          actionLabel="Remove"
+          cancelLabel="Keep them"
+          onAction={() => void confirmRemove()}
+        />
+      )}
+    </Card>
+  );
+}
+
 function DriveSection() {
   const sync = useSync();
   const [isBusy, setBusy] = useState(false);
@@ -209,6 +284,7 @@ function DriveSection() {
           </MetadataList>
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
           <Button label="Update the family copy now" size="lg" width="100%" isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
+          <PeopleWithAccess />
           <Card padding={3}>
             <VStack gap={3}>
               <Heading level={3}>Let a family member use the copy</Heading>

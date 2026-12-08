@@ -2,6 +2,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {LockFrame} from '../components/LockFrame';
+import {APP_VERSION} from '../app/version';
 
 /**
  * Opening screen. Same silk band as the welcome and lock screens, with the mark made for
@@ -17,6 +18,9 @@ export function Splash() {
         </Heading>
         <Text color="secondary" justify="center">
           family locker by Furrysh
+        </Text>
+        <Text color="secondary" justify="center">
+          Version {APP_VERSION}
         </Text>
       </VStack>
     </LockFrame>

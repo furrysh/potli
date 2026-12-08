@@ -1,4 +1,5 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
+import {QrScanner} from '../components/QrScanner';
 import {HStack} from '@astryxdesign/core/HStack';
 import {goToGoogle, takeArrival, type GoogleAccess} from '../google/auth';
 import {googleReady} from '../google/config';
@@ -18,7 +19,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
-import {UserGroupIcon, HomeIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, HomeIcon, CameraIcon} from '@heroicons/react/24/outline';
 import {PasswordInput} from '../components/PasswordInput';
 import {LockFrame} from '../components/LockFrame';
 import {passwordProblem, cleanPassword} from '../crypto/password';
@@ -52,7 +53,6 @@ export function Setup() {
   const needsInstall = useNeedsInstall();
   // iPhone: a camera scan opens Safari, whose storage the Home Screen app cannot see.
   const iphoneInSafari = platform() === 'iphone' && !isInstalled();
-  const iphoneApp = platform() === 'iphone' && isInstalled();
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState(linkCode);
   const [join, setJoin] = useState<{pending: PendingJoin; invite: Invite; remote: Remote; files: DriveFiles; access: GoogleAccess} | null>(null);
@@ -69,6 +69,12 @@ export function Setup() {
   const pwMismatch = pw2 !== '' && cleanPassword(pw) !== cleanPassword(pw2);
 
   const invite = readInviteCode(code);
+  const [isScanning, setScanning] = useState(false);
+  const isInvite = useCallback((t: string) => !!readInviteCode(t), []);
+  const scanned = useCallback((t: string) => {
+    setCode(t);
+    setScanning(false);
+  }, []);
 
   const checkInvite = (inv: Invite | null): string | null => {
     if (!inv || inv.files.length !== FILE_NAMES.length) return 'That code does not look right. Ask for a new one.';
@@ -225,15 +231,19 @@ export function Setup() {
             <Text justify="center">Then copy the invite code and paste it in Potli on your Home Screen. The code works for 15 minutes.</Text>
             <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
           </>
-        ) : iphoneApp ? (
-          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Ask them to tap “Copy the code instead” and send it to you, then paste it below.</Text>
         ) : (
-          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Scan their code with this phone's camera.</Text>
+          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Then scan the code they show you.</Text>
         )}
+        {!linkCode && !invite && (isScanning ? (
+          <QrScanner accept={isInvite} onCode={scanned} onClose={() => setScanning(false)} />
+        ) : (
+          <Button label="Scan the code" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setScanning(true)} />
+        ))}
         {!(linkCode && iphoneInSafari) && (
         <VStack gap={4} width="100%">
-          {!linkCode && <TextInput label={iphoneApp ? 'Paste the code' : 'Or type the code'} value={code} onChange={setCode} size="lg" />}
-          {linkCode && invite && <Banner status="success" title="Invite code received." />}
+          {!linkCode && !invite && !isScanning && <TextInput label="Or paste the code" description="If you can't scan, they can tap “Copy the code instead” and send it to you." value={code} onChange={setCode} size="lg" />}
+          {invite && <Banner status="success" title="Invite code received." />}
+          {invite && !linkCode && <Button label="Use a different code" variant="ghost" size="lg" width="100%" onClick={() => setCode('')} />}
           <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
           <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Dad’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
           {problem && <Banner status="error" title={problem} />}

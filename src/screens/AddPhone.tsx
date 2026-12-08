@@ -51,14 +51,22 @@ export function AddPhone() {
   const words = invite && request ? wordsFor(invite, request) : [];
   const people = useMemo(() => members.filter(m => !m.caretakerId), [members]);
 
-  const start = async () => {
+  const start = async (interactive = true) => {
     setProblem(null);
     if (!sync.files) return;
-    const r = await sync.remote(true);
-    if (!r) return setProblem('Could not sign in to Google. Please try again.');
+    const r = await sync.remote(interactive);
+    if (!r) return interactive ? setProblem('Could not sign in to Google. Please try again.') : undefined;
     setInvite(newInvite(Date.now(), FILE_NAMES.map(n => sync.files!.files[n]), v.session!.identity.deviceId));
     setStep('code');
   };
+
+  // Back from Google sign-in: go straight on to the code, no second tap.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || sync.backFrom !== 'addPhone' || !sync.files) return;
+    resumed.current = true;
+    void start(false);
+  });
 
   useEffect(() => {
     if (step !== 'code' || !invite) return;
@@ -119,8 +127,9 @@ export function AddPhone() {
           <VStack gap={3}>
             <Heading level={2}>Do this with the other phone beside you</Heading>
             <Text>On the new phone, open Potli and tap "Join my family's Potli". Then tap the button below on this phone.</Text>
+            <Text color="secondary">If Potli needs your Google account, it opens Google first, then comes back and shows the code by itself.</Text>
             {problem && <Banner status="error" title={problem} />}
-            <Button label="Show the invite code" variant="primary" size="lg" width="100%" onClick={start} />
+            <Button label="Show the invite code" variant="primary" size="lg" width="100%" onClick={() => void start()} />
           </VStack>
         </Card>
       )}
@@ -128,7 +137,8 @@ export function AddPhone() {
       {step === 'code' && invite && (
         <Card padding={4}>
           <VStack gap={4} hAlign="center">
-            <Heading level={2}>Scan this with the new phone's camera</Heading>
+            <Heading level={2}>Scan this with the new phone</Heading>
+            <Text justify="center">In Potli on the new phone, tap “Join my family's Potli”, then “Scan the code”.</Text>
             <Center>
               <QrCode text={joinLink(code)} label="Invite code for the new phone" />
             </Center>

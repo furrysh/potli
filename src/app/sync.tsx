@@ -1,7 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {goToGoogle, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {createFamilyFiles, Drive, DriveRemote, type DriveFiles} from '../google/drive';
+import {createFamilyFiles, Drive, DriveRemote, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
 import {FILE_NAMES, type Remote} from '../sync/remote';
 import type {Session, Vault} from '../vault/vault';
@@ -47,10 +47,18 @@ interface SyncApi {
   connect(): Promise<boolean>;
   /** What happened after coming back from Google sign-in, shown in Settings. */
   googleMessage: {ok: boolean; text: string} | null;
+  /** Set once Potli is back from a successful Google sign-in, with what it went for. */
+  backFrom: GooglePurpose['kind'] | null;
   /** Sync now; `interactive` allows the Google sign-in window. */
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
   shareWith(email: string): Promise<boolean>;
   remote(interactive: boolean): Promise<Remote | null>;
+  /** Who can open the family copy in Google Drive; null until read. */
+  people: DriveAccess[] | null;
+  peopleProblem: string | null;
+  /** Read the list; `interactive` allows going to Google sign-in. */
+  loadPeople(interactive: boolean): Promise<void>;
+  removePerson(a: DriveAccess): Promise<boolean>;
 }
 
 const Ctx = createContext<SyncApi | null>(null);
@@ -84,9 +92,9 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   }, [vault, session]);
 
   const remote = useCallback(
-    async (interactive: boolean) => {
+    async (interactive: boolean, purpose: GooglePurpose = {kind: 'addPhone'}) => {
       if (!files) return null;
-      const token = await driveToken(interactive, {kind: 'addPhone'});
+      const token = await driveToken(interactive, purpose);
       return token ? new DriveRemote(new Drive(token), files) : null;
     },
     [files],
@@ -100,7 +108,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
         if (!files) return null;
         const copy = await session.lastSeenCopy();
         try {
-          const r = await remote(interactive);
+          const r = await remote(interactive, {kind: 'sync'});
           if (!r) return null;
           setStatus({state: 'working', copy, lastSync: null});
           const res = await syncOnce(session, r, extra);
@@ -133,6 +141,37 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     return res.ok;
   }, [vault, session]);
 
+  const [people, setPeople] = useState<DriveAccess[] | null>(null);
+  const [peopleProblem, setPeopleProblem] = useState<string | null>(null);
+  const loadPeople = useCallback(
+    async (interactive: boolean) => {
+      if (!files) return;
+      const token = await driveToken(interactive, {kind: 'access'});
+      if (!token) return;
+      try {
+        setPeople(await listAccess(new Drive(token), files));
+        setPeopleProblem(null);
+      } catch {
+        setPeopleProblem('Could not read who has the family copy. Try again.');
+      }
+    },
+    [files],
+  );
+  const removePerson = useCallback(
+    async (a: DriveAccess) => {
+      if (!files || !tokenValid()) return false;
+      try {
+        await removeAccess(new Drive(access!.token), files, a);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        await loadPeople(false);
+      }
+    },
+    [files, loadPeople],
+  );
+
   const shareWith = useCallback(
     async (email: string) => {
       if (!files) return false;
@@ -140,26 +179,30 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       if (!token) return false;
       try {
         await new Drive(token).shareWith(files.folder, email);
+        void loadPeople(false);
         return true;
       } catch {
         return false;
       }
     },
-    [files],
+    [files, loadPeople],
   );
 
   // Back from Google sign-in: keep the token in memory and finish what was started.
   const [googleMessage, setGoogleMessage] = useState<{ok: boolean; text: string} | null>(null);
   const fail = (text: string) => setGoogleMessage({ok: false, text});
+  const [backFrom, setBackFrom] = useState<GooglePurpose['kind'] | null>(null);
   useEffect(() => {
     if (!loaded) return;
-    const a = takeArrival('connect', 'sync', 'share', 'addPhone');
+    const a = takeArrival('connect', 'sync', 'share', 'addPhone', 'access');
     if (!a) return;
     if ('failed' in a.result) {
       fail(a.result.failed === 'cancelled' ? 'Google sign-in was closed before it finished. Try again.' : 'Google sign-in did not work. Try again.');
       return;
     }
     access = a.result;
+    setBackFrom(a.purpose.kind);
+    void loadPeople(false);
     if (a.purpose.kind === 'connect' && !files)
       void connect()
         .catch(() => false)
@@ -169,14 +212,17 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: `Shared with ${email}.`} : {ok: false, text: 'Could not share. Check the Gmail address and try again.'}));
     }
     else void syncNow(false);
-  }, [loaded, files, connect, shareWith, syncNow]);
+  }, [loaded, files, connect, shareWith, syncNow, loadPeople]);
 
   // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
   useEffect(() => {
-    if (files && tokenValid()) void syncNow(false);
-  }, [files, syncNow]);
+    if (files && tokenValid()) {
+      void syncNow(false);
+      void loadPeople(false);
+    }
+  }, [files, syncNow, loadPeople]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, syncNow, shareWith, remote}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {
