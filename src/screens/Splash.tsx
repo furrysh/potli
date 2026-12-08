@@ -1,20 +1,24 @@
-import {Layout} from '@astryxdesign/core/Layout';
-import {Center} from '@astryxdesign/core/Center';
 import {VStack} from '@astryxdesign/core/VStack';
+import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {LockFrame} from '../components/LockFrame';
 
-/** Opening screen: Potli in the middle, "by Furrysh" at the bottom (brand rule). */
+/**
+ * Opening screen. Same silk band as the welcome and lock screens, with the mark made for
+ * dark backgrounds, so it reads the same whether the phone is in light or dark mode.
+ */
 export function Splash() {
   return (
-    <Layout height="auto">
-    <Center height="100dvh" padding={6}>
-      <VStack gap={10} hAlign="center">
-        <img src="brand/potli-logo-english.svg" alt="Potli, family locker by Furrysh" width={280} />
-        <Text type="supporting" color="secondary">
-          by Furrysh
+    <LockFrame>
+      <img src="brand/potli-mark-dark.svg" alt="" width={150} height={150} />
+      <VStack gap={1} hAlign="center">
+        <Heading level={1} justify="center">
+          Potli
+        </Heading>
+        <Text color="secondary" justify="center">
+          family locker by Furrysh
         </Text>
       </VStack>
-    </Center>
-    </Layout>
+    </LockFrame>
   );
 }

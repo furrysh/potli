@@ -113,7 +113,7 @@ export function ItemDetail({id}: {id: string}) {
           nav.back();
           showToast({
             body: `${name} moved to the Bin.`,
-            endContent: <Button label="Undo" size="sm" onClick={() => restore(item.id)} />,
+            endContent: <Button label="Undo" variant="primary" onClick={() => restore(item.id)} />,
           });
         }}
       />

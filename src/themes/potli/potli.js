@@ -712,6 +712,12 @@ export const potliTheme = {
         "--color-text-secondary": "light-dark(#6A4F45, #CDB6A8)"
       }
     },
+    "toast": {
+      "base": {
+        "fontSize": "18px",
+        "lineHeight": "1.45"
+      }
+    },
     "banner": {
       "status:info": {
         "backgroundColor": "light-dark(#E3F1EF, #10302E)",

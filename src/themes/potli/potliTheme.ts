@@ -205,6 +205,10 @@ export const potliTheme = defineTheme({
         '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
       },
     },
+    /* Toasts ("Saved", Undo) keep the 18 px minimum. */
+    toast: {
+      base: {fontSize: '18px', lineHeight: '1.45'},
+    },
     /* Info notes in peacock, not stock blue. */
     banner: {
       'status:info': {

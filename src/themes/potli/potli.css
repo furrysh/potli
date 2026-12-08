@@ -1636,6 +1636,11 @@
     --color-text-secondary: light-dark(#6A4F45, #CDB6A8);
   }
 
+  .astryx-toast {
+    font-size: 18px;
+    line-height: 1.45;
+  }
+
   .astryx-banner[data-status="info"] {
     background-color: light-dark(#E3F1EF, #10302E);
     color: light-dark(#0B3D3B, #CDE8E4);

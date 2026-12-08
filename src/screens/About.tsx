@@ -5,12 +5,15 @@ import {Center} from '@astryxdesign/core/Center';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Screen} from '../components/Screen';
 import {APP_VERSION} from './Settings';
+import {useLook} from '../app/look';
 
 export function About() {
+  // Logos are drawn in black ink: on a dark screen use the versions made for dark backgrounds.
+  const {isDark} = useLook();
   return (
     <Screen title="About Potli">
       <Center>
-        <img src="brand/potli-logo-english.svg" alt="Potli, family locker by Furrysh" width={260} />
+        <img src={isDark ? 'brand/potli-logo-english-on-dark.svg' : 'brand/potli-logo-english.svg'} alt="Potli, family locker by Furrysh" width={260} />
       </Center>
       <VStack gap={2}>
         <Heading level={2}>The family locker by Furrysh</Heading>
@@ -22,9 +25,10 @@ export function About() {
         <Text>Furrysh can sit with your parents on a video call and set everything up with them. Paid help, booked once.</Text>
       </VStack>
       <Divider />
-      <VStack gap={1}>
-        <Text type="supporting" color="secondary">Version {APP_VERSION}, test version. Free and open-source code.</Text>
-        <Text type="supporting" color="secondary">Made by Furrysh.</Text>
+      <VStack gap={3} hAlign="center">
+        <Text color="secondary" justify="center">Made by</Text>
+        <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt="Furrysh" width={200} />
+        <Text color="secondary" justify="center">Version {APP_VERSION}, test version. Free and open-source code.</Text>
       </VStack>
     </Screen>
   );

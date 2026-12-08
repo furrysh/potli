@@ -1,5 +1,5 @@
 import {DRIVE_SCOPE, GOOGLE, googleReady} from './config';
-import {CHANNEL, decodeAsk, type GoogleReply} from './channel';
+import {CHANNEL, decodeAsk, type GoogleAsk, type GoogleReply} from './channel';
 
 /* Google's scripts (not bundled; loaded only on this page). Minimal typings. */
 interface TokenResponse {
@@ -8,7 +8,6 @@ interface TokenResponse {
   error?: string;
 }
 declare const google: {
-  accounts: {oauth2: {initTokenClient(o: {client_id: string; scope: string; callback(r: TokenResponse): void; error_callback?(e: unknown): void}): {requestAccessToken(o?: {prompt?: string}): void}}};
   picker: {
     DocsView: new () => {setFileIds(ids: string): unknown; setMode(m: unknown): unknown};
     DocsViewMode: {LIST: unknown};
@@ -30,8 +29,46 @@ interface PickerBuilder {
 }
 
 const status = document.getElementById('status')!;
-const ask = decodeAsk(location.hash);
-history.replaceState(null, '', location.pathname);
+const SAVED = 'potli-google-ask';
+
+/**
+ * Sign-in goes to Google's own page in this same window and comes back here
+ * (no second popup, which phones block when it does not follow a tap).
+ * The ask is kept in this window's sessionStorage for the round trip.
+ */
+function arrival(): {ask: GoogleAsk; token?: TokenResponse} | null {
+  const hash = location.hash;
+  history.replaceState(null, '', location.pathname);
+  const fresh = decodeAsk(hash);
+  if (fresh) {
+    sessionStorage.setItem(SAVED, JSON.stringify(fresh));
+    return {ask: fresh};
+  }
+  const saved = sessionStorage.getItem(SAVED);
+  sessionStorage.removeItem(SAVED);
+  if (!saved) return null;
+  const ask = JSON.parse(saved) as GoogleAsk;
+  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  // Google returns our nonce as "state": anything else did not come from this sign-in.
+  if (q.get('state') !== ask.nonce) return {ask, token: {error: 'failed'}};
+  if (q.get('error')) return {ask, token: {error: q.get('error') === 'access_denied' ? 'cancelled' : 'failed'}};
+  return {ask, token: {access_token: q.get('access_token') ?? undefined, expires_in: Number(q.get('expires_in') ?? 3600)}};
+}
+
+function goToGoogle(ask: GoogleAsk) {
+  const q = new URLSearchParams({
+    client_id: GOOGLE.clientId,
+    redirect_uri: location.origin + location.pathname,
+    response_type: 'token',
+    scope: DRIVE_SCOPE,
+    state: ask.nonce,
+    include_granted_scopes: 'true',
+  });
+  if (ask.pick.length) q.set('prompt', 'consent');
+  location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+}
+
+let current: GoogleAsk | null = null;
 
 function reply(r: GoogleReply) {
   const ch = new BroadcastChannel(CHANNEL);
@@ -53,14 +90,15 @@ function load(src: string): Promise<void> {
 }
 
 async function main() {
-  if (!ask) return void (status.textContent = 'Open this from Potli.');
+  const got = arrival();
+  if (!got) return void (status.textContent = 'Open this from Potli.');
+  const ask = (current = got.ask);
   if (!googleReady()) return reply({nonce: ask.nonce, ok: false, reason: 'not-set-up'});
-  await load('https://accounts.google.com/gsi/client');
-  status.textContent = 'Sign in with Google to reach the family copy.';
-  const token = await new Promise<TokenResponse>(resolve => {
-    const client = google.accounts.oauth2.initTokenClient({client_id: GOOGLE.clientId, scope: DRIVE_SCOPE, callback: resolve, error_callback: () => resolve({error: 'cancelled'})});
-    client.requestAccessToken({prompt: ask.pick.length ? 'consent' : ''});
-  });
+  if (!got.token) {
+    status.textContent = 'Opening Google sign-in…';
+    return goToGoogle(ask);
+  }
+  const token = got.token;
   if (!token.access_token) return reply({nonce: ask.nonce, ok: false, reason: token.error === 'cancelled' ? 'cancelled' : 'failed'});
   const expiresAt = Date.now() + ((token.expires_in ?? 3600) - 60) * 1000;
   if (!ask.pick.length) return reply({nonce: ask.nonce, ok: true, token: token.access_token, expiresAt, picked: []});
@@ -88,4 +126,4 @@ async function main() {
     .setVisible(true);
 }
 
-main().catch(() => ask && reply({nonce: ask.nonce, ok: false, reason: 'failed'}));
+main().catch(() => current && reply({nonce: current.nonce, ok: false, reason: 'failed'}));

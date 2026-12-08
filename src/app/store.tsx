@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {canChange} from '../logic/permissions';
 import type {DeviceEntry, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
@@ -69,13 +69,17 @@ export function StoreProvider({session, children}: {session: Session; children: 
     [session, note],
   );
 
+  // Latest list for actions started from a toast (its Undo button keeps an older render).
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+
   const setBin = useCallback(
     (id: string, inBin: boolean) => {
-      const item = items.find(x => x.id === id);
+      const item = itemsNow.current.find(x => x.id === id);
       // Only the owner (or a caretaker) may delete or bring back: the screens hide the button, and the vault refuses too.
       if (item && canChange(item, me)) void saveItem({...item, inBin});
     },
-    [items, me, saveItem],
+    [me, saveItem],
   );
 
   const saveMembers = useCallback(

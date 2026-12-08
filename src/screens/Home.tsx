@@ -2,7 +2,6 @@ import {memberName} from '../app/family';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {Grid} from '@astryxdesign/core/Grid';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -13,7 +12,7 @@ import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Button} from '@astryxdesign/core/Button';
 import {Banner} from '@astryxdesign/core/Banner';
-import {List} from '@astryxdesign/core/List';
+import {List, ListItem} from '@astryxdesign/core/List';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {
   BuildingLibraryIcon,
@@ -33,14 +32,14 @@ import {HomeSkeleton} from '../components/Loading';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, searchItems} from '../components/itemMeta';
+import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, categoryOf, searchItems} from '../components/itemMeta';
 import {Card} from '@astryxdesign/core/Card';
 
-const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGElement>>; hint: string}> = [
-  {category: 'pins', icon: CreditCardIcon, hint: 'ATM, card and UPI PINs'},
-  {category: 'logins', icon: GlobeAltIcon, hint: 'Net banking, shopping, apps'},
-  {category: 'money', icon: BuildingLibraryIcon, hint: 'Accounts, FDs, DEMAT, loans'},
-  {category: 'insurance', icon: HeartIcon, hint: 'Life, health, vehicle'},
+const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGElement>>}> = [
+  {category: 'pins', icon: CreditCardIcon},
+  {category: 'logins', icon: GlobeAltIcon},
+  {category: 'money', icon: BuildingLibraryIcon},
+  {category: 'insurance', icon: HeartIcon},
 ];
 
 export function Home() {
@@ -51,6 +50,7 @@ export function Home() {
   const myName = memberName(ME);
   const [query, setQuery] = useState('');
   const results = searchItems(items, query);
+  const counts = Object.fromEntries(TILES.map(t => [t.category, items.filter(i => !i.inBin && categoryOf(i.type) === t.category).length])) as Record<Category, number>;
 
   return (
     <Screen title="Potli" loadingKey="home" skeleton={<HomeSkeleton />}>
@@ -93,26 +93,7 @@ export function Home() {
         )
       ) : (
         <VStack gap={6}>
-          <Grid columns={2} gap={3}>
-            {TILES.map(t => (
-              <ClickableCard
-                key={t.category}
-                label={CATEGORY_TITLE[t.category]}
-                variant={CATEGORY_TONE[t.category].card}
-                onClick={() => nav.go({name: 'list', category: t.category})}
-                padding={4}
-                height="100%"
-              >
-                <VStack gap={2}>
-                  <NavIcon icon={<Icon icon={t.icon} size="lg" color={CATEGORY_TONE[t.category].icon} />} />
-                  <Heading level={3}>{CATEGORY_TITLE[t.category]}</Heading>
-                  <Text type="supporting" color="secondary">
-                    {t.hint}
-                  </Text>
-                </VStack>
-              </ClickableCard>
-            ))}
-          </Grid>
+          <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'add'})} />
           <ClickableCard label="Family register" onClick={() => nav.go({name: 'register'})} padding={4}>
             <HStack gap={3} vAlign="center">
               <NavIcon icon={<Icon icon={ClipboardDocumentListIcon} size="lg" />} />
@@ -127,7 +108,28 @@ export function Home() {
               <Icon icon={ChevronRightIcon} color="secondary" />
             </HStack>
           </ClickableCard>
-          <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'add'})} />
+          <VStack gap={3}>
+            <Heading level={2}>Look through by kind</Heading>
+            <Card padding={2}>
+              <List hasDividers>
+                {TILES.map(t => (
+                  <ListItem
+                    key={t.category}
+                    itemKey={t.category}
+                    startContent={<NavIcon icon={<Icon icon={t.icon} color={CATEGORY_TONE[t.category].icon} />} />}
+                    label={<Text size="lg" weight="semibold">{CATEGORY_TITLE[t.category]}</Text>}
+                    endContent={
+                      <HStack gap={2} vAlign="center">
+                        <Text color="secondary">{counts[t.category]}</Text>
+                        <Icon icon={ChevronRightIcon} color="secondary" />
+                      </HStack>
+                    }
+                    onClick={() => nav.go({name: 'list', category: t.category})}
+                  />
+                ))}
+              </List>
+            </Card>
+          </VStack>
           <VStack gap={3}>
             <Button label="Family and phones" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} onClick={() => nav.go({name: 'family'})} />
             <Button label="Settings" size="lg" width="100%" icon={<Icon icon={Cog6ToothIcon} />} onClick={() => nav.go({name: 'settings'})} />
