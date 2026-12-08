@@ -35,7 +35,17 @@ export function inviteCode(inv: Invite): string {
 }
 
 export function readInviteCode(code: string): Invite | null {
-  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})$/.exec(code.trim());
+  // Also accepts the whole invite link, as it is when pasted from a message.
+  let text = code.trim();
+  const at = text.indexOf('#join=');
+  if (at >= 0) {
+    try {
+      text = decodeURIComponent(text.slice(at + 6));
+    } catch {
+      return null;
+    }
+  }
+  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})$/.exec(text);
   if (!m) return null;
   try {
     return {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};

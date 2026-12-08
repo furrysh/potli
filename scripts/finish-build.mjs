@@ -1,0 +1,42 @@
+// Runs after `vite build`:
+// 1. writes dist/sw.js, the offline copy, listing every file of this release;
+// 2. writes dist/release-hashes.txt, the SHA-256 fingerprint of every published file.
+// The deploy workflow attaches release-hashes.txt to the GitHub release, and the daily
+// live-site check compares potli.furrysh.com against it (security review F1).
+import {createHash} from 'node:crypto';
+import {readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
+import {join, relative, sep} from 'node:path';
+
+const dist = process.argv[2] ?? 'dist';
+const NOT_OFFLINE = new Set(['sw.js', 'release-hashes.txt', 'google.html', 'CNAME']);
+
+function walk(dir) {
+  return readdirSync(dir).flatMap(name => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? walk(full) : [relative(dist, full).split(sep).join('/')];
+  });
+}
+
+const sha256 = file => createHash('sha256').update(readFileSync(join(dist, file))).digest('hex');
+
+const files = walk(dist).filter(f => f !== 'sw.js' && f !== 'release-hashes.txt').sort();
+const offline = files.filter(f => !NOT_OFFLINE.has(f));
+// google.html loads its own script chunk; keep only the main page's files offline.
+const google = readFileSync(join(dist, 'google.html'), 'utf8');
+const googleOnly = new Set([...google.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1]));
+const main = readFileSync(join(dist, 'index.html'), 'utf8');
+const mainUses = new Set([...main.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1]));
+const precache = offline.filter(f => mainUses.has(f) || !googleOnly.has(f));
+
+const version = createHash('sha256')
+  .update(precache.map(f => `${f} ${sha256(f)}`).join('\n'))
+  .digest('hex')
+  .slice(0, 16);
+
+const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
+const list = ['./', ...precache.filter(f => f !== 'index.html').map(f => './' + f)];
+writeFileSync(join(dist, 'sw.js'), template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list, null, 2)));
+
+const published = [...files, 'sw.js'].sort();
+writeFileSync(join(dist, 'release-hashes.txt'), published.map(f => `${sha256(f)}  ${f}`).join('\n') + '\n');
+console.log(`Offline copy ${version}: ${list.length} files. Fingerprints for ${published.length} files in release-hashes.txt.`);

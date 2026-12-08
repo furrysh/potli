@@ -22,6 +22,7 @@ import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {passkeysAvailable} from '../crypto/passkey';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {useLook, type LookMode} from '../app/look';
+import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 
 declare const __BUILD_ID__: string;
 export const APP_VERSION = '0.2.0';
@@ -34,6 +35,7 @@ export function Settings() {
   const [isErasing, setErasing] = useState(false);
   const [isAddingExamples, setAddingExamples] = useState(false);
   const look = useLook();
+  const needsInstall = useNeedsInstall();
   const binCount = items.filter(i => i.inBin).length;
   const examples = items.filter(i => i.id.startsWith('example-') && !i.inBin);
 
@@ -79,6 +81,13 @@ export function Settings() {
         />
       </List>
       </Card>
+
+      {needsInstall && (
+        <>
+          <Divider />
+          <InstallSteps />
+        </>
+      )}
 
       <Divider />
       <VStack gap={3}>

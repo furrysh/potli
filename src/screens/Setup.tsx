@@ -24,6 +24,8 @@ import {LockFrame} from '../components/LockFrame';
 import {passwordProblem, cleanPassword} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
+import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
+import {isInstalled, platform} from '../app/install';
 
 type Step = 'welcome' | 'join' | 'join-words' | 'join-password' | 'you' | 'password' | 'fingerprint';
 
@@ -47,6 +49,11 @@ export function Setup() {
   const v = useVault();
   const [linkCode] = useState(codeFromLink);
   const [step, setStep] = useState<Step>(linkCode ? 'join' : 'welcome');
+  const needsInstall = useNeedsInstall();
+  // iPhone: a camera scan opens Safari, whose storage the Home Screen app cannot see.
+  const iphoneInSafari = platform() === 'iphone' && !isInstalled();
+  const iphoneApp = platform() === 'iphone' && isInstalled();
+  const [copied, setCopied] = useState(false);
   const [code, setCode] = useState(linkCode);
   const [join, setJoin] = useState<{pending: PendingJoin; invite: Invite; remote: Remote; files: DriveFiles; access: GoogleAccess} | null>(null);
   const [approved, setApproved] = useState<{log: DeviceEntry[]; sealedFamilyKey: string} | null>(null);
@@ -170,8 +177,9 @@ export function Setup() {
             Your family's PINs, passwords and important papers, locked on this phone.
           </Text>
         </VStack>
+        <InstallSteps />
         <VStack gap={3} width="100%">
-          <Button label="Start a new family Potli" variant="primary" size="lg" width="100%" icon={<Icon icon={HomeIcon} />} onClick={() => setStep('you')} />
+          <Button label="Start a new family Potli" variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={HomeIcon} />} onClick={() => setStep('you')} />
           <Button label="Join my family's Potli" variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
         </VStack>
         <Badge variant="yellow" label="Test version: use made-up data only" />
@@ -184,19 +192,35 @@ export function Setup() {
         <Heading level={1} justify="center">
           Join your family's Potli
         </Heading>
-        <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Scan their code with this phone's camera.</Text>
+        {linkCode && iphoneInSafari ? (
+          <>
+            <InstallSteps level={2} />
+            <Text justify="center">Then copy the invite code and paste it in Potli on your Home Screen. The code works for 15 minutes.</Text>
+            <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
+          </>
+        ) : iphoneApp ? (
+          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Ask them to tap “Copy the code instead” and send it to you, then paste it below.</Text>
+        ) : (
+          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Scan their code with this phone's camera.</Text>
+        )}
+        {!(linkCode && iphoneInSafari) && (
         <VStack gap={4} width="100%">
-          {!linkCode && <TextInput label="Or type the code" value={code} onChange={setCode} size="lg" />}
+          {!linkCode && <TextInput label={iphoneApp ? 'Paste the code' : 'Or type the code'} value={code} onChange={setCode} size="lg" />}
           {linkCode && invite && <Banner status="success" title="Invite code received." />}
           <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
           <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Dad’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
           {problem && <Banner status="error" title={problem} />}
         </VStack>
+        )}
         <VStack gap={3} width="100%">
-          <Button label="Sign in with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
-          <Text type="supporting" color="secondary" justify="center">
-            Google will ask you to select the Potli files. Select all of them.
-          </Text>
+          {!(linkCode && iphoneInSafari) && (
+            <>
+              <Button label="Sign in with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
+              <Text type="supporting" color="secondary" justify="center">
+                Google will ask you to select the Potli files. Select all of them.
+              </Text>
+            </>
+          )}
           <Button label="Back" variant="ghost" size="lg" width="100%" onClick={() => setStep('welcome')} />
         </VStack>
       </LockFrame>

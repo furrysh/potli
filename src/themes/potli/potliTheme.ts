@@ -151,6 +151,10 @@ export const potliTheme = defineTheme({
         borderStyle: 'solid',
         borderColor: 'var(--potli-zari-soft)',
         boxShadow: '0 12px 28px -20px rgba(74, 20, 38, 0.45)',
+        /* A card placed on the silk band keeps normal ink. */
+        color: 'light-dark(#1B1B1D, #FBEFE4)',
+        '--color-text-primary': 'light-dark(#1B1B1D, #FBEFE4)',
+        '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
       },
       /* Saffron note card (e.g. "already saved"). */
       'variant:orange': {

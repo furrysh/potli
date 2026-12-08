@@ -976,6 +976,9 @@
     border-style: solid;
     border-color: var(--potli-zari-soft);
     box-shadow: 0 12px 28px -20px rgba(74, 20, 38, 0.45);
+    color: light-dark(#1B1B1D, #FBEFE4);
+    --color-text-primary: light-dark(#1B1B1D, #FBEFE4);
+    --color-text-secondary: light-dark(#6A4F45, #CDB6A8);
     --astryx-card-padding: var(--spacing-3);
   }
 

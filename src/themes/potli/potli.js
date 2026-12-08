@@ -551,7 +551,10 @@ export const potliTheme = {
         "borderWidth": "1px",
         "borderStyle": "solid",
         "borderColor": "var(--potli-zari-soft)",
-        "boxShadow": "0 12px 28px -20px rgba(74, 20, 38, 0.45)"
+        "boxShadow": "0 12px 28px -20px rgba(74, 20, 38, 0.45)",
+        "color": "light-dark(#1B1B1D, #FBEFE4)",
+        "--color-text-primary": "light-dark(#1B1B1D, #FBEFE4)",
+        "--color-text-secondary": "light-dark(#6A4F45, #CDB6A8)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)",
