@@ -23,27 +23,99 @@ import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
 import {ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
 import {memberName} from '../../app/family';
-import {FORMS, toDraft, buildSecrets, type ExtraSecret, type Field} from './forms';
+import {FORMS, MONTHS, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
+import {HStack} from '@astryxdesign/core/HStack';
+import {StackItem} from '@astryxdesign/core/Stack';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
 const STEPS: Step[] = ['type', 'owner', 'identity', 'details', 'secret', 'done'];
 const TYPES = Object.keys(TYPE_LABEL) as ItemType[];
 
-function FieldInput({field, value, onChange}: {field: Field; value: string; onChange: (v: string) => void}) {
-  if (field.kind === 'choice') {
-    return (
+function ChoiceInput({field, options, value, onChange}: {field: Field; options: string[]; value: string; onChange: (v: string) => void}) {
+  const hasOther = options.includes('Other');
+  // "Other" is open when chosen, or when the saved name is not in the list.
+  const [isOther, setOther] = useState(hasOther && value !== '' && !options.includes(value));
+  return (
+    <VStack gap={3}>
       <Selector
         label={field.label}
-        options={field.options ?? []}
-        value={value || undefined}
-        onChange={v => onChange(v ?? '')}
+        options={options}
+        value={isOther ? 'Other' : value || undefined}
+        onChange={v => {
+          const chosen = v ?? '';
+          setOther(chosen === 'Other');
+          onChange(chosen === 'Other' ? '' : chosen);
+        }}
         size="lg"
         placeholder="Choose one"
-        hasSearch={(field.options?.length ?? 0) > 8}
+        hasSearch={options.length > 8}
         isOptional={field.isOptional}
         description={field.description}
       />
-    );
+      {isOther && (
+        <TextInput
+          label={field.otherLabel ?? 'Type the name'}
+          description="Potli will offer it in the list next time."
+          value={value}
+          onChange={onChange}
+          size="lg"
+          autoCapitalize="words"
+          hasAutoFocus
+        />
+      )}
+    </VStack>
+  );
+}
+
+type DateKind = 'month-year' | 'day-month' | 'date';
+
+/** Dates are picked, never typed: day, month and year as big lists. */
+function DateInput({field, kind, value, onChange}: {field: Field; kind: DateKind; value: string; onChange: (v: string) => void}) {
+  const [parts, setParts] = useState<DateParts>(() => parseDate(kind, value));
+  const now = new Date().getFullYear();
+  const years = kind === 'month-year' ? Array.from({length: 21}, (_, i) => String(now + i)) : Array.from({length: 51}, (_, i) => String(now - 10 + i));
+  const days = Array.from({length: daysIn(parts.month, parts.year)}, (_, i) => String(i + 1));
+  const update = (patch: DateParts) => {
+    const next = {...parts, ...patch};
+    if (next.day && next.day > daysIn(next.month, next.year)) next.day = undefined;
+    setParts(next);
+    onChange(formatDate(kind, next));
+  };
+  const pick = (label: string, options: string[], current: number | undefined, toPart: (v: string) => DateParts, shown?: (n: number) => string) => (
+    <StackItem size="fill">
+      <Selector
+        label={label}
+        options={options}
+        value={current ? (shown ? shown(current) : String(current)) : undefined}
+        onChange={v => update(v ? toPart(v) : {})}
+        size="lg"
+        placeholder={label}
+        hasSearch={options.length > 12}
+      />
+    </StackItem>
+  );
+  return (
+    <VStack gap={2}>
+      <Text size="lg" weight="semibold">
+        {field.label}
+        {field.isOptional ? ' (optional)' : ''}
+      </Text>
+      {field.description && <Text color="secondary">{field.description}</Text>}
+      <HStack gap={2} wrap="wrap">
+        {kind !== 'month-year' && pick('Day', days, parts.day, v => ({day: Number(v)}))}
+        {pick('Month', MONTHS, parts.month, v => ({month: MONTHS.indexOf(v) + 1}), n => MONTHS[n - 1])}
+        {kind !== 'day-month' && pick('Year', years, parts.year, v => ({year: Number(v)}))}
+      </HStack>
+    </VStack>
+  );
+}
+
+function FieldInput({field, value, onChange, items}: {field: Field; value: string; onChange: (v: string) => void; items: Item[]}) {
+  if (field.kind === 'month-year' || field.kind === 'day-month' || field.kind === 'date') {
+    return <DateInput field={field} kind={field.kind} value={value} onChange={onChange} />;
+  }
+  if (field.kind === 'choice') {
+    return <ChoiceInput field={field} options={choiceOptions(field, items)} value={value} onChange={onChange} />;
   }
   const isDigits = field.kind === 'digits' || field.kind === 'secret-pin';
   if (field.kind === 'secret-pin' || field.kind === 'secret-password') {
@@ -92,9 +164,12 @@ export function AddFlow() {
   const [step, setStep] = useState<Step>('type');
   const [type, setType] = useState<ItemType>('card');
   const [owner, setOwner] = useState(ME);
-  const [d, setD] = useState<Record<string, string>>({});
+  const [typed, setD] = useState<Record<string, string>>({});
+  const d = typed;
   const [saved, setSaved] = useState<Item | null>(null);
   const [extras, setExtras] = useState<ExtraSecret[]>([]);
+  /** Secret questions opened with their "Add …" button; the first one is always shown. */
+  const [opened, setOpened] = useState<string[]>([]);
   const setExtra = (i: number, patch: Partial<ExtraSecret>) => setExtras(xs => xs.map((x, j) => (j === i ? {...x, ...patch} : x)));
 
   const form = FORMS[type];
@@ -104,10 +179,15 @@ export function AddFlow() {
   const duplicate = step === 'identity' ? findDuplicate(toDraft(type, owner, d), items) : null;
 
   const save = async () => {
+    // A typed "Other" name that matches the list ("sbi") is saved as the listed one ("SBI").
+    const d = {...typed};
+    for (const f of [...form.identity, ...form.details]) {
+      if (f.kind === 'choice' && d[f.key]) d[f.key] = matchChoice(d[f.key], choiceOptions(f, items));
+    }
     const title = form.makeTitle(d) || TYPE_LABEL[type];
     const facts: Array<[string, string]> = [...form.identity, ...form.details]
       .filter(f => (d[f.key] ?? '').trim())
-      .map(f => [f.factLabel ?? f.label.replace(/\?$/, ''), d[f.key]]);
+      .map(f => [factLabelOf(f), d[f.key].trim()]);
     const secrets = buildSecrets(form, d, extras);
     const item: Item = {
       ...toDraft(type, owner, d),
@@ -123,8 +203,9 @@ export function AddFlow() {
     setSaved(item);
     setD({});
     setExtras([]);
+    setOpened([]);
     setStep('done');
-    showToast({body: `${itemName(item)} saved.`, endContent: <Button label="Undo" size="sm" onClick={() => moveToBin(item.id)} />});
+    showToast({body: `${itemName(item)} saved.`, endContent: <Button label="Undo" variant="primary" onClick={() => moveToBin(item.id)} />});
   };
 
   const stepNo = STEPS.indexOf(step) + 1;
@@ -147,6 +228,7 @@ export function AddFlow() {
                 onClick={() => {
                   setType(t);
                   setD({});
+                  setOpened([]);
                   next();
                 }}
               />
@@ -182,7 +264,7 @@ export function AddFlow() {
         <VStack gap={4}>
           <Heading level={2}>{form.identityTitle}</Heading>
           {form.identity.map(f => (
-            <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} />
+            <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} items={items} />
           ))}
           {duplicate ? (
             <Card variant="orange" padding={4}>
@@ -215,7 +297,7 @@ export function AddFlow() {
         <VStack gap={4}>
           <Heading level={2}>{form.detailsTitle}</Heading>
           {form.details.map(f => (
-            <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} />
+            <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} items={items} />
           ))}
           <Button label="Next" variant="primary" size="lg" width="100%" isDisabled={!filled(form.details, d)} onClick={next} />
         </VStack>
@@ -224,9 +306,11 @@ export function AddFlow() {
       {step === 'secret' && (
         <VStack gap={4}>
           <Heading level={2}>{form.secretTitle}</Heading>
-          {form.secrets.map(f => (
-            <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} />
-          ))}
+          {form.secrets
+            .filter((f, i) => i === 0 || opened.includes(f.key) || (d[f.key] ?? '') !== '')
+            .map(f => (
+              <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} items={items} />
+            ))}
           {extras.map((x, i) => (
             <Card key={i} padding={4}>
               <VStack gap={3}>
@@ -245,6 +329,12 @@ export function AddFlow() {
               </VStack>
             </Card>
           ))}
+          {form.secrets
+            .slice(1)
+            .filter(f => !opened.includes(f.key) && (d[f.key] ?? '') === '')
+            .map(f => (
+              <Button key={f.key} label={`Add ${f.label[0].toLowerCase()}${f.label.slice(1)}`.replace(/\b(pin|mpin|upi|atm|tpin|id)\b/gi, w => w.toUpperCase())} size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setOpened(o => [...o, f.key])} />
+            ))}
           {type !== 'document' && (
             <Button
               label="Add another PIN or password"

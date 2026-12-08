@@ -12,7 +12,7 @@ export function useDeleteWithUndo() {
     moveToBin(item.id);
     showToast({
       body: `${itemName(item)} moved to the Bin. You can bring it back for 30 days.`,
-      endContent: <Button label="Undo" size="sm" onClick={() => restore(item.id)} />,
+      endContent: <Button label="Undo" variant="primary" onClick={() => restore(item.id)} />,
     });
   };
 }

@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -42,18 +42,41 @@ export function LockScreen() {
     if (!r.ok) setChecking(false);
   };
 
-  const tryFingerprint = async () => {
+  const tryFingerprint = async (isAutomatic = false) => {
     setChecking(true);
     setProblem(null);
     const r = await v.unlockWithPasskey();
     if (!r.ok) {
       setChecking(false);
-      if ('passkey' in r) {
+      // An automatic ask that the phone refused or the person closed stays quiet:
+      // the button is still there.
+      if ('passkey' in r && !isAutomatic) {
         setProblem(PASSKEY_PROBLEM[r.passkey]);
         setUsePassword(true);
       }
     }
   };
+
+  // Ask for the fingerprint or face straight away when Potli opens or comes back to the
+  // front, so there is nothing to tap first. The phone's own prompt shows where its sensor is.
+  // Some phones (often iPhone) only allow the ask after a tap; then the button below does it.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!v.hasPasskey) return;
+    const ask = () => {
+      if (asked.current || document.visibilityState !== 'visible') return;
+      asked.current = true;
+      void tryFingerprint(true);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') asked.current = false;
+      else ask();
+    };
+    ask();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.hasPasskey]);
 
   return (
     <LockFrame>
@@ -69,13 +92,13 @@ export function LockScreen() {
       <VStack gap={3} width="100%">
         {v.hasPasskey && (
           <Button
-            label="Unlock with fingerprint"
+            label="Unlock with fingerprint or face"
             variant="primary"
             size="lg"
             width="100%"
             isLoading={isChecking && !usePassword}
             icon={<Icon icon={FingerPrintIcon} />}
-            onClick={tryFingerprint}
+            onClick={() => void tryFingerprint()}
           />
         )}
         {problem && <Banner status="info" title={problem} />}

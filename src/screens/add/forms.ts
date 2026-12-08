@@ -1,7 +1,46 @@
 import type {DraftRecord, Item, ItemType} from '../../logic/types';
 import {BANKS} from '../../data/examples';
 
-export type FieldKind = 'text' | 'digits' | 'choice' | 'secret-pin' | 'secret-password' | 'secret-text';
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${s}`;
+}
+
+const EMI_DAYS = Array.from({length: 31}, (_, i) => `${ordinal(i + 1)} of every month`);
+
+export interface DateParts {
+  day?: number;
+  month?: number; // 1-12
+  year?: number;
+}
+
+/** How a picked date is saved and shown: "08/2029", "15 Dec", "15 Dec 2030". */
+export function formatDate(kind: 'month-year' | 'day-month' | 'date', p: DateParts): string {
+  if (kind === 'month-year') return p.month && p.year ? `${String(p.month).padStart(2, '0')}/${p.year}` : '';
+  if (kind === 'day-month') return p.day && p.month ? `${p.day} ${MONTHS[p.month - 1]}` : '';
+  return p.day && p.month && p.year ? `${p.day} ${MONTHS[p.month - 1]} ${p.year}` : '';
+}
+
+export function parseDate(kind: 'month-year' | 'day-month' | 'date', value: string): DateParts {
+  if (kind === 'month-year') {
+    const m = /^(\d{1,2})\/(\d{4})$/.exec(value.trim());
+    return m ? {month: Number(m[1]), year: Number(m[2])} : {};
+  }
+  const m = /^(\d{1,2}) ([A-Za-z]{3})(?: (\d{4}))?$/.exec(value.trim());
+  if (!m) return {};
+  const month = MONTHS.findIndex(x => x.toLowerCase() === m[2].toLowerCase()) + 1;
+  return {day: Number(m[1]), month: month || undefined, year: m[3] ? Number(m[3]) : undefined};
+}
+
+/** Days in a month; February allows 29 when no year is known. */
+export function daysIn(month?: number, year?: number): number {
+  if (!month) return 31;
+  return new Date(year ?? 2024, month, 0).getDate();
+}
+
+export type FieldKind = 'text' | 'digits' | 'choice' | 'month-year' | 'day-month' | 'date' | 'secret-pin' | 'secret-password' | 'secret-text';
 
 export interface Field {
   key: string;
@@ -14,6 +53,8 @@ export interface Field {
   isOptional?: boolean;
   /** Shorter name shown on the saved entry. */
   factLabel?: string;
+  /** Label of the box that appears when "Other" is chosen. */
+  otherLabel?: string;
 }
 
 export interface TypeForm {
@@ -30,7 +71,7 @@ export interface TypeForm {
   note?: string;
 }
 
-const bank: Field = {key: 'issuer', label: 'Which bank?', kind: 'choice', options: BANKS};
+const bank: Field = {key: 'issuer', label: 'Which bank?', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank'};
 
 export const FORMS: Record<ItemType, TypeForm> = {
   card: {
@@ -40,7 +81,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     details: [
       {key: 'cardKind', label: 'Debit or credit?', kind: 'choice', options: ['Debit card', 'Credit card']},
       {key: 'first4', label: 'First 4 digits on the card', kind: 'digits', length: 4, placeholder: '4591'},
-      {key: 'expires', label: 'Expiry month and year', kind: 'text', placeholder: '08/2029', isOptional: true},
+      {key: 'expires', label: 'Expiry month and year', kind: 'month-year', isOptional: true},
     ],
     secretTitle: 'What is the PIN?',
     secrets: [{key: 'ATM PIN', label: 'ATM or card PIN', kind: 'secret-pin', length: 6}],
@@ -52,8 +93,8 @@ export const FORMS: Record<ItemType, TypeForm> = {
     identity: [{key: 'upiId', label: 'UPI ID', kind: 'text', placeholder: 'name@oksbi', description: 'Shown in your UPI app under your name'}],
     detailsTitle: 'About this UPI',
     details: [
-      {key: 'app', label: 'Which app?', kind: 'choice', options: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Bank app', 'Other']},
-      {key: 'bankName', label: 'Linked bank', kind: 'choice', options: BANKS},
+      {key: 'app', label: 'Which app?', kind: 'choice', options: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Bank app', 'Other'], otherLabel: 'Name of the app'},
+      {key: 'bankName', label: 'Linked bank', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank'},
     ],
     secretTitle: 'PINs for this UPI',
     secrets: [
@@ -73,8 +114,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     secretTitle: 'Passwords and PINs for this login',
     secrets: [
       {key: 'Password', label: 'Login password', kind: 'secret-password'},
-      {key: 'Transaction password', label: 'Transaction password', kind: 'secret-password', isOptional: true},
-      {key: 'App PIN (MPIN)', label: 'App PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
+      {key: 'App PIN (MPIN)', label: 'App PIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
     note: 'If Google Password Manager already keeps it, you can leave the password empty.',
     makeTitle: d => d.site,
@@ -89,8 +129,8 @@ export const FORMS: Record<ItemType, TypeForm> = {
     details: [bank, {key: 'holders', label: 'Account holders', kind: 'text', placeholder: 'Mom, Dad (joint)'}, {key: 'nominee', label: 'Nominee', kind: 'text', placeholder: 'Rohan', isOptional: true}],
     secretTitle: 'Net banking and the bank app (all optional)',
     secrets: [
+      {key: 'Net banking password', label: 'Net banking password', kind: 'secret-password', isOptional: true},
       {key: 'Net banking user ID', label: 'Net banking user ID', kind: 'secret-text', isOptional: true},
-      {key: 'Net banking password', label: 'Login password', kind: 'secret-password', isOptional: true},
       {key: 'Transaction password', label: 'Transaction password', kind: 'secret-password', isOptional: true},
       {key: 'Mobile banking PIN (MPIN)', label: 'Bank app PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
@@ -100,7 +140,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     identityTitle: 'Which DEMAT account?',
     identity: [{key: 'boId', label: 'BO ID (16 characters)', kind: 'text', placeholder: '1208160000123456', description: 'On the broker’s welcome letter or app profile'}],
     detailsTitle: 'About the account',
-    details: [{key: 'issuer', label: 'Broker', kind: 'choice', options: ['Zerodha', 'Groww', 'Upstox', 'ICICI Direct', 'HDFC Securities', 'Other']}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
+    details: [{key: 'issuer', label: 'Broker', kind: 'choice', options: ['Zerodha', 'Groww', 'Upstox', 'ICICI Direct', 'HDFC Securities', 'Other'], otherLabel: 'Name of the broker'}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
     secretTitle: 'PINs and passwords for this account',
     secrets: [
       {key: 'TPIN', label: 'TPIN (for selling shares)', kind: 'secret-pin', length: 6},
@@ -112,14 +152,14 @@ export const FORMS: Record<ItemType, TypeForm> = {
   insurance: {
     identityTitle: 'Which policy?',
     identity: [
-      {key: 'issuer', label: 'Insurer', kind: 'choice', options: ['LIC', 'Star Health', 'HDFC Life', 'ICICI Lombard', 'Niva Bupa', 'SBI Life', 'Other']},
+      {key: 'issuer', label: 'Insurer', kind: 'choice', options: ['LIC', 'Star Health', 'HDFC Life', 'ICICI Lombard', 'Niva Bupa', 'SBI Life', 'Other'], otherLabel: 'Name of the insurer'},
       {key: 'policyNumber', label: 'Policy number', kind: 'text'},
     ],
     detailsTitle: 'About the policy',
     details: [
-      {key: 'kind', label: 'Type', kind: 'choice', options: ['Life', 'Health', 'Vehicle', 'Home']},
+      {key: 'kind', label: 'Type', kind: 'choice', options: ['Life', 'Health', 'Vehicle', 'Home', 'Other'], otherLabel: 'Type of insurance'},
       {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true},
-      {key: 'premiumDue', label: 'Next premium due', kind: 'text', placeholder: '15 Dec', isOptional: true},
+      {key: 'premiumDue', label: 'Premium due every year on', kind: 'day-month', factLabel: 'Premium due', isOptional: true},
     ],
     secretTitle: 'Insurer website (optional)',
     secrets: [{key: 'Insurer website password', label: 'Insurer website password', kind: 'secret-password'}],
@@ -127,25 +167,25 @@ export const FORMS: Record<ItemType, TypeForm> = {
   },
   investment: {
     identityTitle: 'Which deposit?',
-    identity: [{key: 'issuer', label: 'Bank or institution', kind: 'choice', options: BANKS}, {key: 'accountNumber', label: 'Account or folio number', kind: 'text'}],
+    identity: [{key: 'issuer', label: 'Bank or institution', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank or institution'}, {key: 'accountNumber', label: 'Account or folio number', kind: 'text'}],
     detailsTitle: 'About it',
-    details: [{key: 'kind', label: 'Kind', kind: 'choice', options: ['Fixed deposit', 'PPF', 'NPS', 'Mutual fund', 'Other']}, {key: 'maturity', label: 'Matures on', kind: 'text', isOptional: true}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
+    details: [{key: 'kind', label: 'Kind', kind: 'choice', options: ['Fixed deposit', 'PPF', 'NPS', 'Mutual fund', 'Other'], otherLabel: 'What kind?'}, {key: 'maturity', label: 'Matures on', kind: 'date', isOptional: true}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
     secretTitle: 'Website login (optional)',
     secrets: [{key: 'Password', label: 'Password', kind: 'secret-password'}],
     makeTitle: d => `${d.issuer} ${d.kind || 'deposit'}`,
   },
   loan: {
     identityTitle: 'Which loan?',
-    identity: [{key: 'issuer', label: 'Lender', kind: 'choice', options: BANKS}, {key: 'accountNumber', label: 'Loan account number', kind: 'text'}],
+    identity: [{key: 'issuer', label: 'Lender', kind: 'choice', options: BANKS, otherLabel: 'Name of the lender'}, {key: 'accountNumber', label: 'Loan account number', kind: 'text'}],
     detailsTitle: 'About the loan',
-    details: [{key: 'emi', label: 'EMI date', kind: 'text', placeholder: '5th of every month', isOptional: true}],
+    details: [{key: 'emi', label: 'EMI date', kind: 'choice', options: EMI_DAYS, isOptional: true}],
     secretTitle: 'Website login (optional)',
     secrets: [{key: 'Password', label: 'Password', kind: 'secret-password'}],
     makeTitle: d => `${d.issuer} loan`,
   },
   document: {
     identityTitle: 'Which document?',
-    identity: [{key: 'docType', label: 'Document', kind: 'choice', options: ['Property papers', 'Will', 'Passport', 'Birth certificate', 'Marriage certificate', 'Share certificates', 'Other']}],
+    identity: [{key: 'docType', label: 'Document', kind: 'choice', options: ['Property papers', 'Will', 'Passport', 'Birth certificate', 'Marriage certificate', 'Share certificates', 'Other'], otherLabel: 'Name of the document'}],
     detailsTitle: 'Where is the original?',
     details: [{key: 'place', label: 'Where it is kept', kind: 'text', placeholder: 'SBI locker 214, key in steel cupboard'}],
     secretTitle: 'Nothing secret here',
@@ -193,4 +233,41 @@ export function buildSecrets(form: TypeForm, d: Record<string, string>, extras: 
     .filter(x => x.value.trim())
     .map(x => ({label: x.label.trim() || (x.kind === 'pin' ? 'Another PIN' : 'Another password'), value: x.value, kind: x.kind}));
   return [...fromForm, ...fromExtras];
+}
+
+/** The name a choice is saved under on an entry ("Which bank?" → "Which bank"). */
+export function factLabelOf(field: Field): string {
+  return field.factLabel ?? field.label.replace(/\?$/, '');
+}
+
+const OTHER = 'Other';
+
+/**
+ * Options for a choice: the built-in list, plus every name the family already typed
+ * under "Other" for the same question, so it can be picked next time. Names come from
+ * saved entries, so they reach every phone with the entries themselves.
+ */
+export function choiceOptions(field: Field, items: Item[]): string[] {
+  const base = (field.options ?? []).filter(o => o !== OTHER);
+  if (!(field.options ?? []).includes(OTHER)) return base;
+  const label = factLabelOf(field);
+  const known = new Set(base.map(o => o.toLowerCase()));
+  const added: string[] = [];
+  for (const item of items) {
+    if (item.inBin) continue;
+    for (const [l, v] of item.facts) {
+      const name = v.trim();
+      if (l !== label || !name || name === OTHER || known.has(name.toLowerCase())) continue;
+      known.add(name.toLowerCase());
+      added.push(name);
+    }
+  }
+  added.sort((a, b) => a.localeCompare(b));
+  return [...base, ...added, OTHER];
+}
+
+/** A typed name that matches a listed option ("sbi") is saved as that option ("SBI"). */
+export function matchChoice(typed: string, options: string[]): string {
+  const t = typed.trim().replace(/\s+/g, ' ');
+  return options.find(o => o !== OTHER && o.toLowerCase() === t.toLowerCase()) ?? t;
 }

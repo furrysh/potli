@@ -2,7 +2,6 @@ import {useEffect, useState} from 'react';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
-import {Grid} from '@astryxdesign/core/Grid';
 import {StackItem} from '@astryxdesign/core/Stack';
 
 /**
@@ -49,14 +48,10 @@ export function RowsSkeleton({rows = 5}: {rows?: number}) {
 export function HomeSkeleton() {
   return (
     <VStack gap={6} aria-busy="true" aria-label="Opening">
-      <Skeleton height={60} radius={3} />
-      <Grid columns={2} gap={3}>
-        {[0, 1, 2, 3].map(i => (
-          <Skeleton key={i} height={170} radius={4} index={i} />
-        ))}
-      </Grid>
-      <Skeleton height={100} radius={4} index={4} />
-      <Skeleton height={60} radius={3} index={5} />
+      <Skeleton height={190} radius={4} />
+      <Skeleton height={60} radius={3} index={1} />
+      <Skeleton height={100} radius={4} index={2} />
+      <Skeleton height={280} radius={4} index={3} />
     </VStack>
   );
 }
