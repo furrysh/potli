@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useRef, useState, typ
 import {cryptoReady} from '../crypto/sodium';
 import {IndexedKV, type KV} from '../vault/storage';
 import {Vault, type PendingJoin, type Session, type UnlockResult} from '../vault/vault';
-import type {DeviceEntry} from '../logic/types';
+import type {DeviceEntry, FamilyProfile} from '../logic/types';
 import {forgetOpenedScreens} from '../components/Loading';
 import {forgetGoogle} from './sync';
 
@@ -16,7 +16,7 @@ interface VaultApi {
   hasPasskey: boolean;
   wrongPasswords: number;
   vault: Vault | null;
-  createFamily(args: {name: string; relation: string; deviceName: string; password: string}): Promise<void>;
+  createFamily(args: {name: string; relation: string; deviceName: string; password: string; family?: FamilyProfile}): Promise<void>;
   /** A new phone joining an existing family, once a family phone has approved it. */
   completeJoin(pending: PendingJoin, args: {log: DeviceEntry[]; sealedFamilyKey: string; password: string; approver: string}): Promise<void>;
   unlockWithPassword(password: string): Promise<UnlockResult>;

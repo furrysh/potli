@@ -653,6 +653,12 @@
   }
   }
 
+  .astryx-file-input {
+    background-color: var(--color-background-surface);
+    --color-text-primary: light-dark(#1B1B1D, #FBEFE4);
+    --color-text-secondary: light-dark(#6A4F45, #CDB6A8);
+  }
+
   .astryx-citation[data-variant="number"] {
     --color-text-secondary: light-dark(#474747, #c6c6c6);
   }

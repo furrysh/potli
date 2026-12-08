@@ -1,8 +1,11 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {goToGoogle, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {createFamilyFiles, Drive, DriveRemote, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {createFamilyFiles, folderName, Drive, DriveRemote, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
+import {fetchDoc, makeShelves, sendDocs} from '../docs/shelves';
+import {lockDoc, unlockDoc} from '../docs/lock';
+import type {DocRef} from '../logic/types';
 import {FILE_NAMES, type Remote} from '../sync/remote';
 import type {Session, Vault} from '../vault/vault';
 
@@ -53,6 +56,19 @@ interface SyncApi {
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
   shareWith(email: string): Promise<boolean>;
   remote(interactive: boolean): Promise<Remote | null>;
+  /** Documents: off until turned on; this phone may still need to pick the document files once. */
+  docs: 'off' | 'needs-pick' | 'ready';
+  /** Make the family's document files (the phone that made the family copy). */
+  turnOnDocs(): Promise<boolean>;
+  /** One-time Google file pick so this phone can reach the document files. */
+  allowDocs(): void;
+  /** Locks pages as a new document (kept here, sent at the next update); returns its reference for the entry. */
+  lockPages(name: string, pages: string[]): Promise<DocRef>;
+  /** Opens a document: from this phone, or from Google Drive (may go to Google sign-in for `itemId`). */
+  openDoc(ref: DocRef, itemId: string, interactive: boolean): Promise<string[] | 'needs-google' | 'missing'>;
+  dropDoc(id: string): Promise<void>;
+  /** Renames the family folder in Drive after the family (only the phone that made it). */
+  renameFolder(family: string): Promise<boolean>;
   /** Who can open the family copy in Google Drive; null until read. */
   people: DriveAccess[] | null;
   peopleProblem: string | null;
@@ -75,13 +91,17 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   const [files, setFiles] = useState<DriveFiles | null>(null);
   const [status, setStatus] = useState<SyncStatus>(googleReady() ? {state: 'not-connected'} : {state: 'not-set-up'});
   const [loaded, setLoaded] = useState(false);
+  const [shelves, setShelves] = useState<string[]>([]);
+  const readShelves = useCallback(async () => setShelves((await session.load()).docShelves), [session]);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       const f = (await vault.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? null;
       const copy = await session.lastSeenCopy();
+      const sh = (await session.load()).docShelves;
       if (!alive) return;
+      setShelves(sh);
       setFiles(f);
       setLoaded(true);
       if (f && googleReady()) setStatus({state: 'idle', copy, lastSync: null});
@@ -114,7 +134,13 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
           const res = await syncOnce(session, r, extra);
           if (res.ok) {
             setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
-            if (res.received) onChanged();
+            if (res.received) {
+              onChanged();
+              await readShelves();
+            }
+            // Documents ride along: new ones go up, removed ones come out.
+            const mine = files.docs ?? [];
+            if (mine.length && tokenValid()) await sendDocs(new Drive(access!.token), mine, session).catch(() => 0);
           } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
           return res;
         } catch {
@@ -126,13 +152,17 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       queue.current = next;
       return next;
     },
-    [files, remote, session, onChanged],
+    [files, remote, session, onChanged, readShelves],
   );
 
   const connect = useCallback(async () => {
     const token = await driveToken(true, {kind: 'connect'});
     if (!token) return false;
-    const f = await createFamilyFiles(new Drive(token), FILE_NAMES);
+    const drive = new Drive(token);
+    const f = await createFamilyFiles(drive, FILE_NAMES, (await session.load()).profile?.name);
+    f.docs = await makeShelves((name, text) => drive.createFile(name, f.folder, text));
+    await session.saveDocShelves(f.docs);
+    setShelves(f.docs);
     await vault.saveSetting(DRIVE_FILES_KEY, f);
     setFiles(f);
     setStatus({state: 'idle', copy: 0, lastSync: null});
@@ -140,6 +170,75 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     if (res.ok) setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
     return res.ok;
   }, [vault, session]);
+
+  const saveFiles = useCallback(
+    async (f: DriveFiles) => {
+      await vault.saveSetting(DRIVE_FILES_KEY, f);
+      setFiles(f);
+    },
+    [vault],
+  );
+  const docs: SyncApi['docs'] = !shelves.length ? 'off' : shelves.every(id => files?.docs?.includes(id)) ? 'ready' : 'needs-pick';
+  const turnOnDocs = useCallback(async () => {
+    if (!files?.folder || shelves.length) return false;
+    const token = await driveToken(true, {kind: 'docs'});
+    if (!token) return false;
+    const drive = new Drive(token);
+    const ids = await makeShelves((name, text) => drive.createFile(name, files.folder, text));
+    await session.saveDocShelves(ids);
+    setShelves(ids);
+    await saveFiles({...files, docs: ids});
+    void syncNow(false);
+    return true;
+  }, [files, shelves, session, saveFiles, syncNow]);
+  const allowDocs = useCallback(() => {
+    if (shelves.length) goToGoogle({kind: 'docs'}, shelves);
+  }, [shelves]);
+  const lockPages = useCallback(
+    async (name: string, pages: string[]) => {
+      const {ref, sealed} = lockDoc(name, pages);
+      await session.keepDoc(ref.id, sealed, true);
+      return ref;
+    },
+    [session],
+  );
+  const openDoc = useCallback(
+    async (ref: DocRef, itemId: string, interactive: boolean): Promise<string[] | 'needs-google' | 'missing'> => {
+      let sealed = await session.keptDoc(ref.id);
+      if (!sealed) {
+        if (docs !== 'ready' || !files?.docs) return 'needs-google';
+        const token = await driveToken(interactive, {kind: 'doc', itemId});
+        if (!token) return 'needs-google';
+        sealed = (await fetchDoc(new Drive(token), files.docs, ref.id).catch(() => null)) ?? undefined;
+        if (!sealed) return 'missing';
+        await session.keepDoc(ref.id, sealed, false);
+      }
+      try {
+        return unlockDoc(ref, sealed);
+      } catch {
+        return 'missing';
+      }
+    },
+    [session, docs, files],
+  );
+  const dropDoc = useCallback(
+    async (id: string) => {
+      await session.dropDoc(id);
+      void syncNow(false);
+    },
+    [session, syncNow],
+  );
+
+  const renameFolder = useCallback(
+    async (family: string) => {
+      if (!files?.folder || !tokenValid()) return false;
+      return new Drive(access!.token).rename(files.folder, folderName(family)).then(
+        () => true,
+        () => false,
+      );
+    },
+    [files],
+  );
 
   const [people, setPeople] = useState<DriveAccess[] | null>(null);
   const [peopleProblem, setPeopleProblem] = useState<string | null>(null);
@@ -194,7 +293,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   const [backFrom, setBackFrom] = useState<GooglePurpose['kind'] | null>(null);
   useEffect(() => {
     if (!loaded) return;
-    const a = takeArrival('connect', 'sync', 'share', 'addPhone', 'access');
+    const a = takeArrival('connect', 'sync', 'share', 'addPhone', 'access', 'docs', 'doc');
     if (!a) return;
     if ('failed' in a.result) {
       fail(a.result.failed === 'cancelled' ? 'Google sign-in was closed before it finished. Try again.' : 'Google sign-in did not work. Try again.');
@@ -207,12 +306,19 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       void connect()
         .catch(() => false)
         .then(ok => setGoogleMessage(ok ? {ok: true, text: 'Google Drive is connected. The family copy is ready.'} : {ok: false, text: 'Could not set up the family copy in Google Drive. Try again.'}));
+    else if (a.purpose.kind === 'docs' && files) {
+      // Back from picking the document files (or from sign-in to make them).
+      if (shelves.length && shelves.every(id => (a.result as GoogleAccess).picked.includes(id))) {
+        void saveFiles({...files, docs: shelves}).then(() => setGoogleMessage({ok: true, text: 'Documents are ready on this phone.'}));
+      } else if (shelves.length) fail('Please select all the Potli files in the Google window, then press Select.');
+      else void turnOnDocs().then(ok => setGoogleMessage(ok ? {ok: true, text: 'Documents are turned on for the family.'} : {ok: false, text: 'Could not turn on documents. Try again.'}));
+    }
     else if (a.purpose.kind === 'share') {
       const email = a.purpose.email;
       void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: `Shared with ${email}.`} : {ok: false, text: 'Could not share. Check the Gmail address and try again.'}));
     }
     else void syncNow(false);
-  }, [loaded, files, connect, shareWith, syncNow, loadPeople]);
+  }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles, turnOnDocs]);
 
   // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
   useEffect(() => {
@@ -222,7 +328,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     }
   }, [files, syncNow, loadPeople]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, turnOnDocs, allowDocs, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

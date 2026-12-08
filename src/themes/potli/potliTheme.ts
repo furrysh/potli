@@ -205,6 +205,14 @@ export const potliTheme = defineTheme({
         '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
       },
     },
+    /* The photo picker field, like text fields: normal ink even on the silk band. */
+    'file-input': {
+      base: {
+        backgroundColor: 'var(--color-background-surface)',
+        '--color-text-primary': 'light-dark(#1B1B1D, #FBEFE4)',
+        '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
+      },
+    },
     /* Toasts ("Saved", Undo) keep the 18 px minimum. */
     toast: {
       base: {fontSize: '18px', lineHeight: '1.45'},

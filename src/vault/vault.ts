@@ -6,7 +6,7 @@ import {b64, fromB64, random, wipe} from '../crypto/sodium';
 import {MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
-import type {DeviceEntry, Item, Member} from '../logic/types';
+import {cleanProfile, type DeviceEntry, type FamilyProfile, type Item, type Member} from '../logic/types';
 import {isNewer, openRecord, sealRecord, type Envelope} from './records';
 import type {KV} from './storage';
 
@@ -27,9 +27,12 @@ interface DeviceFile {
   familyKey: string;
 }
 
-const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:'};
+const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
+const PROFILE_ID = 'family-profile';
+const SHELVES_ID = 'family-doc-files';
+const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
 export type VaultState = 'new' | 'locked';
 
@@ -82,7 +85,7 @@ export class Vault {
   }
 
   /** First phone of a new family: makes the family key and this device's keys. */
-  async createFamily(args: {name: string; relation: string; deviceName: string; password: string}): Promise<Session> {
+  async createFamily(args: {name: string; relation: string; deviceName: string; password: string; family?: FamilyProfile}): Promise<Session> {
     const deviceSecret = newSecret();
     const familyKey = newSecret();
     const id = deviceIdentity(deviceSecret);
@@ -110,6 +113,7 @@ export class Vault {
     const session = await this.startSession(deviceSecret, file);
     wipe(familyKey);
     await session.saveMembers([{id: memberId, name: args.name.trim(), relation: args.relation.trim()}]);
+    if (args.family && cleanProfile(args.family)) await session.saveProfile(args.family);
     return session;
   }
 
@@ -244,8 +248,16 @@ function extendsLog(longer: DeviceEntry[], shorter: DeviceEntry[]): boolean {
   return longer.length >= shorter.length && shorter.every((e, i) => longer[i].hash === e.hash);
 }
 
+function cleanShelves(body: unknown): string[] {
+  const list = (body as {shelves?: unknown})?.shelves;
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && DRIVE_ID.test(x)).slice(0, 8) : [];
+}
+
 export interface LoadResult {
   members: Member[];
+  profile: FamilyProfile | null;
+  /** Drive ids of the family's document files, once documents are turned on. */
+  docShelves: string[];
   items: Item[];
   /** Entries refused because their signature, author or permission did not check out. */
   refused: number;
@@ -326,6 +338,8 @@ export class Session {
   async load(): Promise<LoadResult> {
     this.live();
     let members: Member[] = [];
+    let profile: FamilyProfile | null = null;
+    let docShelves: string[] = [];
     const items: Item[] = [];
     let refused = 0;
     for (const key of await this.kv.keys(K.rec)) {
@@ -337,6 +351,9 @@ export class Session {
         continue;
       }
       if (env.kind === 'members') members = r.body as Member[];
+      else if (env.kind === 'family' && env.id === PROFILE_ID) profile = cleanProfile(r.body);
+      else if (env.kind === 'family' && env.id === SHELVES_ID) docShelves = cleanShelves(r.body);
+      else if (env.kind === 'family') refused++;
       else {
         const item = r.body as Item;
         // The stored copy must itself respect the owner rule (it was checked against the version before when it arrived).
@@ -344,7 +361,7 @@ export class Session {
         else items.push(item);
       }
     }
-    return {members, items, refused};
+    return {members, profile, docShelves, items, refused};
   }
 
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
@@ -371,6 +388,65 @@ export class Session {
     await this.kv.set(K.rec + MEMBERS_ID, env);
   }
 
+  /** The family's name and photo. Any family member may change them. */
+  async saveProfile(p: FamilyProfile): Promise<void> {
+    this.live();
+    const body = cleanProfile(p) ?? {name: ''};
+    const prev = await this.current(PROFILE_ID);
+    const env = sealRecord({kind: 'family', id: PROFILE_ID, version: (prev?.env.version ?? 0) + 1, body, ...this.keys, device: this.identity});
+    await this.kv.set(K.rec + PROFILE_ID, env);
+  }
+
+  /** Shares the document files' Drive ids with every family phone. */
+  async saveDocShelves(ids: string[]): Promise<void> {
+    this.live();
+    const prev = await this.current(SHELVES_ID);
+    const env = sealRecord({kind: 'family', id: SHELVES_ID, version: (prev?.env.version ?? 0) + 1, body: {shelves: cleanShelves({shelves: ids})}, ...this.keys, device: this.identity});
+    await this.kv.set(K.rec + SHELVES_ID, env);
+  }
+
+  /** A document's locked pages kept on this phone; `pending` until they are in Google Drive. */
+  async keepDoc(id: string, sealed: Sealed, pending: boolean): Promise<void> {
+    this.live();
+    await this.kv.set(K.doc + id, {sealed, pending});
+  }
+
+  async keptDoc(id: string): Promise<Sealed | undefined> {
+    this.live();
+    return (await this.kv.get<{sealed: Sealed}>(K.doc + id))?.sealed;
+  }
+
+  async pendingDocs(): Promise<Array<{id: string; sealed: Sealed}>> {
+    this.live();
+    const out: Array<{id: string; sealed: Sealed}> = [];
+    for (const key of await this.kv.keys(K.doc)) {
+      const v = await this.kv.get<{sealed: Sealed; pending: boolean}>(key);
+      if (v?.pending) out.push({id: key.slice(K.doc.length), sealed: v.sealed});
+    }
+    return out;
+  }
+
+  /** A removed document: dropped here now, and from Google Drive at the next update. */
+  async dropDoc(id: string): Promise<void> {
+    this.live();
+    await this.kv.del(K.doc + id);
+    await this.kv.set(K.docGone + id, true);
+  }
+
+  async droppedDocs(): Promise<string[]> {
+    this.live();
+    return (await this.kv.keys(K.docGone)).map(k => k.slice(K.docGone.length));
+  }
+
+  async docSent(id: string, gone = false): Promise<void> {
+    this.live();
+    if (gone) await this.kv.del(K.docGone + id);
+    else {
+      const v = await this.kv.get<{sealed: Sealed}>(K.doc + id);
+      if (v) await this.kv.set(K.doc + id, {sealed: v.sealed, pending: false});
+    }
+  }
+
   /** Every locked entry on this phone, as stored (for sync). */
   async envelopes(): Promise<Envelope[]> {
     this.live();
@@ -394,6 +470,8 @@ export class Session {
     if (mine && !isNewer(env, mine)) return 'same-or-older';
     const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
+    // The family's member list and its name and photo each live under one fixed id.
+    if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && env.id !== PROFILE_ID && env.id !== SHELVES_ID)) return 'refused';
     if (env.kind === 'item') {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';

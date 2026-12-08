@@ -19,6 +19,7 @@ import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {memberName} from '../app/family';
+import {Documents} from '../components/Documents';
 
 export function ItemDetail({id}: {id: string}) {
   const nav = useNav();
@@ -78,6 +79,9 @@ export function ItemDetail({id}: {id: string}) {
         <Banner status="warning" title="No nominee added" description="Ask the bank or insurer to add one. Without it, the family may need court papers to claim." />
       )}
       {item.dueSoon && <Banner status="info" title={item.dueSoon} />}
+
+      <Divider />
+      <Documents item={item} />
 
       <Divider />
       <VStack gap={3}>

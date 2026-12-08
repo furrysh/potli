@@ -82,3 +82,12 @@ describe('who can open the family copy', () => {
     await expect(removeAccess(drive, ids, list[0])).rejects.toThrow();
   });
 });
+
+describe('folder name', () => {
+  it('is named after the family, cleaned, with a plain fallback', async () => {
+    const {folderName} = await import('./drive');
+    expect(folderName('Sharma family')).toBe('Potli – Sharma family (locked)');
+    expect(folderName(' In/laws\n')).toBe('Potli – Inlaws (locked)');
+    expect(folderName('')).toBe('Potli family copy (locked)');
+  });
+});

@@ -1,4 +1,4 @@
-import {b64, canonical, fromB64, hash, random, sodium} from '../crypto/sodium';
+import {b64, canonical, fromB64, fromUtf8, hash, random, sodium, utf8} from '../crypto/sodium';
 import {sixWords} from '../logic/sixWords';
 import type {JoinRequest} from '../vault/vault';
 import type {Remote} from './remote';
@@ -21,17 +21,23 @@ export interface Invite {
    * so a fake family planted in Drive cannot capture it.
    */
   approver: string;
+  /** The family's name, shown on the new phone before joining. A hint only: the six words are the check. */
+  family?: string;
 }
 
 export const INVITE_MINUTES = 15;
 
-export function newInvite(now = Date.now(), files: string[] = [], approver = ''): Invite {
-  return {secret: random(16), expires: now + INVITE_MINUTES * 60_000, files, approver};
+export function newInvite(now = Date.now(), files: string[] = [], approver = '', family = ''): Invite {
+  const inv: Invite = {secret: random(16), expires: now + INVITE_MINUTES * 60_000, files, approver};
+  const name = family.trim().slice(0, 40);
+  if (name) inv.family = name;
+  return inv;
 }
 
 /** What the QR code carries (never any key: the secret only proves the phones met). */
 export function inviteCode(inv: Invite): string {
-  return `potli:1:${b64(inv.secret)}:${inv.expires}:${inv.approver}:${inv.files.join('.')}`;
+  const base = `potli:1:${b64(inv.secret)}:${inv.expires}:${inv.approver}:${inv.files.join('.')}`;
+  return inv.family ? `${base}:${b64(utf8(inv.family))}` : base;
 }
 
 export function readInviteCode(code: string): Invite | null {
@@ -45,10 +51,16 @@ export function readInviteCode(code: string): Invite | null {
       return null;
     }
   }
-  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})$/.exec(text);
+  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})(?::([A-Za-z0-9_-]{1,240}))?$/.exec(text);
   if (!m) return null;
   try {
-    return {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};
+    const inv: Invite = {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};
+    if (m[5]) {
+      // eslint-disable-next-line no-control-regex
+      const name = fromUtf8(fromB64(m[5])).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+      if (name) inv.family = name;
+    }
+    return inv;
   } catch {
     return null;
   }

@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {QrScanner} from '../components/QrScanner';
+import {SHELVES} from '../docs/lock';
+import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {HStack} from '@astryxdesign/core/HStack';
 import {goToGoogle, takeArrival, type GoogleAccess} from '../google/auth';
 import {googleReady} from '../google/config';
@@ -70,6 +72,8 @@ export function Setup() {
 
   const invite = readInviteCode(code);
   const [isScanning, setScanning] = useState(false);
+  const [familyName, setFamilyName] = useState('');
+  const [familyPhoto, setFamilyPhoto] = useState<string | undefined>(undefined);
   const isInvite = useCallback((t: string) => !!readInviteCode(t), []);
   const scanned = useCallback((t: string) => {
     setCode(t);
@@ -77,7 +81,7 @@ export function Setup() {
   }, []);
 
   const checkInvite = (inv: Invite | null): string | null => {
-    if (!inv || inv.files.length !== FILE_NAMES.length) return 'That code does not look right. Ask for a new one.';
+    if (!inv || (inv.files.length !== FILE_NAMES.length && inv.files.length !== FILE_NAMES.length + SHELVES)) return 'That code does not look right. Ask for a new one.';
     if (Date.now() > inv.expires) return 'That code has run out. Ask for a new one.';
     if (!googleReady()) return 'Google sign-in for Potli is not set up yet.';
     return null;
@@ -96,7 +100,7 @@ export function Setup() {
     setBusy(true);
     try {
       if (!inv.files.every(id => access.picked.includes(id))) return setProblem('Please select all the Potli files in the Google window, then press Select.');
-      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, inv.files[i]])) as DriveFiles['files']};
+      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, inv.files[i]])) as DriveFiles['files'], docs: inv.files.slice(FILE_NAMES.length)};
       const remote = new DriveRemote(new Drive(access.token), files);
       const pending = v.vault!.prepareJoin({memberName: who, deviceName: phone || `${who}'s phone`});
       await sendJoinRequest(remote, inv, pending.request);
@@ -171,7 +175,7 @@ export function Setup() {
     if (passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
     setBusy(true);
     try {
-      await v.createFamily({name, relation, deviceName: deviceName.trim() || `${name.trim()}'s phone`, password: pw});
+      await v.createFamily({name, relation, deviceName: deviceName.trim() || `${name.trim()}'s phone`, password: pw, family: {name: familyName, photo: familyPhoto}});
       setPw('');
       setPw2('');
       setStep('fingerprint');
@@ -242,7 +246,7 @@ export function Setup() {
         {!(linkCode && iphoneInSafari) && (
         <VStack gap={4} width="100%">
           {!linkCode && !invite && !isScanning && <TextInput label="Or paste the code" description="If you can't scan, they can tap “Copy the code instead” and send it to you." value={code} onChange={setCode} size="lg" />}
-          {invite && <Banner status="success" title="Invite code received." />}
+          {invite && <Banner status="success" title={invite.family ? `Invite to join: ${invite.family}` : 'Invite code received.'} description={invite.family ? 'Check this is your family. The six words on both phones will confirm it.' : undefined} />}
           {invite && !linkCode && <Button label="Use a different code" variant="ghost" size="lg" width="100%" onClick={() => setCode('')} />}
           <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
           <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Dad’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
@@ -313,6 +317,9 @@ export function Setup() {
           <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
           <TextInput label="You are the family's…" placeholder="Mother" value={relation} onChange={setRelation} size="lg" isOptional />
           <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Mom’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
+          <Heading level={2}>Your family</Heading>
+          <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." placeholder="Sharma family" value={familyName} onChange={setFamilyName} size="lg" isOptional />
+          <FamilyPhotoInput name={familyName} photo={familyPhoto} onChange={setFamilyPhoto} />
         </VStack>
         <VStack gap={3} width="100%">
           <Button label="Next" variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={() => setStep('password')} />

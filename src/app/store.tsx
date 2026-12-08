@@ -1,6 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {canChange} from '../logic/permissions';
-import type {DeviceEntry, Item, Member} from '../logic/types';
+import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {Session} from '../vault/vault';
 import {clearFamily, setFamily} from './family';
@@ -13,6 +13,8 @@ import {clearFamily, setFamily} from './family';
 interface Store {
   me: string;
   members: Member[];
+  /** The family's name and photo, if someone has set them. */
+  profile: FamilyProfile | null;
   items: Item[];
   devices: ActiveDevice[];
   deviceLog: DeviceEntry[];
@@ -26,6 +28,7 @@ interface Store {
   moveToBin(id: string): void;
   restore(id: string): void;
   saveMembers(members: Member[]): Promise<boolean>;
+  saveProfile(p: FamilyProfile): Promise<boolean>;
   dismissNotice(n: string): void;
   /** Re-reads everything from this phone's locked storage (after sync). */
   reload(): Promise<void>;
@@ -36,6 +39,7 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({session, children}: {session: Session; children: ReactNode}) {
   const [items, setItems] = useState<Item[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [profile, setProfile] = useState<FamilyProfile | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [isLoaded, setLoaded] = useState(false);
   const me = session.memberId;
@@ -45,6 +49,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
     const r = await session.load();
     setFamily(me, r.members);
     setMembers(r.members);
+    setProfile(r.profile);
     setItems(r.items);
     setLoaded(true);
     if (r.refused) note(`${r.refused} ${r.refused === 1 ? 'entry was' : 'entries were'} ignored because they were not signed by a family phone.`);
@@ -97,10 +102,25 @@ export function StoreProvider({session, children}: {session: Session; children: 
     [session, me, note],
   );
 
+  const saveProfile = useCallback(
+    async (p: FamilyProfile) => {
+      try {
+        await session.saveProfile(p);
+        setProfile((await session.load()).profile);
+        return true;
+      } catch {
+        note('Potli could not save the family name and photo. Please try again.');
+        return false;
+      }
+    },
+    [session, note],
+  );
+
   const value = useMemo<Store>(
     () => ({
       me,
       members,
+      profile,
       items,
       devices: [...session.devices.values()],
       deviceLog: session.deviceLog,
@@ -112,10 +132,11 @@ export function StoreProvider({session, children}: {session: Session; children: 
       moveToBin: id => setBin(id, true),
       restore: id => setBin(id, false),
       saveMembers,
+      saveProfile,
       dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
       reload,
     }),
-    [me, members, items, session, notices, saveItem, setBin, saveMembers, reload],
+    [me, members, profile, items, session, notices, saveItem, setBin, saveMembers, saveProfile, reload],
   );
   // Render nothing until the family list is known, so names are never wrong.
   return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;

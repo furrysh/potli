@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {FamilyBadge} from '../components/FamilyBadge';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -39,7 +40,7 @@ export function joinLink(code: string): string {
 export function AddPhone() {
   const nav = useNav();
   const v = useVault();
-  const {members, devices, saveMembers} = useStore();
+  const {members, devices, saveMembers, profile} = useStore();
   const sync = useSync();
   const [step, setStep] = useState<Step>('start');
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -56,7 +57,7 @@ export function AddPhone() {
     if (!sync.files) return;
     const r = await sync.remote(interactive);
     if (!r) return interactive ? setProblem('Could not sign in to Google. Please try again.') : undefined;
-    setInvite(newInvite(Date.now(), FILE_NAMES.map(n => sync.files!.files[n]), v.session!.identity.deviceId));
+    setInvite(newInvite(Date.now(), [...FILE_NAMES.map(n => sync.files!.files[n]), ...(sync.files.docs ?? [])], v.session!.identity.deviceId, profile?.name ?? ''));
     setStep('code');
   };
 
@@ -137,6 +138,7 @@ export function AddPhone() {
       {step === 'code' && invite && (
         <Card padding={4}>
           <VStack gap={4} hAlign="center">
+            {profile && <FamilyBadge profile={profile} />}
             <Heading level={2}>Scan this with the new phone</Heading>
             <Text justify="center">In Potli on the new phone, tap “Join my family's Potli”, then “Scan the code”.</Text>
             <Center>
