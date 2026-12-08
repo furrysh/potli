@@ -1,4 +1,14 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {HStack} from '@astryxdesign/core/HStack';
+import {askGoogle, type GoogleAccess} from '../google/auth';
+import {googleReady} from '../google/config';
+import {Drive, DriveRemote, type DriveFiles} from '../google/drive';
+import {readInviteCode, sendJoinRequest, wordsFor, type Invite} from '../sync/invite';
+import {FILE_NAMES, type Remote} from '../sync/remote';
+import type {FamilyFile} from '../sync/engine';
+import type {PendingJoin} from '../vault/vault';
+import type {DeviceEntry} from '../logic/types';
+import {DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -15,7 +25,19 @@ import {passwordProblem, cleanPassword} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 
-type Step = 'welcome' | 'join' | 'you' | 'password' | 'fingerprint';
+type Step = 'welcome' | 'join' | 'join-words' | 'join-password' | 'you' | 'password' | 'fingerprint';
+
+/** A code that arrived through the QR link (…#join=potli:1:…). Read once, then removed from the address bar. */
+function codeFromLink(): string {
+  const m = /^#join=(.+)$/.exec(location.hash);
+  if (!m) return '';
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return '';
+  }
+}
 
 /**
  * First time on a phone. Plain words, one question per screen (plan: built
@@ -23,7 +45,11 @@ type Step = 'welcome' | 'join' | 'you' | 'password' | 'fingerprint';
  */
 export function Setup() {
   const v = useVault();
-  const [step, setStep] = useState<Step>('welcome');
+  const [linkCode] = useState(codeFromLink);
+  const [step, setStep] = useState<Step>(linkCode ? 'join' : 'welcome');
+  const [code, setCode] = useState(linkCode);
+  const [join, setJoin] = useState<{pending: PendingJoin; invite: Invite; remote: Remote; files: DriveFiles; access: GoogleAccess} | null>(null);
+  const [approved, setApproved] = useState<{log: DeviceEntry[]; sealedFamilyKey: string} | null>(null);
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
   const [deviceName, setDeviceName] = useState('');
@@ -34,6 +60,72 @@ export function Setup() {
 
   const pwProblem = pw ? passwordProblem(pw) : null;
   const pwMismatch = pw2 !== '' && cleanPassword(pw) !== cleanPassword(pw2);
+
+  const invite = readInviteCode(code);
+
+  const startJoin = async () => {
+    setProblem(null);
+    if (!invite || invite.files.length !== FILE_NAMES.length) return setProblem('That code does not look right. Ask for a new one.');
+    if (Date.now() > invite.expires) return setProblem('That code has run out. Ask for a new one.');
+    if (!googleReady()) return setProblem('Google sign-in for Potli is not set up yet.');
+    setBusy(true);
+    try {
+      const access = await askGoogle(invite.files);
+      if ('failed' in access) return setProblem(access.failed === 'cancelled' ? 'Google sign-in was closed. Try again.' : 'Google sign-in did not work. Try again.');
+      if (!invite.files.every(id => access.picked.includes(id))) return setProblem('Please select all the Potli files in the Google window, then press Select.');
+      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, invite.files[i]])) as DriveFiles['files']};
+      const remote = new DriveRemote(new Drive(access.token), files);
+      const pending = v.vault!.prepareJoin({memberName: name.trim(), deviceName: deviceName.trim() || `${name.trim()}'s phone`});
+      await sendJoinRequest(remote, invite, pending.request);
+      setJoin({pending, invite, remote, files, access});
+      setStep('join-words');
+    } catch {
+      setProblem('Could not reach the family copy in Google Drive. Check the internet and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Waits for the family phone to approve this one.
+  useEffect(() => {
+    if (step !== 'join-words' || !join) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const text = await join.remote.read('family');
+        const fam = text ? (JSON.parse(text) as FamilyFile) : null;
+        const sealed = fam?.sealedKeys[join.pending.request.deviceId];
+        if (alive && fam && sealed && fam.deviceLog.some(e => e.deviceId === join.pending.request.deviceId)) {
+          setApproved({log: fam.deviceLog, sealedFamilyKey: sealed});
+          setStep('join-password');
+        }
+      } catch {
+        /* try again on the next tick */
+      }
+    };
+    const t = setInterval(tick, 3000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [step, join]);
+
+  const finishJoin = async () => {
+    if (!join || !approved || passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
+    setBusy(true);
+    try {
+      await v.completeJoin(join.pending, {...approved, password: pw, approver: join.invite.approver});
+      await v.vault!.saveSetting(DRIVE_FILES_KEY, join.files);
+      rememberGoogle(join.access);
+      setPw('');
+      setPw2('');
+      setStep('fingerprint');
+    } catch {
+      setProblem('Could not finish joining. Ask the family member to add this phone again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const create = async () => {
     if (passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
@@ -88,14 +180,64 @@ export function Setup() {
 
   if (step === 'join')
     return (
-      <LockFrame>
+      <LockFrame gap={5}>
         <Heading level={1} justify="center">
-          Joining a family
+          Join your family's Potli
         </Heading>
-        <Text justify="center">
-          Soon a family member will add this phone by showing a code on their phone. That part is being built now.
+        <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Scan their code with this phone's camera.</Text>
+        <VStack gap={4} width="100%">
+          {!linkCode && <TextInput label="Or type the code" value={code} onChange={setCode} size="lg" />}
+          {linkCode && invite && <Banner status="success" title="Invite code received." />}
+          <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
+          <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Dad’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
+          {problem && <Banner status="error" title={problem} />}
+        </VStack>
+        <VStack gap={3} width="100%">
+          <Button label="Sign in with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
+          <Text type="supporting" color="secondary" justify="center">
+            Google will ask you to select the Potli files. Select all of them.
+          </Text>
+          <Button label="Back" variant="ghost" size="lg" width="100%" onClick={() => setStep('welcome')} />
+        </VStack>
+      </LockFrame>
+    );
+
+  if (step === 'join-words' && join)
+    return (
+      <LockFrame gap={5}>
+        <Heading level={1} justify="center">
+          Check these six words
+        </Heading>
+        <Text justify="center">The other phone shows six words too. If they are the same, they tap "Yes, all six match".</Text>
+        <HStack gap={2} wrap="wrap" hAlign="center">
+          {wordsFor(join.invite, join.pending.request).map((w, i) => (
+            <Badge key={i} variant="blue" label={`${i + 1}. ${w}`} />
+          ))}
+        </HStack>
+        <Text color="secondary" justify="center">
+          Waiting for the family member…
         </Text>
-        <Button label="Back" variant="secondary" size="lg" width="100%" onClick={() => setStep('welcome')} />
+      </LockFrame>
+    );
+
+  if (step === 'join-password')
+    return (
+      <LockFrame gap={5}>
+        <Banner status="success" title="This phone was added to the family." />
+        <Heading level={1} justify="center">
+          Choose your password
+        </Heading>
+        <Text color="secondary" justify="center">
+          Four simple words with spaces. Write them on paper and keep it somewhere safe at home.
+        </Text>
+        <VStack gap={4} width="100%">
+          <PasswordInput label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
+          {pwProblem && <Banner status="warning" title={pwProblem} />}
+          <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={finishJoin} />
+          {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
+          {problem && <Banner status="error" title={problem} />}
+        </VStack>
+        <Button label={isBusy ? 'Locking Potli…' : 'Next'} variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch} onClick={finishJoin} />
       </LockFrame>
     );
 

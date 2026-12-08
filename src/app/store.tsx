@@ -27,6 +27,8 @@ interface Store {
   restore(id: string): void;
   saveMembers(members: Member[]): Promise<boolean>;
   dismissNotice(n: string): void;
+  /** Re-reads everything from this phone's locked storage (after sync). */
+  reload(): Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -107,8 +109,9 @@ export function StoreProvider({session, children}: {session: Session; children: 
       restore: id => setBin(id, false),
       saveMembers,
       dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
+      reload,
     }),
-    [me, members, items, session, notices, saveItem, setBin, saveMembers],
+    [me, members, items, session, notices, saveItem, setBin, saveMembers, reload],
   );
   // Render nothing until the family list is known, so names are never wrong.
   return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;

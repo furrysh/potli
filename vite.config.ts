@@ -14,5 +14,5 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   define: {__BUILD_ID__: JSON.stringify(buildId)},
-  build: {sourcemap: false, assetsInlineLimit: 0},
+  build: {sourcemap: false, assetsInlineLimit: 0, rollupOptions: {input: {main: 'index.html', google: 'google.html'}}},
 });

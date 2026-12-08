@@ -1,0 +1,87 @@
+import {b64, canonical, fromB64, hash, random, sodium} from '../crypto/sodium';
+import {sixWords} from '../logic/sixWords';
+import type {JoinRequest} from '../vault/vault';
+import type {Remote} from './remote';
+
+/**
+ * Adding a phone (review F4). The family phone shows a QR code holding a
+ * one-time secret. The new phone puts its public keys in the family's inbox
+ * file, sealed with a check only the secret can make, and both screens show
+ * the same six words. Someone with Drive access but without the QR code
+ * cannot make a request the family phone will accept.
+ */
+export interface Invite {
+  secret: Uint8Array;
+  expires: number; // ms since 1970
+  /** Drive ids of the family's files, in FILE_NAMES order, so the new phone can pick them. */
+  files: string[];
+  /**
+   * The inviting phone's device id (a fingerprint of its signing key). The new
+   * phone only accepts a family whose list shows it was added by this phone,
+   * so a fake family planted in Drive cannot capture it.
+   */
+  approver: string;
+}
+
+export const INVITE_MINUTES = 15;
+
+export function newInvite(now = Date.now(), files: string[] = [], approver = ''): Invite {
+  return {secret: random(16), expires: now + INVITE_MINUTES * 60_000, files, approver};
+}
+
+/** What the QR code carries (never any key: the secret only proves the phones met). */
+export function inviteCode(inv: Invite): string {
+  return `potli:1:${b64(inv.secret)}:${inv.expires}:${inv.approver}:${inv.files.join('.')}`;
+}
+
+export function readInviteCode(code: string): Invite | null {
+  const m = /^potli:1:([A-Za-z0-9_-]{22}):(\d{10,16}):([A-Za-z0-9_-]{0,30}):([A-Za-z0-9_.-]{0,400})$/.exec(code.trim());
+  if (!m) return null;
+  try {
+    return {secret: fromB64(m[1]), expires: Number(m[2]), approver: m[3], files: m[4] ? m[4].split('.') : []};
+  } catch {
+    return null;
+  }
+}
+
+function mac(secret: Uint8Array, req: JoinRequest): string {
+  return b64(hash(canonical(['potli/join/v1', req.deviceId, req.deviceName, req.memberName, req.signPublicKey, req.boxPublicKey]), 32, hash(secret, 32)));
+}
+
+export function wordsFor(inv: Invite, req: JoinRequest): string[] {
+  return sixWords(inv.secret, req.signPublicKey, req.boxPublicKey);
+}
+
+interface Inbox {
+  format: 'potli-inbox/1';
+  requests: Array<{request: JoinRequest; mac: string; at: number}>;
+}
+
+async function readInbox(remote: Remote): Promise<Inbox> {
+  try {
+    const t = await remote.read('inbox');
+    const parsed = t ? (JSON.parse(t) as Inbox) : null;
+    return parsed?.format === 'potli-inbox/1' ? parsed : {format: 'potli-inbox/1', requests: []};
+  } catch {
+    return {format: 'potli-inbox/1', requests: []};
+  }
+}
+
+/** New phone: leave a request in the inbox. Old requests (over a day) are dropped. */
+export async function sendJoinRequest(remote: Remote, inv: Invite, request: JoinRequest, now = Date.now()): Promise<void> {
+  const inbox = await readInbox(remote);
+  const requests = inbox.requests.filter(r => now - r.at < 86_400_000 && r.request.deviceId !== request.deviceId);
+  requests.push({request, mac: mac(inv.secret, request), at: now});
+  await remote.write('inbox', JSON.stringify({format: 'potli-inbox/1', requests} satisfies Inbox));
+}
+
+/** Family phone: find the request made with this invite's secret, if it has arrived. */
+export async function findJoinRequest(remote: Remote, inv: Invite, now = Date.now()): Promise<JoinRequest | null> {
+  if (now > inv.expires) return null;
+  const inbox = await readInbox(remote);
+  for (const r of inbox.requests) {
+    const expected = mac(inv.secret, r.request);
+    if (expected.length === r.mac.length && sodium.memcmp(fromB64(expected), fromB64(r.mac))) return r.request;
+  }
+  return null;
+}

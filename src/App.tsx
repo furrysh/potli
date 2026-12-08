@@ -4,7 +4,10 @@ import {themes, defaultThemeSlug} from './astryx-themes';
 import {LookProvider, type LookMode} from './app/look';
 import {LockProvider} from './app/lock';
 import {NavProvider, useNav} from './app/nav';
-import {StoreProvider} from './app/store';
+import {StoreProvider, useStore} from './app/store';
+import {SyncProvider, useSync} from './app/sync';
+import type {ReactNode} from 'react';
+import type {Vault} from './vault/vault';
 import {VaultProvider, useVault} from './app/vault';
 import {Splash} from './screens/Splash';
 import {ErasedScreen, LockScreen} from './screens/LockScreen';
@@ -16,6 +19,7 @@ import {ItemDetail} from './screens/ItemDetail';
 import {AddFlow} from './screens/add/AddFlow';
 import {Register} from './screens/Register';
 import {Family} from './screens/Family';
+import {AddPhone} from './screens/AddPhone';
 import {Settings} from './screens/Settings';
 import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
@@ -36,6 +40,8 @@ function CurrentScreen() {
       return <Register />;
     case 'family':
       return <Family />;
+    case 'addPhone':
+      return <AddPhone />;
     case 'settings':
       return <Settings />;
     case 'phoneCheck':
@@ -45,6 +51,28 @@ function CurrentScreen() {
     case 'about':
       return <About />;
   }
+}
+
+/** Family copy in Drive: quietly updated after each change while Google access is still fresh. */
+function WithSync({vault, children}: {vault: Vault; children: ReactNode}) {
+  const store = useStore();
+  const v = useVault();
+  return (
+    <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()}>
+      <AutoSync />
+      {children}
+    </SyncProvider>
+  );
+}
+
+function AutoSync() {
+  const {items, members} = useStore();
+  const {syncNow} = useSync();
+  useEffect(() => {
+    const t = setTimeout(() => void syncNow(false), 1500);
+    return () => clearTimeout(t);
+  }, [items, members, syncNow]);
+  return null;
 }
 
 function Gate({isSplash}: {isSplash: boolean}) {
@@ -61,9 +89,11 @@ function Gate({isSplash}: {isSplash: boolean}) {
         <LockScreen />
       ) : (
         <StoreProvider key={v.session.identity.deviceId} session={v.session}>
-          <NavProvider>
-            <CurrentScreen />
-          </NavProvider>
+          <WithSync vault={v.vault!}>
+            <NavProvider>
+              <CurrentScreen />
+            </NavProvider>
+          </WithSync>
         </StoreProvider>
       )}
     </LockProvider>

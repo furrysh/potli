@@ -1,8 +1,10 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {cryptoReady} from '../crypto/sodium';
 import {IndexedKV, type KV} from '../vault/storage';
-import {Vault, type Session, type UnlockResult} from '../vault/vault';
+import {Vault, type PendingJoin, type Session, type UnlockResult} from '../vault/vault';
+import type {DeviceEntry} from '../logic/types';
 import {forgetOpenedScreens} from '../components/Loading';
+import {forgetGoogle} from './sync';
 
 export type Phase = 'starting' | 'new' | 'locked' | 'open' | 'erased' | 'broken';
 
@@ -15,6 +17,8 @@ interface VaultApi {
   wrongPasswords: number;
   vault: Vault | null;
   createFamily(args: {name: string; relation: string; deviceName: string; password: string}): Promise<void>;
+  /** A new phone joining an existing family, once a family phone has approved it. */
+  completeJoin(pending: PendingJoin, args: {log: DeviceEntry[]; sealedFamilyKey: string; password: string; approver: string}): Promise<void>;
   unlockWithPassword(password: string): Promise<UnlockResult>;
   unlockWithPasskey(): Promise<UnlockResult>;
   /** Locks now: drops every key and decrypted entry from memory. */
@@ -32,7 +36,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
   const [vault, setVault] = useState<Vault | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0});
-  const pending = useRef<Session | null>(null);
+  const pendingSession = useRef<Session | null>(null);
 
   const readInfo = useCallback(async (v: Vault) => {
     setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords()});
@@ -65,12 +69,13 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
 
   const lock = useCallback(() => {
     forgetOpenedScreens();
+    forgetGoogle();
     setSession(s => {
       s?.close();
       return null;
     });
-    pending.current?.close();
-    pending.current = null;
+    pendingSession.current?.close();
+    pendingSession.current = null;
     setPhase(p => (p === 'open' ? 'locked' : p));
     if (vault) void readInfo(vault);
   }, [vault, readInfo]);
@@ -85,7 +90,14 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       const s = await vault.createFamily(args);
       await readInfo(vault);
       // Stays on the setup screens (fingerprint step) until enter() is called.
-      pending.current = s;
+      pendingSession.current = s;
+      setSession(s);
+    },
+    async completeJoin(pending, args) {
+      if (!vault) return;
+      const s = await vault.completeJoin(pending, args);
+      await readInfo(vault);
+      pendingSession.current = s;
       setSession(s);
     },
     async unlockWithPassword(password) {
@@ -117,7 +129,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       if (vault) await readInfo(vault);
     },
     enter() {
-      pending.current = null;
+      pendingSession.current = null;
       setPhase('open');
     },
   };

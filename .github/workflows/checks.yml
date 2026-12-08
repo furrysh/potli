@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Lets the owner start the checks by hand (Actions tab → checks → Run workflow),
+  # for example after a temporary GitHub error.
+  workflow_dispatch:
 
 permissions:
   contents: read
