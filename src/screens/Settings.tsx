@@ -25,7 +25,7 @@ import {useLook, type LookMode} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 
 declare const __BUILD_ID__: string;
-export const APP_VERSION = '0.2.1';
+export const APP_VERSION = '0.2.2';
 
 export function Settings() {
   const nav = useNav();
@@ -179,10 +179,12 @@ function DriveSection() {
   return (
     <VStack gap={3}>
       <Heading level={2}>Family copy in Google Drive</Heading>
+      {sync.googleMessage && <Banner status={sync.googleMessage.ok ? 'success' : 'error'} title={sync.googleMessage.text} />}
       {st.state === 'not-set-up' && <Text color="secondary">Google sign-in for Potli is not set up yet, so everything stays locked on this phone only.</Text>}
       {st.state === 'not-connected' && (
         <>
           <Text color="secondary">Keeps a locked copy in your Google Drive so family phones stay in step. Google cannot read it. Do this once, on one phone, for the whole family.</Text>
+          <Text color="secondary">Google opens in this window. After you sign in, Potli comes back and asks for your fingerprint.</Text>
           {problem && <Banner status="error" title={problem} />}
           <Button
             label="Connect Google Drive"

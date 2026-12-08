@@ -102,7 +102,23 @@ function Gate({isSplash}: {isSplash: boolean}) {
 
 export default function App() {
   const [isSplash, setSplash] = useState(true);
-  const [look, setLook] = useState<LookMode>('system');
+  // The look is not secret, so it is kept in this browser's storage and survives a restart.
+  const [look, setLookState] = useState<LookMode>(() => {
+    try {
+      const saved = localStorage.getItem('potli-look');
+      return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    } catch {
+      return 'system';
+    }
+  });
+  const setLook = (m: LookMode) => {
+    setLookState(m);
+    try {
+      localStorage.setItem('potli-look', m);
+    } catch {
+      /* private mode: the choice lasts until Potli is closed */
+    }
+  };
   useEffect(() => {
     const t = setTimeout(() => setSplash(false), 1200);
     return () => clearTimeout(t);

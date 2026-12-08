@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
-import {askGoogle, type GoogleAccess} from '../google/auth';
+import {goToGoogle, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
 import {createFamilyFiles, Drive, DriveRemote, type DriveFiles} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
@@ -22,14 +22,16 @@ function tokenValid(): boolean {
   return !!access && access.expiresAt > Date.now();
 }
 
-/** Gets a Drive token, opening Google sign-in only if needed (call from a tap). */
-export async function driveToken(interactive: boolean): Promise<string | null> {
+/**
+ * Gets a Drive token. When there is none and `interactive` is set (call from a tap),
+ * Potli goes to Google sign-in in this window and carries on with `purpose` when it
+ * comes back, so this never resolves in that case.
+ */
+export async function driveToken(interactive: boolean, purpose: GooglePurpose = {kind: 'sync'}): Promise<string | null> {
   if (tokenValid()) return access!.token;
   if (!interactive || !googleReady()) return null;
-  const r = await askGoogle();
-  if ('failed' in r) return null;
-  access = r;
-  return r.token;
+  goToGoogle(purpose);
+  return new Promise<never>(() => {});
 }
 
 export type SyncStatus =
@@ -43,6 +45,8 @@ interface SyncApi {
   files: DriveFiles | null;
   /** First phone: create the family files in this Google account. */
   connect(): Promise<boolean>;
+  /** What happened after coming back from Google sign-in, shown in Settings. */
+  googleMessage: {ok: boolean; text: string} | null;
   /** Sync now; `interactive` allows the Google sign-in window. */
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
   shareWith(email: string): Promise<boolean>;
@@ -62,6 +66,7 @@ const PROBLEM: Record<string, string> = {
 export function SyncProvider({session, vault, onChanged, children}: {session: Session; vault: Vault; onChanged(): void; children: ReactNode}) {
   const [files, setFiles] = useState<DriveFiles | null>(null);
   const [status, setStatus] = useState<SyncStatus>(googleReady() ? {state: 'not-connected'} : {state: 'not-set-up'});
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -70,6 +75,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       const copy = await session.lastSeenCopy();
       if (!alive) return;
       setFiles(f);
+      setLoaded(true);
       if (f && googleReady()) setStatus({state: 'idle', copy, lastSync: null});
     })();
     return () => {
@@ -80,7 +86,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   const remote = useCallback(
     async (interactive: boolean) => {
       if (!files) return null;
-      const token = await driveToken(interactive);
+      const token = await driveToken(interactive, {kind: 'addPhone'});
       return token ? new DriveRemote(new Drive(token), files) : null;
     },
     [files],
@@ -116,7 +122,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   );
 
   const connect = useCallback(async () => {
-    const token = await driveToken(true);
+    const token = await driveToken(true, {kind: 'connect'});
     if (!token) return false;
     const f = await createFamilyFiles(new Drive(token), FILE_NAMES);
     await vault.saveSetting(DRIVE_FILES_KEY, f);
@@ -130,7 +136,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
   const shareWith = useCallback(
     async (email: string) => {
       if (!files) return false;
-      const token = await driveToken(true);
+      const token = await driveToken(true, {kind: 'share', email});
       if (!token) return false;
       try {
         await new Drive(token).shareWith(files.folder, email);
@@ -142,12 +148,35 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     [files],
   );
 
+  // Back from Google sign-in: keep the token in memory and finish what was started.
+  const [googleMessage, setGoogleMessage] = useState<{ok: boolean; text: string} | null>(null);
+  const fail = (text: string) => setGoogleMessage({ok: false, text});
+  useEffect(() => {
+    if (!loaded) return;
+    const a = takeArrival('connect', 'sync', 'share', 'addPhone');
+    if (!a) return;
+    if ('failed' in a.result) {
+      fail(a.result.failed === 'cancelled' ? 'Google sign-in was closed before it finished. Try again.' : 'Google sign-in did not work. Try again.');
+      return;
+    }
+    access = a.result;
+    if (a.purpose.kind === 'connect' && !files)
+      void connect()
+        .catch(() => false)
+        .then(ok => setGoogleMessage(ok ? {ok: true, text: 'Google Drive is connected. The family copy is ready.'} : {ok: false, text: 'Could not set up the family copy in Google Drive. Try again.'}));
+    else if (a.purpose.kind === 'share') {
+      const email = a.purpose.email;
+      void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: `Shared with ${email}.`} : {ok: false, text: 'Could not share. Check the Gmail address and try again.'}));
+    }
+    else void syncNow(false);
+  }, [loaded, files, connect, shareWith, syncNow]);
+
   // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
   useEffect(() => {
     if (files && tokenValid()) void syncNow(false);
   }, [files, syncNow]);
 
-  return <Ctx.Provider value={{status, files, connect, syncNow, shareWith, remote}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, syncNow, shareWith, remote}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

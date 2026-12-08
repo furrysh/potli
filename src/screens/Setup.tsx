@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {HStack} from '@astryxdesign/core/HStack';
-import {askGoogle, type GoogleAccess} from '../google/auth';
+import {goToGoogle, takeArrival, type GoogleAccess} from '../google/auth';
 import {googleReady} from '../google/config';
 import {Drive, DriveRemote, type DriveFiles} from '../google/drive';
 import {readInviteCode, sendJoinRequest, wordsFor, type Invite} from '../sync/invite';
@@ -70,21 +70,31 @@ export function Setup() {
 
   const invite = readInviteCode(code);
 
-  const startJoin = async () => {
+  const checkInvite = (inv: Invite | null): string | null => {
+    if (!inv || inv.files.length !== FILE_NAMES.length) return 'That code does not look right. Ask for a new one.';
+    if (Date.now() > inv.expires) return 'That code has run out. Ask for a new one.';
+    if (!googleReady()) return 'Google sign-in for Potli is not set up yet.';
+    return null;
+  };
+
+  // Goes to Google in this window; Potli comes back here and carries on (below).
+  const startJoin = () => {
     setProblem(null);
-    if (!invite || invite.files.length !== FILE_NAMES.length) return setProblem('That code does not look right. Ask for a new one.');
-    if (Date.now() > invite.expires) return setProblem('That code has run out. Ask for a new one.');
-    if (!googleReady()) return setProblem('Google sign-in for Potli is not set up yet.');
+    const bad = checkInvite(invite);
+    if (bad) return setProblem(bad);
+    setBusy(true);
+    goToGoogle({kind: 'join', code: code.trim(), name: name.trim(), deviceName: deviceName.trim()}, invite!.files);
+  };
+
+  const continueJoin = async (inv: Invite, access: GoogleAccess, who: string, phone: string) => {
     setBusy(true);
     try {
-      const access = await askGoogle(invite.files);
-      if ('failed' in access) return setProblem(access.failed === 'cancelled' ? 'Google sign-in was closed. Try again.' : 'Google sign-in did not work. Try again.');
-      if (!invite.files.every(id => access.picked.includes(id))) return setProblem('Please select all the Potli files in the Google window, then press Select.');
-      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, invite.files[i]])) as DriveFiles['files']};
+      if (!inv.files.every(id => access.picked.includes(id))) return setProblem('Please select all the Potli files in the Google window, then press Select.');
+      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, inv.files[i]])) as DriveFiles['files']};
       const remote = new DriveRemote(new Drive(access.token), files);
-      const pending = v.vault!.prepareJoin({memberName: name.trim(), deviceName: deviceName.trim() || `${name.trim()}'s phone`});
-      await sendJoinRequest(remote, invite, pending.request);
-      setJoin({pending, invite, remote, files, access});
+      const pending = v.vault!.prepareJoin({memberName: who, deviceName: phone || `${who}'s phone`});
+      await sendJoinRequest(remote, inv, pending.request);
+      setJoin({pending, invite: inv, remote, files, access});
       setStep('join-words');
     } catch {
       setProblem('Could not reach the family copy in Google Drive. Check the internet and try again.');
@@ -92,6 +102,23 @@ export function Setup() {
       setBusy(false);
     }
   };
+
+  // Back from Google sign-in for joining: fill the form in again and carry on.
+  useEffect(() => {
+    const a = takeArrival('join');
+    if (!a || a.purpose.kind !== 'join') return;
+    const {code: c, name: who, deviceName: phone} = a.purpose;
+    setStep('join');
+    setCode(c);
+    setName(who);
+    setDeviceName(phone);
+    const inv = readInviteCode(c);
+    if ('failed' in a.result) return setProblem(a.result.failed === 'cancelled' ? 'Google sign-in was closed. Try again.' : 'Google sign-in did not work. Try again.');
+    const bad = checkInvite(inv);
+    if (bad) return setProblem(bad);
+    void continueJoin(inv!, a.result, who, phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Waits for the family phone to approve this one.
   useEffect(() => {

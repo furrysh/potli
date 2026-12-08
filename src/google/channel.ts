@@ -1,5 +1,7 @@
-/** Messages between the Google sign-in page and Potli (same website only). */
-export const CHANNEL = 'potli-google';
+/** Messages between the Google sign-in page and Potli (same website, same tab only). */
+/** sessionStorage keys for the same-window round trip to Google (this tab only). */
+export const PENDING_KEY = 'potli-google-pending';
+export const REPLY_KEY = 'potli-google-reply';
 
 export type GoogleReply =
   | {nonce: string; ok: true; token: string; expiresAt: number; picked: string[]}

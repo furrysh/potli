@@ -1,3 +1,4 @@
+import {peekArrival} from '../google/auth';
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 
 export type Category = 'pins' | 'logins' | 'money' | 'insurance';
@@ -28,8 +29,24 @@ const Ctx = createContext<Nav | null>(null);
 
 /** A tiny screen stack. The phone's own Back button (browser history) works too. */
 export function NavProvider({children}: {children: ReactNode}) {
-  const [stack, setStack] = useState<Route[]>([{name: 'home'}]);
+  // Back from Google sign-in: open the screen that asked for it.
+  const [stack, setStack] = useState<Route[]>(() => {
+    const kind = peekArrival()?.purpose.kind;
+    if (kind === 'addPhone') return [{name: 'home'}, {name: 'family'}, {name: 'addPhone'}];
+    if (kind === 'connect' || kind === 'share' || kind === 'sync') return [{name: 'home'}, {name: 'settings'}];
+    return [{name: 'home'}];
+  });
   const skipPop = useRef(false);
+
+  // A screen stack restored after Google needs matching history entries, or Back would leave the page.
+  const restored = useRef(stack.length);
+  useEffect(() => {
+    try {
+      for (let i = 1; i < restored.current; i++) history.pushState(null, '');
+    } catch {
+      // History refused: the on-screen Back button still works.
+    }
+  }, []);
 
   useEffect(() => {
     const onPop = () => {
