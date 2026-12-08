@@ -2,10 +2,7 @@ import {createContext, useContext, useEffect, useState, type ReactNode} from 're
 
 export type LookMode = 'system' | 'light' | 'dark';
 
-/**
- * Light or dark look. Kept in memory only, like everything else in the
- * mock-up (no browser storage), so a reload goes back to the phone's setting.
- */
+/** Light or dark look; the choice is remembered by App (browser storage, not secret). */
 const LookContext = createContext<{mode: LookMode; setMode: (m: LookMode) => void; isDark: boolean} | null>(null);
 
 function phonePrefersDark(): boolean {

@@ -19,8 +19,12 @@ import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import type {Item, ItemType} from '../logic/types';
 
-const REGISTER_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
-const COUNT_WORDS: Partial<Record<ItemType, [string, string]>> = {
+// Money and papers first, then PINs and passwords (shown by name only, never the secret).
+const REGISTER_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document', 'card', 'upi', 'login'];
+const COUNT_WORDS: Record<ItemType, [string, string]> = {
+  card: ['card', 'cards'],
+  upi: ['UPI app', 'UPI apps'],
+  login: ['website or app', 'websites and apps'],
   bank: ['bank account', 'bank accounts'],
   demat: ['DEMAT account', 'DEMAT accounts'],
   investment: ['deposit', 'deposits'],
@@ -53,11 +57,13 @@ export function Register() {
 
   return (
     <Screen title="Family register" loadingKey="register">
-      <Text color="secondary">Everything the family owns, in one list. Secrets stay hidden here.</Text>
+      <Text color="secondary">Everything each person has, in one list, including people without a phone. PINs and passwords stay hidden here.</Text>
       {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
 
       {members.map(m => {
-        const mine = shown.filter(i => i.ownerId === m.id);
+        const mine = shown
+          .filter(i => i.ownerId === m.id)
+          .sort((a, b) => REGISTER_TYPES.indexOf(a.type) - REGISTER_TYPES.indexOf(b.type));
         if (!mine.length) return null;
         return (
           <Card key={m.id} padding={3}>

@@ -1,5 +1,5 @@
 import {DRIVE_SCOPE, GOOGLE, googleReady} from './config';
-import {CHANNEL, decodeAsk, type GoogleAsk, type GoogleReply} from './channel';
+import {decodeAsk, REPLY_KEY, type GoogleAsk, type GoogleReply} from './channel';
 
 /* Google's scripts (not bundled; loaded only on this page). Minimal typings. */
 interface TokenResponse {
@@ -70,12 +70,11 @@ function goToGoogle(ask: GoogleAsk) {
 
 let current: GoogleAsk | null = null;
 
+/** Hands the answer to Potli in this same tab and goes back to it. */
 function reply(r: GoogleReply) {
-  const ch = new BroadcastChannel(CHANNEL);
-  ch.postMessage(r);
-  ch.close();
-  status.textContent = r.ok ? 'Done. You can close this window.' : 'Closed. You can close this window.';
-  setTimeout(() => window.close(), 400);
+  sessionStorage.setItem(REPLY_KEY, JSON.stringify(r));
+  status.textContent = 'Going back to Potli…';
+  location.replace('./');
 }
 
 function load(src: string): Promise<void> {
@@ -91,7 +90,7 @@ function load(src: string): Promise<void> {
 
 async function main() {
   const got = arrival();
-  if (!got) return void (status.textContent = 'Open this from Potli.');
+  if (!got) return location.replace('./');
   const ask = (current = got.ask);
   if (!googleReady()) return reply({nonce: ask.nonce, ok: false, reason: 'not-set-up'});
   if (!got.token) {
