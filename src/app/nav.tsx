@@ -34,6 +34,7 @@ export function NavProvider({children}: {children: ReactNode}) {
     const kind = peekArrival()?.purpose.kind;
     const a = peekArrival()?.purpose;
     if (a?.kind === 'doc') return [{name: 'home'}, {name: 'item', id: a.itemId}];
+    if (a?.kind === 'docs' && a.home) return [{name: 'home'}];
     if (kind === 'addPhone') return [{name: 'home'}, {name: 'family'}, {name: 'addPhone'}];
     if (kind === 'connect' || kind === 'share' || kind === 'sync' || kind === 'access' || kind === 'docs') return [{name: 'home'}, {name: 'settings'}];
     return [{name: 'home'}];

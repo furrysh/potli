@@ -1,5 +1,6 @@
 import {memberName} from '../app/family';
 import {FamilyBadge} from '../components/FamilyBadge';
+import {useSync} from '../app/sync';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -47,6 +48,7 @@ export function Home() {
   const nav = useNav();
   const del = useDeleteWithUndo();
   const {items, notices, dismissNotice, me: ME, profile} = useStore();
+  const sync = useSync();
   /** First name of the person holding this phone, for the greeting. */
   const myName = memberName(ME);
   const [query, setQuery] = useState('');
@@ -58,6 +60,14 @@ export function Home() {
       {notices.map(n => (
         <Banner key={n} status="info" title={n} description="Added by a family member, checked in person." isDismissable onDismiss={() => dismissNotice(n)} />
       ))}
+      {(sync.docs === 'needs-pick' || !!sync.files?.next) && (
+        <Banner
+          status="info"
+          title={sync.files?.next ? 'One step to keep this phone up to date' : 'One step to see family documents'}
+          description="Google asks you to select the Potli file once."
+          endContent={<Button label="Allow" onClick={() => sync.allowDocs(true)} />}
+        />
+      )}
       <Card variant="purple" padding={5}>
         <VStack gap={4}>
           {profile && <FamilyBadge profile={profile} />}

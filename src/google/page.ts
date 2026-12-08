@@ -105,24 +105,36 @@ async function main() {
   // Joining member: confirm the family's Potli files once (Google's drive.file rule).
   await load('https://apis.google.com/js/api.js');
   await new Promise<void>(r => gapi.load('picker', () => r()));
-  status.textContent = 'Select all the Potli files, then press Select.';
-  const view = new google.picker.DocsView();
-  view.setFileIds(ask.pick.join(','));
-  view.setMode(google.picker.DocsViewMode.LIST);
-  new google.picker.PickerBuilder()
-    .addView(view)
-    .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
-    .enableFeature(google.picker.Feature.NAV_HIDDEN)
-    .setTitle('Select all the Potli files')
-    .setOAuthToken(token.access_token)
-    .setDeveloperKey(GOOGLE.apiKey)
-    .setAppId(GOOGLE.appId)
-    .setCallback(d => {
-      if (d.action === google.picker.Action.PICKED) reply({nonce: ask.nonce, ok: true, token: token.access_token!, expiresAt, picked: (d.docs ?? []).map(x => x.id)});
-      else if (d.action === google.picker.Action.CANCEL) reply({nonce: ask.nonce, ok: false, reason: 'cancelled'});
-    })
-    .build()
-    .setVisible(true);
+  // Phones let Google's picker tick only one file at a time, so it opens again for each file still missing.
+  const picked = new Set<string>();
+  const open = () => {
+    const left = ask.pick.filter(id => !picked.has(id));
+    const title = picked.size
+      ? `${picked.size} of ${ask.pick.length} done. Pick the next Potli file`
+      : ask.pick.length > 1 ? `Pick the Potli files (${ask.pick.length} in all)` : 'Pick the Potli file';
+    status.textContent = `${title}, then press Select.`;
+    const view = new google.picker.DocsView();
+    view.setFileIds(left.join(','));
+    view.setMode(google.picker.DocsViewMode.LIST);
+    new google.picker.PickerBuilder()
+      .addView(view)
+      .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+      .enableFeature(google.picker.Feature.NAV_HIDDEN)
+      .setTitle(title)
+      .setOAuthToken(token.access_token!)
+      .setDeveloperKey(GOOGLE.apiKey)
+      .setAppId(GOOGLE.appId)
+      .setCallback(d => {
+        if (d.action === google.picker.Action.PICKED) {
+          for (const x of d.docs ?? []) if (ask.pick.includes(x.id)) picked.add(x.id);
+          if (ask.pick.every(id => picked.has(id))) reply({nonce: ask.nonce, ok: true, token: token.access_token!, expiresAt, picked: [...picked]});
+          else setTimeout(open, 300);
+        } else if (d.action === google.picker.Action.CANCEL) reply({nonce: ask.nonce, ok: false, reason: 'cancelled'});
+      })
+      .build()
+      .setVisible(true);
+  };
+  open();
 }
 
 main().catch(() => current && reply({nonce: current.nonce, ok: false, reason: 'failed'}));

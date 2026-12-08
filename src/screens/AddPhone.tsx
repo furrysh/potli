@@ -16,10 +16,10 @@ import {Screen} from '../components/Screen';
 import {QrCode} from '../components/QrCode';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {useSync} from '../app/sync';
+import {DRIVE_FILES_KEY, useSync} from '../app/sync';
+import type {DriveFiles} from '../google/drive';
 import {useVault} from '../app/vault';
 import {findJoinRequest, inviteCode, newInvite, wordsFor, type Invite} from '../sync/invite';
-import {FILE_NAMES} from '../sync/remote';
 import type {JoinRequest} from '../vault/vault';
 
 type Step = 'start' | 'code' | 'words' | 'who' | 'adding' | 'done' | 'mismatch';
@@ -30,7 +30,8 @@ function newMemberId(): string {
 
 /** Link the new phone's camera opens; the code after # never reaches any website. */
 export function joinLink(code: string): string {
-  return `${location.origin}${location.pathname}#join=${encodeURIComponent(code)}`;
+  // The code uses only letters, digits and - _ . : so it goes in as it is: a shorter link makes a QR code that is easier to scan.
+  return `${location.origin}${location.pathname}#join=${code}`;
 }
 
 /**
@@ -55,9 +56,16 @@ export function AddPhone() {
   const start = async (interactive = true) => {
     setProblem(null);
     if (!sync.files) return;
+    let main = sync.files.main;
+    if (!main) {
+      // An older family copy moves into one file first (one file for the new phone to pick).
+      await sync.syncNow(interactive);
+      main = (await v.vault!.setting<DriveFiles>(DRIVE_FILES_KEY))?.main;
+      if (!main) return setProblem('Could not get the family copy ready in Google Drive. Please try again.');
+    }
     const r = await sync.remote(interactive);
     if (!r) return interactive ? setProblem('Could not sign in to Google. Please try again.') : undefined;
-    setInvite(newInvite(Date.now(), [...FILE_NAMES.map(n => sync.files!.files[n]), ...(sync.files.docs ?? [])], v.session!.identity.deviceId, profile?.name ?? ''));
+    setInvite(newInvite(Date.now(), [main], v.session!.identity.deviceId, profile?.name ?? ''));
     setStep('code');
   };
 
@@ -142,7 +150,7 @@ export function AddPhone() {
             <Heading level={2}>Scan this with the new phone</Heading>
             <Text justify="center">In Potli on the new phone, tap “Join my family's Potli”, then “Scan the code”.</Text>
             <Center>
-              <QrCode text={joinLink(code)} label="Invite code for the new phone" />
+              <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label="Invite code for the new phone" />
             </Center>
             <Text color="secondary" justify="center">
               Waiting for the new phone… The code works for 15 minutes.

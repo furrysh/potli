@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {beforeAll, describe, expect, it} from 'vitest';
 import {cryptoReady} from '../crypto/sodium';
-import {lockDoc, readShelf, shelfOf, SHELVES, unlockDoc} from './lock';
+import {lockDoc, readShelf, shelfOf, unlockDoc} from './lock';
 
 beforeAll(cryptoReady);
 const page = 'data:image/jpeg;base64,QUJDRA==';
@@ -27,9 +27,10 @@ describe('documents', () => {
   });
 
   it('spreads documents over the shelves and reads damaged shelves as empty', () => {
-    const shelves = new Set(Array.from({length: 40}, () => shelfOf(lockDoc('x', [page]).ref.id)));
+    const shelves = new Set(Array.from({length: 40}, () => shelfOf(lockDoc('x', [page]).ref.id, 4)));
+    expect(shelfOf(lockDoc('x', [page]).ref.id)).toBe(0);
     expect(shelves.size).toBeGreaterThan(1);
-    expect([...shelves].every(s => s >= 0 && s < SHELVES)).toBe(true);
+    expect([...shelves].every(s => s >= 0 && s < 4)).toBe(true);
     expect(readShelf('not json').docs).toEqual({});
   });
 });

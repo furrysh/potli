@@ -30,7 +30,7 @@ export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+        stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
       } catch {
         setProblem('Potli could not open the camera. Allow the camera for Potli in your phone settings, or paste the code instead.');
         return;
@@ -55,12 +55,13 @@ export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void
         if (v.readyState >= 2 && v.videoWidth) {
           if (detector) text = (await detector.detect(v).catch(() => []))[0]?.rawValue ?? null;
           else if (jsQR && ctx) {
-            const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
-            canvas.width = Math.round(v.videoWidth * scale);
-            canvas.height = Math.round(v.videoHeight * scale);
-            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            text = jsQR(img.data, img.width, img.height, {inversionAttempts: 'dontInvert'})?.data ?? null;
+            // Read the middle square of the picture at good detail: the code is usually held there.
+            const side = Math.min(v.videoWidth, v.videoHeight);
+            const out = Math.min(side, 960);
+            canvas.width = canvas.height = out;
+            ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
+            const img = ctx.getImageData(0, 0, out, out);
+            text = jsQR(img.data, out, out, {inversionAttempts: 'attemptBoth'})?.data ?? null;
           }
         }
         if (text) {

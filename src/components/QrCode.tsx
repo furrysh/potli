@@ -2,7 +2,8 @@ import qrcode from 'qrcode-generator';
 
 /** A real QR code drawn as SVG shapes (no HTML strings, so Trusted Types stay strict). */
 export function QrCode({text, size = 260, label}: {text: string; size?: number; label: string}) {
-  const qr = qrcode(0, 'M');
+  // Low error correction: fewer, bigger squares, which phone cameras read more easily off a screen.
+  const qr = qrcode(0, 'L');
   qr.addData(text);
   qr.make();
   const n = qr.getModuleCount();

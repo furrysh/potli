@@ -4,7 +4,7 @@ import {cryptoReady} from '../crypto/sodium';
 import {MemoryKV} from '../vault/storage';
 import {Vault} from '../vault/vault';
 import {lockDoc, unlockDoc} from './lock';
-import {fetchDoc, makeShelves, sendDocs, type ShelfStore} from './shelves';
+import {fetchDoc, makeShelves, mergeShelves, sendDocs, type ShelfStore} from './shelves';
 
 beforeAll(cryptoReady);
 const page = 'data:image/jpeg;base64,QUJDRA==';
@@ -55,5 +55,17 @@ describe('document files', () => {
     const mom = await phone();
     await mom.saveDocShelves(['shelfAAAAAAAA', 'shelfBBBBBBBB', 'bad id!', 'shelfCCCCCCCC', 'shelfDDDDDDDD']);
     expect((await mom.load()).docShelves).toEqual(['shelfAAAAAAAA', 'shelfBBBBBBBB', 'shelfCCCCCCCC', 'shelfDDDDDDDD']);
+  });
+
+  it('puts an older family four document files into one', async () => {
+    const drive = new MemoryShelves();
+    const four = [];
+    for (let i = 0; i < 4; i++) four.push(await drive.create('old', JSON.stringify({format: 'potli-docs/1', docs: {}})));
+    const mom = await phone();
+    const docs = [lockDoc('PAN card', [page]), lockDoc('Policy', [page]), lockDoc('Deed', [page]), lockDoc('Will', [page])];
+    for (const d of docs) await mom.keepDoc(d.ref.id, d.sealed, true);
+    expect(await sendDocs(drive, four, mom)).toBe(4);
+    const one = await mergeShelves(drive, four, (name, text) => drive.create(name, text));
+    for (const d of docs) expect(unlockDoc(d.ref, (await fetchDoc(drive, [one], d.ref.id))!)).toEqual([page]);
   });
 });

@@ -2,8 +2,8 @@ import {open, seal, type Sealed} from '../crypto/aead';
 import {b64, fromB64, fromUtf8, hash, random, utf8} from '../crypto/sodium';
 import type {DocRef} from '../logic/types';
 
-/** How many document files the family copy has. Each member picks them once (drive.file). */
-export const SHELVES = 4;
+/** New families keep all documents in one file, so each member picks just one more file (drive.file). */
+export const SHELVES = 1;
 /** A document's pages: small JPEG data URLs made on the phone. */
 export interface DocPages {
   pages: string[];
@@ -33,8 +33,8 @@ export function unlockDoc(ref: DocRef, sealed: Sealed): string[] {
 }
 
 /** Which document file holds this document (spreads them over the files). */
-export function shelfOf(docId: string): number {
-  return hash(docId, 16)[0] % SHELVES;
+export function shelfOf(docId: string, count = SHELVES): number {
+  return hash(docId, 16)[0] % Math.max(1, count);
 }
 
 export interface ShelfFile {

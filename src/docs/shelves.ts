@@ -1,6 +1,6 @@
 import type {Sealed} from '../crypto/aead';
 import type {Session} from '../vault/vault';
-import {readShelf, shelfOf, SHELVES} from './lock';
+import {readShelf, shelfOf, SHELVES, type ShelfFile} from './lock';
 
 /** The few Drive calls documents need, by file id. */
 export interface ShelfStore {
@@ -11,7 +11,7 @@ export interface ShelfStore {
 /** Makes the family's document files in the family folder. */
 export async function makeShelves(create: (name: string, text: string) => Promise<string>): Promise<string[]> {
   const ids: string[] = [];
-  for (let i = 0; i < SHELVES; i++) ids.push(await create(`potli-docs-${i}`, JSON.stringify(readShelf(null))));
+  for (let i = 0; i < SHELVES; i++) ids.push(await create(SHELVES === 1 ? 'potli-documents' : `potli-docs-${i}`, JSON.stringify(readShelf(null))));
   return ids;
 }
 
@@ -21,14 +21,14 @@ export async function makeShelves(create: (name: string, text: string) => Promis
  * make sure another phone did not write over it at the same moment.
  */
 export async function sendDocs(store: ShelfStore, shelves: string[], session: Session): Promise<number> {
-  if (shelves.length < SHELVES) return 0;
+  if (!shelves.length) return 0;
   const pending = await session.pendingDocs();
   const gone = await session.droppedDocs();
   if (!pending.length && !gone.length) return 0;
   let sent = 0;
-  for (let s = 0; s < SHELVES; s++) {
-    const add = pending.filter(p => shelfOf(p.id) === s);
-    const drop = gone.filter(id => shelfOf(id) === s);
+  for (let s = 0; s < shelves.length; s++) {
+    const add = pending.filter(p => shelfOf(p.id, shelves.length) === s);
+    const drop = gone.filter(id => shelfOf(id, shelves.length) === s);
     if (!add.length && !drop.length) continue;
     for (let attempt = 0; attempt < 3; attempt++) {
       const shelf = readShelf(await store.read(shelves[s]));
@@ -48,6 +48,20 @@ export async function sendDocs(store: ShelfStore, shelves: string[], session: Se
 
 /** Fetches one document's locked pages from its file. */
 export async function fetchDoc(store: ShelfStore, shelves: string[], id: string): Promise<Sealed | null> {
-  if (shelves.length < SHELVES) return null;
-  return readShelf(await store.read(shelves[shelfOf(id)])).docs[id] ?? null;
+  if (!shelves.length) return null;
+  return readShelf(await store.read(shelves[shelfOf(id, shelves.length)])).docs[id] ?? null;
+}
+
+/** Older families had four document files: puts all their documents into one new file. */
+export async function mergeShelves(store: ShelfStore, old: string[], create: (name: string, text: string) => Promise<string>): Promise<string> {
+  const all: ShelfFile = readShelf(null);
+  for (const id of old) {
+    const t = await store.read(id);
+    if (t === null) throw new Error('Document file missing');
+    Object.assign(all.docs, readShelf(t).docs);
+  }
+  const id = await create('potli-documents', JSON.stringify(all));
+  const check = readShelf(await store.read(id));
+  if (Object.keys(check.docs).length !== Object.keys(all.docs).length) throw new Error('Document file not written');
+  return id;
 }

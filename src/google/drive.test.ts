@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createFamilyFiles, Drive, DriveRemote, listAccess, removeAccess} from './drive';
+import {createFamilyFiles, Drive, familyRemote, listAccess, removeAccess} from './drive';
 
 function fakeFetch() {
   const calls: Array<{url: string; method: string; auth: string; body: string}> = [];
@@ -24,9 +24,10 @@ describe('Drive', () => {
   it('creates the folder and files, then reads back what it writes', async () => {
     const {f, calls} = fakeFetch();
     const drive = new Drive('TOKEN', f);
-    const ids = await createFamilyFiles(drive, ['family', 'inbox']);
+    const ids = await createFamilyFiles(drive);
     expect(ids.folder).toBe('f1');
-    const remote = new DriveRemote(drive, ids);
+    expect(ids.main).toBeTruthy();
+    const remote = familyRemote(drive, ids)!;
     await remote.write('family', 'locked-bytes');
     expect(await remote.read('family')).toBe('locked-bytes');
     expect(await remote.read('inbox')).toBeNull();

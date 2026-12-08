@@ -13,7 +13,7 @@ export type GooglePurpose =
   | {kind: 'connect'}
   | {kind: 'sync'}
   | {kind: 'access'}
-  | {kind: 'docs'}
+  | {kind: 'docs'; home?: boolean}
   | {kind: 'doc'; itemId: string}
   | {kind: 'share'; email: string}
   | {kind: 'addPhone'}

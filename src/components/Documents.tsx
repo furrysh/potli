@@ -13,6 +13,7 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {CameraIcon, DocumentTextIcon} from '@heroicons/react/24/outline';
 import {useSync} from '../app/sync';
+import {CameraShot} from './CameraShot';
 import {useStore} from '../app/store';
 import {canChange} from '../logic/permissions';
 import type {DocRef, Item} from '../logic/types';
@@ -38,7 +39,8 @@ export function Documents({item}: {item: Item}) {
   const [removing, setRemoving] = useState<DocRef | null>(null);
   const [fetchProblem, setFetchProblem] = useState<{ref: DocRef; why: 'needs-google' | 'missing'} | null>(null);
 
-  const addPhoto = async (f: File | null) => {
+  const [isCamera, setCamera] = useState(false);
+  const addPhoto = async (f: HTMLCanvasElement | null) => {
     if (!f) return;
     setProblem(null);
     setBusy('Straightening the page…');
@@ -46,6 +48,7 @@ export function Documents({item}: {item: Item}) {
       const {scanPhoto} = await import('../docs/scan');
       const p = await scanPhoto(f);
       setDraft(d => ({source: 'scan', name: d?.name ?? `Scan ${today()}`, pages: [...(d?.pages ?? []), p].slice(0, MAX_PAGES)}));
+      setCamera(false);
     } catch {
       setProblem('That photo could not be used. Try again in good light, with the whole paper in view.');
     } finally {
@@ -183,9 +186,12 @@ export function Documents({item}: {item: Item}) {
                 )}
               </VStack>
             ))}
-            {draft.source === 'scan' && draft.pages.length < MAX_PAGES && (
-              <FileInput label="Add another page" value={null} onChange={f => void addPhoto(one(f))} accept="image/*" placeholder="Take or choose a photo" width="100%" isLoading={!!busy} />
-            )}
+            {draft.source === 'scan' && draft.pages.length < MAX_PAGES &&
+              (isCamera ? (
+                <CameraShot onShot={c => void addPhoto(c)} onClose={() => setCamera(false)} isBusy={!!busy} />
+              ) : (
+                <Button label="Scan another page" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
+              ))}
             <TextInput label="Name of this document" value={draft.name} onChange={v => setDraft(d => d && {...d, name: v})} size="lg" />
             <Text type="supporting" color="secondary">About {mb(draft.pages.reduce((s, p) => s + pageBytes(p.useWhole && p.whole ? p.whole : p.page), 0))}, locked before it leaves this phone.</Text>
             <Button label="Save document" variant="primary" size="lg" width="100%" isLoading={!!busy} isDisabled={!draft.name.trim() || !draft.pages.length} onClick={() => void save()} />
@@ -197,16 +203,14 @@ export function Documents({item}: {item: Item}) {
       {mayChange && !draft && (
         <Card padding={3}>
           <VStack gap={3}>
-            <FileInput
-              label="Scan a paper"
-              description="Take a photo of the paper on a dark table. Potli straightens it and makes it easy to read."
-              value={null}
-              onChange={f => void addPhoto(one(f))}
-              accept="image/*"
-              placeholder="Take or choose a photo"
-              width="100%"
-              isLoading={!!busy}
-            />
+            {isCamera ? (
+              <CameraShot onShot={c => void addPhoto(c)} onClose={() => setCamera(false)} isBusy={!!busy} />
+            ) : (
+              <VStack gap={1}>
+                <Button label="Scan a paper" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setCamera(true)} />
+                <Text type="supporting" color="secondary">Opens the camera. Potli straightens the page and makes it easy to read.</Text>
+              </VStack>
+            )}
             <FileInput
               label="Add a PDF"
               description="Potli makes it much smaller before keeping it."
@@ -217,10 +221,7 @@ export function Documents({item}: {item: Item}) {
               width="100%"
               isLoading={!!busy}
             />
-            <HStack gap={2} vAlign="center">
-              <Icon icon={CameraIcon} color="secondary" />
-              <Text type="supporting" color="secondary">Pages are locked on this phone. Google never sees them.</Text>
-            </HStack>
+            <Text type="supporting" color="secondary">Pages are locked on this phone. Google never sees them.</Text>
           </VStack>
         </Card>
       )}
