@@ -60,11 +60,11 @@ export function Home() {
       {notices.map(n => (
         <Banner key={n} status="info" title={n} description="Added by a family member, checked in person." isDismissable onDismiss={() => dismissNotice(n)} />
       ))}
-      {sync.docs === 'needs-pick' && (
+      {(sync.docs === 'needs-pick' || !!sync.files?.next) && (
         <Banner
           status="info"
-          title="One step to see family documents"
-          description="Google asks you to select the Potli files once."
+          title={sync.files?.next ? 'One step to keep this phone up to date' : 'One step to see family documents'}
+          description="Google asks you to select the Potli file once."
           endContent={<Button label="Allow" onClick={() => sync.allowDocs(true)} />}
         />
       )}

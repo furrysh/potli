@@ -5,7 +5,7 @@ import {verifyDeviceLog} from '../logic/deviceLog';
 import type {DeviceEntry} from '../logic/types';
 import {envelopeHash, type Envelope} from '../vault/records';
 import type {Session} from '../vault/vault';
-import {BUNDLES, type FileName, type Remote} from './remote';
+import {BUNDLES, UnreadableCopy, type FileName, type Remote} from './remote';
 
 /**
  * The family file: the signed phone list, the family key sealed for each
@@ -75,7 +75,13 @@ function parse<T>(text: string | null): T | null {
  * `extraSealedKeys` lets an approving phone hand the family key to a new phone.
  */
 export async function syncOnce(session: Session, remote: Remote, extraSealedKeys: Record<string, string> = {}): Promise<SyncResult> {
-  const text = await remote.read('family');
+  let text: string | null;
+  try {
+    text = await remote.read('family');
+  } catch (e) {
+    if (e instanceof UnreadableCopy) return {ok: false, problem: 'unreadable'};
+    throw e;
+  }
   const fam = parse<FamilyFile>(text);
   if (text !== null && !fam) return {ok: false, problem: 'unreadable'};
   let received = 0;

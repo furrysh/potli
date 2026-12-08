@@ -1,13 +1,12 @@
 import {useCallback, useEffect, useState} from 'react';
 import {QrScanner} from '../components/QrScanner';
-import {SHELVES} from '../docs/lock';
 import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {HStack} from '@astryxdesign/core/HStack';
 import {goToGoogle, takeArrival, type GoogleAccess} from '../google/auth';
 import {googleReady} from '../google/config';
-import {Drive, DriveRemote, type DriveFiles} from '../google/drive';
+import {Drive, familyRemote, type DriveFiles} from '../google/drive';
 import {readInviteCode, sendJoinRequest, wordsFor, type Invite} from '../sync/invite';
-import {FILE_NAMES, type Remote} from '../sync/remote';
+import type {Remote} from '../sync/remote';
 import type {FamilyFile} from '../sync/engine';
 import type {PendingJoin} from '../vault/vault';
 import type {DeviceEntry} from '../logic/types';
@@ -81,7 +80,7 @@ export function Setup() {
   }, []);
 
   const checkInvite = (inv: Invite | null): string | null => {
-    if (!inv || (inv.files.length !== FILE_NAMES.length && inv.files.length !== FILE_NAMES.length + SHELVES)) return 'That code does not look right. Ask for a new one.';
+    if (!inv || inv.files.length !== 1) return 'That code does not look right. Ask for a new one.';
     if (Date.now() > inv.expires) return 'That code has run out. Ask for a new one.';
     if (!googleReady()) return 'Google sign-in for Potli is not set up yet.';
     return null;
@@ -99,9 +98,9 @@ export function Setup() {
   const continueJoin = async (inv: Invite, access: GoogleAccess, who: string, phone: string) => {
     setBusy(true);
     try {
-      if (!inv.files.every(id => access.picked.includes(id))) return setProblem('Please select all the Potli files in the Google window, then press Select.');
-      const files: DriveFiles = {folder: '', files: Object.fromEntries(FILE_NAMES.map((n, i) => [n, inv.files[i]])) as DriveFiles['files'], docs: inv.files.slice(FILE_NAMES.length)};
-      const remote = new DriveRemote(new Drive(access.token), files);
+      if (!inv.files.every(id => access.picked.includes(id))) return setProblem('Please select the Potli file in the Google window, then press Select.');
+      const files: DriveFiles = {folder: '', main: inv.files[0]};
+      const remote = familyRemote(new Drive(access.token), files)!;
       const pending = v.vault!.prepareJoin({memberName: who, deviceName: phone || `${who}'s phone`});
       await sendJoinRequest(remote, inv, pending.request);
       setJoin({pending, invite: inv, remote, files, access});
@@ -258,7 +257,7 @@ export function Setup() {
             <>
               <Button label="Sign in with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
               <Text type="supporting" color="secondary" justify="center">
-                Google will ask you to select the Potli files. Select all of them.
+                Google will ask you to select the Potli file. Tap it, then press Select.
               </Text>
             </>
           )}

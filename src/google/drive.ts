@@ -1,4 +1,4 @@
-import type {FileName, Remote} from '../sync/remote';
+import {PackedRemote, type FileName, type Remote} from '../sync/remote';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -116,7 +116,7 @@ interface Permission {
 export async function listAccess(drive: Drive, ids: DriveFiles): Promise<DriveAccess[]> {
   const byKey = new Map<string, DriveAccess>();
   const folder = await folderOf(drive, ids);
-  for (const fileId of [folder, ...Object.values(ids.files), ...(ids.docs ?? [])].filter(Boolean)) {
+  for (const fileId of [...new Set([folder, ...knownIds(ids)])].filter(Boolean)) {
     let list: Permission[];
     try {
       list = await drive.permissions(fileId);
@@ -141,7 +141,7 @@ export async function listAccess(drive: Drive, ids: DriveFiles): Promise<DriveAc
 /** A joining phone knows only the family files; the folder is their parent in Drive. */
 async function folderOf(drive: Drive, ids: DriveFiles): Promise<string> {
   if (ids.folder) return ids.folder;
-  const first = Object.values(ids.files).find(Boolean);
+  const first = knownIds(ids)[0];
   return first ? ((await drive.parents(first))[0] ?? '') : '';
 }
 
@@ -160,32 +160,54 @@ export async function removeAccess(drive: Drive, ids: DriveFiles, a: DriveAccess
   }
 }
 
-/** The ids of the family's fixed files in Drive. Not secret; kept on each phone. */
+/** The ids of the family's files in Drive. Not secret; kept on each phone. */
 export interface DriveFiles {
   folder: string;
-  files: Record<FileName, string>;
+  /** The one family file (all parts of the family copy). */
+  main?: string;
+  /** Older families (v0.2.5 and before): three separate files, until moved into `main`. */
+  files?: Partial<Record<FileName, string>>;
   /** The document files this phone can reach (made here, or picked once). */
   docs?: string[];
+  /** Another phone moved the family copy into this one file; this phone must pick it once. */
+  next?: string;
+  /** ...and the family's documents into this one file. */
+  nextDocs?: string;
 }
 
+/** Every family file id this phone knows, for the sharing list. */
+export function knownIds(ids: DriveFiles): string[] {
+  return [...new Set([ids.main ?? '', ...Object.values(ids.files ?? {}), ...(ids.docs ?? [])].filter((x): x is string => !!x))];
+}
+
+/** Older families' three files, read and written by name. */
 export class DriveRemote implements Remote {
   private drive: Drive;
-  private ids: DriveFiles;
-  constructor(drive: Drive, ids: DriveFiles) {
+  private ids: Partial<Record<FileName, string>>;
+  constructor(drive: Drive, ids: Partial<Record<FileName, string>>) {
     this.drive = drive;
     this.ids = ids;
   }
   async read(name: FileName) {
-    const id = this.ids.files[name];
+    const id = this.ids[name];
     if (!id) return null;
     const t = await this.drive.read(id);
     return t === '' ? null : t;
   }
   async write(name: FileName, text: string) {
-    const id = this.ids.files[name];
+    const id = this.ids[name];
     if (!id) throw new Error(`No Drive file for ${name}`);
     await this.drive.update(id, text);
   }
+}
+
+/** The family copy in Drive: the one file, or an older family's three. */
+export function familyRemote(drive: Drive, ids: DriveFiles): Remote | null {
+  if (ids.main) {
+    const id = ids.main;
+    return new PackedRemote({read: () => drive.read(id), write: t => drive.update(id, t)});
+  }
+  return ids.files ? new DriveRemote(drive, ids.files) : null;
 }
 
 /** First phone of the family: makes the folder and the fixed, empty files. */
@@ -195,9 +217,8 @@ export function folderName(family?: string): string {
   return n ? `Potli – ${n} (locked)` : 'Potli family copy (locked)';
 }
 
-export async function createFamilyFiles(drive: Drive, names: FileName[], family?: string): Promise<DriveFiles> {
+export async function createFamilyFiles(drive: Drive, family?: string): Promise<DriveFiles> {
   const folder = await drive.createFolder(folderName(family));
-  const files = {} as Record<FileName, string>;
-  for (const n of names) files[n] = await drive.createFile(`potli-${n}`, folder, '');
-  return {folder, files};
+  const main = await drive.createFile('potli-family', folder, '');
+  return {folder, main};
 }

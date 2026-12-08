@@ -1,12 +1,13 @@
 import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
 import {goToGoogle, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {createFamilyFiles, folderName, Drive, DriveRemote, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {createFamilyFiles, familyRemote, folderName, Drive, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
-import {fetchDoc, makeShelves, sendDocs} from '../docs/shelves';
+import {fetchDoc, makeShelves, mergeShelves, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
 import type {DocRef} from '../logic/types';
-import {FILE_NAMES, type Remote} from '../sync/remote';
+import type {Remote} from '../sync/remote';
+import {moveToOneFile} from '../sync/move';
 import type {Session, Vault} from '../vault/vault';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
@@ -116,7 +117,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     async (interactive: boolean, purpose: GooglePurpose = {kind: 'addPhone'}) => {
       if (!files) return null;
       const token = await driveToken(interactive, purpose);
-      return token ? new DriveRemote(new Drive(token), files) : null;
+      return token ? familyRemote(new Drive(token), files) : null;
     },
     [files],
   );
@@ -129,19 +130,54 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
         if (!files) return null;
         const copy = await session.lastSeenCopy();
         try {
-          const r = await remote(interactive, {kind: 'sync'});
-          if (!r) return null;
+          const token = await driveToken(interactive, {kind: 'sync'});
+          if (!token) return null;
+          const drive = new Drive(token);
           setStatus({state: 'working', copy, lastSync: null});
-          const res = await syncOnce(session, r, extra);
+          // Older families: the family copy moves into one file (see sync/move.ts).
+          let f = files;
+          if (!f.main && !f.next) {
+            const before = (await session.load()).docShelves;
+            f = await moveToOneFile(drive, f, before);
+            // The phone that moved the documents tells the family through the (signed) document list.
+            if (f.main && f.docs?.length === 1 && before.length > 1) {
+              await session.saveDocShelves(f.docs);
+              setShelves(f.docs);
+            }
+            if (f !== files) {
+              await vault.saveSetting(DRIVE_FILES_KEY, f);
+              setFiles(f);
+            }
+          }
+          if (f.next) {
+            setStatus({state: 'problem', message: 'One step needed: press Allow on the Home screen.', copy});
+            return null;
+          }
+          const r = familyRemote(drive, f);
+          if (!r) return null;
+          let res = await syncOnce(session, r, extra);
           if (res.ok) {
             setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
             if (res.received) {
               onChanged();
               await readShelves();
             }
+            // Older families had four document files: the phone that made them puts all into one.
+            const sh = (await session.load()).docShelves;
+            if (f.folder && sh.length > 1 && sh.every(id => f.docs?.includes(id))) {
+              const folder = f.folder;
+              const one = await mergeShelves(drive, sh, (name, text) => drive.createFile(name, folder, text));
+              await session.saveDocShelves([one]);
+              f = {...f, docs: [one]};
+              await vault.saveSetting(DRIVE_FILES_KEY, f);
+              setFiles(f);
+              setShelves([one]);
+              const again = await syncOnce(session, r);
+              if (again.ok) res = again;
+            }
             // Documents ride along: new ones go up, removed ones come out.
-            const mine = files.docs ?? [];
-            if (mine.length && tokenValid()) await sendDocs(new Drive(access!.token), mine, session).catch(() => 0);
+            const mine = f.docs ?? [];
+            if (mine.length) await sendDocs(drive, mine, session).catch(() => 0);
           } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
           return res;
         } catch {
@@ -153,21 +189,21 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       queue.current = next;
       return next;
     },
-    [files, remote, session, onChanged, readShelves],
+    [files, session, vault, onChanged, readShelves],
   );
 
   const connect = useCallback(async () => {
     const token = await driveToken(true, {kind: 'connect'});
     if (!token) return false;
     const drive = new Drive(token);
-    const f = await createFamilyFiles(drive, FILE_NAMES, (await session.load()).profile?.name);
+    const f = await createFamilyFiles(drive, (await session.load()).profile?.name);
     f.docs = await makeShelves((name, text) => drive.createFile(name, f.folder, text));
     await session.saveDocShelves(f.docs);
     setShelves(f.docs);
     await vault.saveSetting(DRIVE_FILES_KEY, f);
     setFiles(f);
     setStatus({state: 'idle', copy: 0, lastSync: null});
-    const res = await syncOnce(session, new DriveRemote(new Drive(token), f));
+    const res = await syncOnce(session, familyRemote(drive, f)!);
     if (res.ok) setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
     return res.ok;
   }, [vault, session]);
@@ -192,9 +228,13 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     void syncNow(false);
     return true;
   }, [files, shelves, session, saveFiles, syncNow]);
-  const allowDocs = useCallback((fromHome?: boolean) => {
-    if (shelves.length) goToGoogle(fromHome ? {kind: 'docs', home: true} : {kind: 'docs'}, shelves);
-  }, [shelves]);
+  const allowDocs = useCallback(
+    (fromHome?: boolean) => {
+      const ids = files?.next ? [files.next, ...(files.nextDocs ? [files.nextDocs] : [])] : shelves.filter(id => !files?.docs?.includes(id));
+      if (ids.length) goToGoogle(fromHome ? {kind: 'docs', home: true} : {kind: 'docs'}, ids);
+    },
+    [files, shelves],
+  );
   const lockPages = useCallback(
     async (name: string, pages: string[]) => {
       const {ref, sealed} = lockDoc(name, pages);
@@ -308,11 +348,24 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
         .catch(() => false)
         .then(ok => setGoogleMessage(ok ? {ok: true, text: 'Google Drive is connected. The family copy is ready.'} : {ok: false, text: 'Could not set up the family copy in Google Drive. Try again.'}));
     else if (a.purpose.kind === 'docs' && files) {
-      // Back from picking the document files (or from sign-in to make them).
-      if (shelves.length && shelves.every(id => (a.result as GoogleAccess).picked.includes(id))) {
-        void saveFiles({...files, docs: shelves}).then(() => setGoogleMessage({ok: true, text: 'Documents are ready on this phone.'}));
-      } else if (shelves.length) fail('Please select all the Potli files in the Google window, then press Select.');
-      else void turnOnDocs().then(ok => setGoogleMessage(ok ? {ok: true, text: 'Documents are turned on for the family.'} : {ok: false, text: 'Could not turn on documents. Try again.'}));
+      // Back from picking the family's moved file and/or the document file (or from sign-in to make them).
+      const picked = a.result.picked;
+      if (files.next || shelves.length) {
+        let f: DriveFiles = files;
+        if (f.next && picked.includes(f.next)) {
+          const nd = f.nextDocs && picked.includes(f.nextDocs) ? [f.nextDocs] : f.docs;
+          f = {folder: f.folder, main: f.next, ...(nd ? {docs: nd} : {})};
+        }
+        // The moved family's single documents file arrives in the next update's document list.
+        const docsOk = files.next ? !files.nextDocs || !!f.docs?.includes(files.nextDocs) : shelves.every(id => f.docs?.includes(id) || picked.includes(id));
+        if (!files.next && shelves.length && docsOk) f = {...f, docs: shelves};
+        const done = !f.next && docsOk;
+        void saveFiles(f).then(() => {
+          if (done) setGoogleMessage({ok: true, text: files.next ? 'This phone is up to date.' : 'Documents are ready on this phone.'});
+          else fail('Please select the Potli file in the Google window, then press Select.');
+          void syncNow(false);
+        });
+      } else void turnOnDocs().then(ok => setGoogleMessage(ok ? {ok: true, text: 'Documents are turned on for the family.'} : {ok: false, text: 'Could not turn on documents. Try again.'}));
     }
     else if (a.purpose.kind === 'share') {
       const email = a.purpose.email;

@@ -176,7 +176,7 @@ function DocumentsSetting() {
         {sync.docs === 'ready' && <Text color="secondary">On. Scanned papers and PDFs are locked on the phone, then kept in the family copy. Add them from any entry.</Text>}
         {sync.docs === 'needs-pick' && (
           <>
-            <Text color="secondary">The family keeps documents in Google Drive. Allow this phone to open them: Google asks you to select the Potli files once.</Text>
+            <Text color="secondary">The family keeps documents in Google Drive. Allow this phone to open them: Google asks you to select the Potli file once.</Text>
             <Button label="Allow documents on this phone" variant="primary" size="lg" width="100%" onClick={() => sync.allowDocs()} />
           </>
         )}
