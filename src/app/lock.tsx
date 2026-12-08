@@ -4,16 +4,8 @@ import {createAutoLock} from '../logic/autoLock';
 /** Locks after this long without a touch while open. */
 export const IDLE_LOCK_MS = 3 * 60_000;
 
-/** How long Potli waits before locking after the phone leaves it (screen off, another app). Kept on this phone. */
-const GRACE_KEY = 'potli-lock-grace';
-export const GRACE_CHOICES = [0, 1, 3, 5] as const;
-export function lockGraceMinutes(): number {
-  const n = Number(localStorage.getItem(GRACE_KEY) ?? 3);
-  return (GRACE_CHOICES as readonly number[]).includes(n) ? n : 3;
-}
-export function setLockGraceMinutes(n: number): void {
-  localStorage.setItem(GRACE_KEY, String(n));
-}
+/** Potli locks this long after the phone leaves it (screen off, another app); what was open comes back after unlocking. */
+export const LEAVE_LOCK_MS = 60_000;
 
 interface Lock {
   isLocked: boolean;
@@ -22,15 +14,15 @@ interface Lock {
 const Ctx = createContext<Lock | null>(null);
 
 /**
- * Potli locks a few minutes after the phone leaves it (screen off, another
- * app; the person chooses 0-5 minutes), after 3 minutes without use, and on
- * every reload or close (keys live only in memory). Children of the unlocked app
+ * Potli locks a minute after the phone leaves it (screen off, another app),
+ * after 3 minutes without use, and on every reload or close (keys live only
+ * in memory). Unlocking soon after brings back the same page (app/draft.tsx). Children of the unlocked app
  * unmount on lock, so revealed PINs and open screens are dropped (review F13).
  */
 export function LockProvider({isLocked, onLock, children}: {isLocked: boolean; onLock(): void; children: ReactNode}) {
   useEffect(() => {
     if (isLocked) return;
-    const auto = createAutoLock({idleMs: IDLE_LOCK_MS, graceMs: () => lockGraceMinutes() * 60_000, onLock});
+    const auto = createAutoLock({idleMs: IDLE_LOCK_MS, graceMs: LEAVE_LOCK_MS, onLock});
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') auto.hidden();
       else auto.visible();
