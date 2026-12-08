@@ -5,13 +5,16 @@
     <!--
       Google sign-in and file picker only. This page loads Google's own scripts,
       so it never holds a Potli key or a decrypted entry: it passes a short-lived
-      Drive access token (drive.file only) back to Potli and closes.
+      Drive access token (drive.file only) back to Potli and returns to it.
     -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https:; frame-src https://accounts.google.com https://docs.google.com https://drive.google.com; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://apis.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <meta name="referrer" content="no-referrer" />
+    <!-- Google checks the Picker's API key against the site it is used from, so this page
+         sends only its origin (https://potli.furrysh.com/), never a path. The app page itself
+         keeps no-referrer. -->
+    <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Potli: Google sign-in</title>
