@@ -21,7 +21,8 @@ big text, big buttons, plain words, one obvious next step, nothing hidden behind
 1. **No text under 18 px.** This is Kshitij's rule and it holds everywhere, including badges, captions and helper text.
 2. **WCAG AA contrast** in light and dark. Every screen is checked in both.
 3. **Touch targets at least 48 px**, and 52–56 px for main buttons. Every action is a visible, labelled
-   button. Swipes are only shortcuts that duplicate a button.
+   button. Swipes are only shortcuts that duplicate a button. One exception, Kshitij's call (9 Dec): removing another
+   family phone is swipe-right only, so it is not tapped by mistake; a grey line under the phones says how.
 4. **Back is always top-left and Lock is always top-right**, on every inner screen. `Screen` does this for you.
 5. **Plain words.** Write "Move to the Bin", not "Delete record". Write "Family copy in Google Drive", not "sync".
    Buttons say what happens. Never put real PINs or passwords in examples or tests.

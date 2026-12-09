@@ -64,7 +64,7 @@ export function Family() {
     }
   };
 
-  // Swipe a phone's row to the right to remove it (the Remove button does the same).
+  // Swipe a phone's row to the right to remove it: the only way, kept out of sight on purpose (Kshitij, 9 Dec).
   // This phone's own row never gets the swipe.
   const swipe = useMemo(
     () =>
@@ -149,11 +149,12 @@ export function Family() {
                               </VStack>
                             )
                           }
-                          endContent={isMe ? <Badge variant="success" label="This phone" /> : <Button label="Remove" variant="danger-soft" size="lg" onClick={() => setRemoving(d)} />}
+                          endContent={isMe ? <Badge variant="success" label="This phone" /> : undefined}
                         />
                       );
                     })}
                   </List>
+                  {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">Lost or sold? Swipe that phone to the right to remove it.</Text>}
                 </Collapsible>
               )}
             </VStack>
