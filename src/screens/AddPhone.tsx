@@ -188,7 +188,7 @@ export function AddPhone() {
 
       {(step === 'allow' || step === 'adding') && request && (
         <Dialog isOpen variant="fullscreen" purpose="required" padding={5} onOpenChange={() => undefined} aria-label={allowTitle}>
-          <VStack gap={5} vAlign="center">
+          <VStack gap={5} vAlign="between" minHeight="100%">
             <VStack gap={3} hAlign="center">
               <Icon icon={DevicePhoneMobileIcon} size="lg" color="accent" />
               <Heading level={1} justify="center">

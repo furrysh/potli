@@ -59,6 +59,10 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
 | Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
 | Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
+| Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
+| A decision that must not be missed (allow a new phone) | `Dialog variant="fullscreen" purpose="required"`: icon, `Heading level={1}`, one primary button and a secondary Cancel at the bottom | Only for in-person approvals |
+| A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
+| Long lists that are not needed every visit (phones, Google accounts, history) | `Collapsible` with a `Heading level={2}` trigger and a grey line under it | Starts closed |
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
 
 ## 5. Type, spacing and shape (set in the theme, don't override)

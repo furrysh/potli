@@ -13,6 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {Divider} from '@astryxdesign/core/Divider';
 import {ArrowPathIcon, ChevronRightIcon, CloudIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
@@ -232,7 +233,7 @@ function SecondBackup() {
     setBusy(false);
     setMessage(
       r === 'ok'
-        ? {ok: true, text: 'The second backup is in your Google Drive. Potli keeps it up to date from this phone.'}
+        ? null
         : r === 'same-account'
           ? {ok: false, text: 'This Google account already holds the family copy. The second backup must be in another member’s Google account.'}
           : {ok: false, text: 'Could not make the second backup. Check the internet and try again.'},
@@ -240,11 +241,12 @@ function SecondBackup() {
   };
 
   return (
-    <Card padding={4}>
+    <VStack gap={3}>
+      <Divider />
       <VStack gap={3}>
         <Heading level={3}>Second backup</Heading>
         {b ? (
-          <Text>{`${sync.keepsBackup ? 'In your Google Drive' : `In ${b.by}’s Google Drive`}, copied ${when(Date.parse(b.at))}. If the first Google account is ever lost, the family switches to it and nothing is lost.`}</Text>
+          <Text>{`${sync.keepsBackup ? 'In your Google Drive, kept up to date from this phone' : `In ${b.by}’s Google Drive`}. Copied ${when(Date.parse(b.at))}. If the first Google account is ever lost, the family switches to it and nothing is lost.`}</Text>
         ) : ownsMain ? (
           <Text>The family copy is in your Google Drive. Ask another family member to open Settings on their phone and tap “Keep a second backup”, so losing one Google account loses nothing.</Text>
         ) : (
@@ -273,7 +275,7 @@ function SecondBackup() {
           }}
         />
       </VStack>
-    </Card>
+    </VStack>
   );
 }
 

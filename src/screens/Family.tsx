@@ -184,7 +184,12 @@ export function Family() {
       )}
 
       <Card padding={4}>
-        <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Phone history (who added or removed each phone)</Text>}>
+        <Collapsible defaultIsOpen={false} trigger={
+            <VStack gap={1} hAlign="start">
+              <Heading level={2}>Phone history</Heading>
+              <Text color="secondary">Who added or removed each phone</Text>
+            </VStack>
+          }>
           <List density="spacious">
             {deviceLog.map(e => (
               <ListItem
