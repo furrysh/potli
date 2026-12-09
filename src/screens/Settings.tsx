@@ -203,6 +203,7 @@ function BackupSection({count}: {count: number}) {
           {st.state !== 'working' && sync.backupNo && <Text size="lg">Backup no. {sync.backupNo}</Text>}
           {st.state !== 'working' && <Text color="secondary">{'lastSync' in st && st.lastSync ? `Last updated ${when(st.lastSync)}` : 'Not updated yet on this phone'}</Text>}
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
+          {st.state !== 'working' && sync.waitingDocs > 0 && <Banner status="info" title={`${sync.waitingDocs} ${sync.waitingDocs === 1 ? 'document is' : 'documents are'} waiting to go to Google Drive`} description="Press Sync now. Other family phones see it once it is there." />}
           <Button label="Sync now" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
           <OldFiles />
         </>

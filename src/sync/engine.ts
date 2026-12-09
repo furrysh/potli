@@ -89,6 +89,8 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
   let sealedKeys: Record<string, string> = {};
   let remoteIndex: Record<string, string> = {};
   let copy = 0;
+  // Fingerprints of the entries actually in the bundles (the index may promise more, see below).
+  const inBundles = new Set<string>();
 
   if (fam) {
     const check = checkFamilyFile(fam);
@@ -109,6 +111,7 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
       const bundle = parse<BundleFile>(b);
       if (b !== null && !bundle) return {ok: false, problem: 'unreadable'};
       for (const env of bundle?.envelopes ?? []) {
+        inBundles.add(envelopeHash(env));
         // Only entries listed in the signed index count (stops old copies being slipped back in).
         if (remoteIndex[env.id] !== envelopeHash(env)) continue;
         const r = await session.acceptEnvelope(env);
@@ -127,6 +130,9 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
   const changed =
     !fam ||
     fam.deviceLog.length !== session.deviceLog.length ||
+    // Two phones writing at once can leave an index that lists a change its bundle lacks;
+    // then every phone would skip that change for good. Write the bundles again to mend it.
+    Object.values(index).some(h => !inBundles.has(h)) ||
     sortedEntries(index).join() !== sortedEntries(remoteIndex).join() ||
     sortedEntries(keys).join() !== sortedEntries(sealedKeys).join();
   let sent = 0;
@@ -134,10 +140,16 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     const byBucket: Envelope[][] = Array.from({length: BUNDLES}, () => []);
     for (const env of mine) byBucket[bucketOf(env.id)].push(env);
     sent = mine.filter(e => remoteIndex[e.id] !== index[e.id]).length;
-    // Bundles first, then the family file that vouches for them.
-    for (let i = 0; i < BUNDLES; i++) await remote.write(`bundle-${i}` as FileName, JSON.stringify({format: 'potli-bundle/1', envelopes: byBucket[i]} satisfies BundleFile));
+    const parts: Partial<Record<FileName, string>> = {};
+    for (let i = 0; i < BUNDLES; i++) parts[`bundle-${i}` as FileName] = JSON.stringify({format: 'potli-bundle/1', envelopes: byBucket[i]} satisfies BundleFile);
     const next: Omit<FamilyFile, 'sig'> = {format: 'potli-family/1', copy: copy + 1, deviceLog: session.deviceLog, sealedKeys: keys, index, signer: session.identity.deviceId};
-    await remote.write('family', JSON.stringify({...next, sig: session.signAsDevice(familyBytes(next))} satisfies FamilyFile));
+    parts.family = JSON.stringify({...next, sig: session.signAsDevice(familyBytes(next))} satisfies FamilyFile);
+    if (remote.writeMany) await remote.writeMany(parts);
+    else {
+      // Separate files (older families): bundles first, then the family file that vouches for them.
+      for (let i = 0; i < BUNDLES; i++) await remote.write(`bundle-${i}` as FileName, parts[`bundle-${i}` as FileName]!);
+      await remote.write('family', parts.family);
+    }
     copy = copy + 1;
   }
   await session.setLastSeenCopy(copy);

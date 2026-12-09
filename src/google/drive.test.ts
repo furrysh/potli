@@ -116,3 +116,23 @@ describe('tidying Google Drive', () => {
     expect(leftovers(all, {folder: '', main: 'main'}, true)).toEqual({inFolder: [], elsewhere: []});
   });
 });
+
+describe('big family files', () => {
+  it('over Google simple-upload limit, the write goes as a resumable upload', async () => {
+    const calls: Array<{url: string; method: string; size: number}> = [];
+    const UP = 'https://www.googleapis.com/upload/drive/v3/files/main1';
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push({url, method: init.method ?? 'GET', size: String(init.body ?? '').length});
+      if (init.method === 'PATCH' && url.includes('uploadType=resumable')) return new Response('{}', {headers: {Location: `${UP}?uploadType=resumable&upload_id=abc`}});
+      return new Response(JSON.stringify({id: 'main1', version: '7'}));
+    }) as unknown as typeof fetch;
+    const drive = new Drive('TOKEN', f);
+    expect(await drive.update('main1', 'small')).toBe('7');
+    expect(calls[0].url).toContain('uploadType=media');
+    calls.length = 0;
+    expect(await drive.update('main1', 'x'.repeat(6_000_000))).toBe('7');
+    expect(calls.map(c => c.method)).toEqual(['PATCH', 'PUT']);
+    expect(calls[1].url).toContain('upload_id=abc');
+    expect(calls[1].size).toBe(6_000_000);
+  });
+});

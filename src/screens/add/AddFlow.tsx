@@ -48,6 +48,7 @@ function ChoiceInput({field, options, value, onChange}: {field: Field; options: 
         }}
         size="lg"
         placeholder="Choose one"
+        presentation="adaptive"
         hasSearch={options.length > 8}
         isOptional={field.isOptional}
         description={field.description}
@@ -90,6 +91,7 @@ function DateInput({field, kind, value, onChange}: {field: Field; kind: DateKind
         onChange={v => update(v ? toPart(v) : {})}
         size="lg"
         placeholder={label}
+        presentation="adaptive"
         hasSearch={options.length > 12}
       />
     </StackItem>

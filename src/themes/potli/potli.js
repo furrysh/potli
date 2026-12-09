@@ -728,6 +728,57 @@ export const potliTheme = {
         "backgroundColor": "var(--color-background-card)"
       }
     },
+    "selector": {
+      "base": {
+        "backgroundColor": "var(--potli-row)",
+        "borderRadius": "14px"
+      }
+    },
+    "selector-popup": {
+      "base": {
+        "borderRadius": "20px",
+        "borderWidth": "1px",
+        "borderStyle": "solid",
+        "borderColor": "var(--color-border)",
+        "backgroundColor": "var(--color-background-card)",
+        "boxShadow": "var(--shadow-high)",
+        "padding": "6px"
+      }
+    },
+    "selector-option-row": {
+      "base": {
+        "borderRadius": "14px",
+        "minHeight": "56px",
+        "fontSize": "1.125rem",
+        "transitionProperty": "background-color, color",
+        "transitionDuration": "var(--duration-fast)",
+        "transitionTimingFunction": "var(--ease-standard)"
+      },
+      "highlighted": {
+        "backgroundColor": "var(--color-background-muted)"
+      },
+      "selected": {
+        "backgroundColor": "var(--color-accent-muted)",
+        "fontWeight": "600"
+      }
+    },
+    "selector-option": {
+      "base": {
+        "backgroundColor": "transparent",
+        "boxShadow": "none",
+        "borderRadius": "0px",
+        "minHeight": "0px",
+        "marginBlock": "0px",
+        "--text-body-size": "1.125rem",
+        "--text-body-leading": "1.55"
+      }
+    },
+    "selector-search": {
+      "base": {
+        "borderRadius": "14px",
+        "fontSize": "1.125rem"
+      }
+    },
     "text-input": {
       "base": {
         "backgroundColor": "var(--potli-row)",
@@ -817,6 +868,45 @@ export const potliTheme = {
               "base": 16,
               "ratio": 1.1736
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse",
+          "width": {
+            "below": "lg"
+          }
+        },
+        "value": {
+          "typography": {
+            "scale": {
+              "base": 18,
+              "ratio": 1.125
+            }
+          },
+          "tokens": {
+            "--text-display-1-size": "2rem",
+            "--text-display-1-leading": "1.3",
+            "--text-heading-1-size": "1.625rem",
+            "--text-heading-1-leading": "1.38",
+            "--text-heading-2-size": "1.375rem",
+            "--text-heading-2-leading": "1.36",
+            "--text-heading-3-size": "1.25rem",
+            "--text-heading-3-leading": "1.4",
+            "--text-heading-4-size": "1.125rem",
+            "--text-heading-4-leading": "1.45",
+            "--text-body-size": "1.125rem",
+            "--text-body-leading": "1.55",
+            "--text-large-size": "1.25rem",
+            "--text-large-leading": "1.45",
+            "--text-label-size": "1.125rem",
+            "--text-label-leading": "1.45",
+            "--text-label-weight": "600",
+            "--text-supporting-size": "1.125rem",
+            "--text-supporting-leading": "1.45",
+            "--text-code-size": "1.3125rem",
+            "--text-code-leading": "1.4"
           }
         }
       },

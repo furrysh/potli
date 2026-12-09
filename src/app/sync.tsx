@@ -3,7 +3,7 @@ import {goToGoogle, rememberGoogleAccount, takeArrival, type GoogleAccess, type 
 import {googleReady} from '../google/config';
 import {canOpenDocs, createFamilyFiles, docStore, familyRemote, folderName, Drive, leftovers, listAccess, oneFile, removeAccess, type DriveAccess, type DriveFiles, type DriveItem} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
-import {fetchDoc, mergeShelves, sendDocs} from '../docs/shelves';
+import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
 import type {DocRef} from '../logic/types';
 import type {Remote} from '../sync/remote';
@@ -112,6 +112,8 @@ interface SyncApi {
   /** Read the list; `interactive` allows going to Google sign-in. */
   loadPeople(interactive: boolean): Promise<void>;
   removePerson(a: DriveAccess): Promise<boolean>;
+  /** Documents on this phone not yet in Google Drive. */
+  waitingDocs: number;
   /** The latest backup's number, like 20261209-3 (date, then that day's count). */
   backupNo: string | null;
   /** When each phone last updated the family copy (ISO time), by device id. */
@@ -146,6 +148,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const readShelves = useCallback(async () => setShelves((await session.load()).docShelves), [session]);
   const [seen, setSeen] = useState<Record<string, string>>({});
   const [backupNo, setBackupNo] = useState<string | null>(null);
+  const [waitingDocs, setWaitingDocs] = useState(0);
   const [oldFiles, setOldFiles] = useState<DriveItem[] | null>(null);
 
   useEffect(() => {
@@ -267,7 +270,11 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
             // Documents ride along: new ones go up, removed ones come out.
             const listedNow = (await session.load()).docShelves;
             const now = listedNow.length ? listedNow : f.main ? [f.main] : [];
-            if (now.length && now.every(id => canOpenDocs(f, id))) await sendDocs(store, now, session).catch(() => 0);
+            if (now.length && now.every(id => canOpenDocs(f, id))) {
+              await resendMissing(store, now, session).catch(() => 0);
+              await sendDocs(store, now, session).catch(() => 0);
+              setWaitingDocs((await session.pendingDocs()).length);
+            }
             if (f.main) {
               const file = oneFile(drive, f.main);
               const n = numberBackup(readBackupDay(await file.read('backups').catch(() => null)), res.copy, res.wrote, new Date(at));
@@ -324,6 +331,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     async (name: string, pages: string[]) => {
       const {ref, sealed} = lockDoc(name, pages);
       await session.keepDoc(ref.id, sealed, true);
+      setWaitingDocs(n => n + 1);
       return ref;
     },
     [session],
@@ -517,7 +525,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     return ok;
   }, [oldFiles, files]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, removePhone, oldFiles, findOldFiles, clearOldFiles, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, oldFiles, findOldFiles, clearOldFiles, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

@@ -82,6 +82,30 @@ const C = {
 /* Motion (Stitch's motion spec). */
 const EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)';
 
+const TEXT_TOKENS = {
+  '--text-display-1-size': '2rem',
+  '--text-display-1-leading': '1.3',
+  '--text-heading-1-size': '1.625rem',
+  '--text-heading-1-leading': '1.38',
+  '--text-heading-2-size': '1.375rem',
+  '--text-heading-2-leading': '1.36',
+  '--text-heading-3-size': '1.25rem',
+  '--text-heading-3-leading': '1.4',
+  '--text-heading-4-size': '1.125rem',
+  '--text-heading-4-leading': '1.45',
+  '--text-body-size': '1.125rem',
+  '--text-body-leading': '1.55',
+  '--text-large-size': '1.25rem',
+  '--text-large-leading': '1.45',
+  '--text-label-size': '1.125rem',
+  '--text-label-leading': '1.45',
+  '--text-label-weight': '600',
+  '--text-supporting-size': '1.125rem',
+  '--text-supporting-leading': '1.45',
+  '--text-code-size': '1.3125rem',
+  '--text-code-leading': '1.4',
+} as const;
+
 export const potliTheme = defineTheme({
   name: 'potli',
   extends: neutralTheme,
@@ -197,27 +221,7 @@ export const potliTheme = defineTheme({
     /* Fonts */
     '--font-family-code': '"Spline Sans Mono", ui-monospace, Menlo, monospace',
     /* Type scale (Stitch, with the 18 px floor). */
-    '--text-display-1-size': '2rem',
-    '--text-display-1-leading': '1.3',
-    '--text-heading-1-size': '1.625rem',
-    '--text-heading-1-leading': '1.38',
-    '--text-heading-2-size': '1.375rem',
-    '--text-heading-2-leading': '1.36',
-    '--text-heading-3-size': '1.25rem',
-    '--text-heading-3-leading': '1.4',
-    '--text-heading-4-size': '1.125rem',
-    '--text-heading-4-leading': '1.45',
-    '--text-body-size': '1.125rem',
-    '--text-body-leading': '1.55',
-    '--text-large-size': '1.25rem',
-    '--text-large-leading': '1.45',
-    '--text-label-size': '1.125rem',
-    '--text-label-leading': '1.45',
-    '--text-label-weight': '600',
-    '--text-supporting-size': '1.125rem',
-    '--text-supporting-leading': '1.45',
-    '--text-code-size': '1.3125rem',
-    '--text-code-leading': '1.4',
+    ...TEXT_TOKENS,
     /* Motion (Stitch's motion spec, through Astryx's motion tokens):
        press 90 ms, PIN reveal 180, toast 200, back 220, dialog 240, push 260. */
     '--duration-fast-min': '90ms',
@@ -366,6 +370,41 @@ export const potliTheme = defineTheme({
         marginBlock: '6px',
       },
     },
+    /* Dropdowns (insurer, bank, day, month, year): a rounded field like the
+       text fields, a rounded list, and rows that tint softly when chosen. */
+    selector: {
+      base: {backgroundColor: 'var(--potli-row)', borderRadius: '14px'},
+    },
+    'selector-popup': {
+      base: {
+        borderRadius: '20px',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: 'var(--color-border)',
+        backgroundColor: 'var(--color-background-card)',
+        boxShadow: 'var(--shadow-high)',
+        padding: '6px',
+      },
+    },
+    'selector-option-row': {
+      base: {
+        borderRadius: '14px',
+        minHeight: '56px',
+        fontSize: '1.125rem',
+        transitionProperty: 'background-color, color',
+        transitionDuration: 'var(--duration-fast)',
+        transitionTimingFunction: 'var(--ease-standard)',
+      },
+      highlighted: {backgroundColor: 'var(--color-background-muted)'},
+      selected: {backgroundColor: 'var(--color-accent-muted)', fontWeight: '600'},
+    },
+    /* An option is built from a list row: drop the row's own white cell inside the list. */
+    'selector-option': {
+      base: {backgroundColor: 'transparent', boxShadow: 'none', borderRadius: '0px', minHeight: '0px', marginBlock: '0px', '--text-body-size': '1.125rem', '--text-body-leading': '1.55'},
+    },
+    'selector-search': {
+      base: {borderRadius: '14px', fontSize: '1.125rem'},
+    },
     'text-input': {
       base: {
         backgroundColor: 'var(--potli-row)',
@@ -437,6 +476,12 @@ export const potliTheme = defineTheme({
      More contrast: stronger lines and text. */
   adaptations: {
     rules: [
+      /* The neutral theme drops phones (touch, narrow) to a 16 px body. Potli
+         keeps its 18 px floor on every screen (Kshitij's rule). */
+      {
+        when: {pointer: 'coarse', width: {below: 'lg'}},
+        value: {typography: {scale: {base: 18, ratio: 1.125}}, tokens: {...TEXT_TOKENS}},
+      },
       {
         when: {contrast: 'more'},
         value: {

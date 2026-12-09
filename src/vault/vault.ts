@@ -487,6 +487,12 @@ export class Session {
     return out;
   }
 
+  /** Ids of every document whose locked pages this phone keeps. */
+  async keptDocIds(): Promise<string[]> {
+    this.live();
+    return (await this.kv.keys(K.doc)).map(k => k.slice(K.doc.length));
+  }
+
   /** A removed document: dropped here now, and from Google Drive at the next update. */
   async dropDoc(id: string): Promise<void> {
     this.live();

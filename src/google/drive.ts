@@ -2,6 +2,8 @@ import {PackedRemote, type FileName, type Remote} from '../sync/remote';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+/** Bigger writes use a resumable upload (Google's simple upload stops at 5 MB). */
+export const SIMPLE_UPLOAD_MAX = 4_500_000;
 
 export class DriveError extends Error {
   status: number;
@@ -63,9 +65,22 @@ export class Drive {
     }
   }
 
-  /** Writes the file; returns Drive's new version number for it (when Drive says). */
+  /**
+   * Writes the file; returns Drive's new version number for it (when Drive says).
+   * Google takes at most 5 MB in one simple upload, and the family file grows with
+   * its documents, so a bigger file goes up as a resumable upload (two requests).
+   */
   async update(fileId: string, text: string): Promise<string> {
-    const res = await this.call(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    const id = encodeURIComponent(fileId);
+    let res: Response;
+    if (new Blob([text]).size <= SIMPLE_UPLOAD_MAX) {
+      res = await this.call(`${UPLOAD}/files/${id}?uploadType=media&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    } else {
+      const start = await this.call(`${UPLOAD}/files/${id}?uploadType=resumable&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream'}, body: '{}'});
+      const session = start.headers.get('Location');
+      if (!session || !session.startsWith(`${UPLOAD}/files/`)) throw new DriveError(0, 'Google Drive gave no upload address');
+      res = await this.call(session, {method: 'PUT', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    }
     try {
       return String(((await res.json()) as {version?: string | number}).version ?? '');
     } catch {
