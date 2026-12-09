@@ -446,6 +446,10 @@ export const potliTheme = {
       },
       "variant:ghost": {
         "color": "var(--color-text-accent)"
+      },
+      "variant:danger-soft": {
+        "backgroundColor": "var(--color-error-muted)",
+        "color": "var(--color-on-error-muted)"
       }
     },
     "badge": {
@@ -696,6 +700,12 @@ export const potliTheme = {
         "color": "var(--color-text-accent)",
         "borderRadius": "9999px",
         "boxShadow": "none"
+      }
+    },
+    "avatar-fallback": {
+      "base": {
+        "backgroundColor": "var(--color-accent)",
+        "color": "var(--color-on-accent)"
       }
     },
     "clickable-card": {

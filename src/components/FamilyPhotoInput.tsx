@@ -55,7 +55,7 @@ export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?:
           {photo && (
             <Button
               label="Remove photo"
-              variant="destructive"
+              variant="danger-soft"
               size="lg"
               width="100%"
               icon={<Icon icon={TrashIcon} />}

@@ -122,7 +122,7 @@ export function Family() {
                           <VStack gap={1} hAlign="start">
                             {!isMe && <Text type="supporting" color="secondary">{t.text}</Text>}
                             {t.quiet && <Badge variant="warning" label="Quiet for a month: lost, or Potli deleted?" />}
-                            {!isMe && <Button label="Remove this phone" variant="ghost" size="lg" onClick={() => setRemoving(d)} />}
+                            {!isMe && <Button label="Remove this phone" variant="danger-soft" size="lg" onClick={() => setRemoving(d)} />}
                           </VStack>
                         }
                         endContent={isMe ? <Badge variant="success" label="This phone" /> : undefined}
@@ -290,7 +290,7 @@ function GoogleAccounts() {
                     {a.role !== 'owner' && (
                       <HStack gap={2}>
                         {a.kind === 'user' && <Button label="Change" size="lg" isDisabled={isBusy} onClick={() => { setChanging(a); setAdding(false); setEmail(''); }} />}
-                        <Button label="Remove" variant="destructive" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
+                        <Button label="Remove" variant="danger-soft" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
                       </HStack>
                     )}
                   </VStack>

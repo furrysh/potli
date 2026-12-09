@@ -765,6 +765,11 @@
     color: var(--color-text-accent);
   }
 
+  .astryx-button[data-variant="danger-soft"] {
+    background-color: var(--color-error-muted);
+    color: var(--color-on-error-muted);
+  }
+
   .astryx-badge[data-variant="neutral"] {
     background-color: var(--color-background-muted);
     color: var(--color-text-primary);
@@ -1525,6 +1530,11 @@
     color: var(--color-text-accent);
     border-radius: 9999px;
     box-shadow: none;
+  }
+
+  .astryx-avatar-fallback {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .astryx-clickable-card {

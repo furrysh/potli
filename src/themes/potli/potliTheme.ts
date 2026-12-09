@@ -292,7 +292,16 @@ export const potliTheme = defineTheme({
       'variant:destructive': {
         backgroundColor: 'var(--color-error)',
         color: 'var(--color-on-error)',
+      },      /* Stitch's soft red pill: "Remove" on a row, where a full red button
+         would shout. The full red stays for Erase and Delete. */
+      'variant:danger-soft': {
+        backgroundColor: 'var(--color-error-muted)',
+        color: 'var(--color-on-error-muted)',
       },
+    },
+    /* Member initials sit in a filled plum circle, as in Stitch. */
+    'avatar-fallback': {
+      base: {backgroundColor: 'var(--color-accent)', color: 'var(--color-on-accent)'},
     },
     /* Cards: one tonal step up from the page, a hairline, 20 px corners. */
     card: {

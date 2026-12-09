@@ -1,6 +1,8 @@
 import {Card} from '@astryxdesign/core/Card';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
+import {HStack} from '@astryxdesign/core/HStack';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
@@ -11,7 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {ArrowPathIcon, ChevronRightIcon, CloudIcon, ExclamationTriangleIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, ChevronRightIcon, CloudIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
 import {Screen} from '../components/Screen';
@@ -171,6 +173,11 @@ function BackupSection({count}: {count: number}) {
   return (
     <VStack gap={3}>
       <Heading level={2}>Backup in Google Drive</Heading>
+      {(st.state === 'idle' || st.state === 'working') && !sync.googleMessage?.ok && (
+        <HStack>
+          <Badge variant="success" label="Connected" />
+        </HStack>
+      )}
       {sync.googleMessage && <Banner status={sync.googleMessage.ok ? 'success' : 'error'} title={sync.googleMessage.text} />}
       {st.state === 'not-set-up' && <Text color="secondary">Google sign-in for Potli is not set up yet, so everything stays locked on this phone only.</Text>}
       {st.state === 'not-connected' && (
@@ -259,7 +266,7 @@ function EraseSection() {
   return (
     <Card padding={4}>
       <VStack gap={3}>
-        <Banner status="error" icon={<Icon icon={ExclamationTriangleIcon} />} title="Erase Potli from this phone" />
+        <Heading level={2}>Erase Potli from this phone</Heading>
         <Text color="secondary">Removes everything Potli keeps on this phone, for good. The family's backup in Google Drive stays, and a family member can add this phone again.</Text>
         {!open ? (
           <Button label="Erase Potli from this phone…" variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
