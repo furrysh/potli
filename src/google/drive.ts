@@ -88,6 +88,19 @@ export class Drive {
     }
   }
 
+  /**
+   * Drive keeps old versions of a file (up to 100, for 30 days) and they count
+   * against the owner's storage. The family file is rewritten often and carries
+   * the documents, so Potli deletes all but the newest `keep` versions.
+   */
+  async pruneVersions(fileId: string, keep = 2): Promise<number> {
+    const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}/revisions?fields=revisions(id)&pageSize=200`);
+    const all = ((await res.json()) as {revisions?: {id: string}[]}).revisions ?? [];
+    const old = all.slice(0, Math.max(0, all.length - keep));
+    for (const r of old) await this.call(`${API}/files/${encodeURIComponent(fileId)}/revisions/${encodeURIComponent(r.id)}`, {method: 'DELETE'}).catch(() => undefined);
+    return old.length;
+  }
+
   /** Drive's version number for a file: goes up on every change (a tiny call, no download). */
   async version(fileId: string): Promise<string> {
     const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=version`);
@@ -298,6 +311,8 @@ export function oneFile(drive: Drive, id: string): PackedRemote {
       const kept = copies.get(id);
       if (version && kept?.version === version) return kept.text;
       const text = await drive.read(id);
+      // The family file is made with empty text, so missing means gone (deleted, or its Google account closed).
+      if (text === null) throw new DriveError(404, 'The family file is gone');
       if (version) copies.set(id, {version, text});
       return text;
     },
@@ -337,6 +352,11 @@ export function docStore(drive: Drive, ids: DriveFiles) {
 export function folderName(family?: string): string {
   const n = (family ?? '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(0, 40);
   return n ? `Potli – ${n} (locked)` : 'Potli family copy (locked)';
+}
+
+/** The second backup's folder, in another member's Drive. */
+export function backupFolderName(family?: string): string {
+  return folderName(family).replace(/ \(locked\)$/, ' (second backup, locked)');
 }
 
 export async function createFamilyFiles(drive: Drive, family?: string): Promise<DriveFiles> {

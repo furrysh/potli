@@ -39,8 +39,8 @@ export interface OneFile {
  * `seen` (when each phone last updated; shown in Family and phones) and `backups`
  * (the day's first copy number, for backup numbers). Neither holds secrets.
  */
-export type PartName = FileName | 'docs' | 'seen' | 'backups';
-const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups'];
+export type PartName = FileName | 'docs' | 'seen' | 'backups' | 'mirror';
+const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups', 'mirror'];
 
 export interface PackedFile {
   format: 'potli-copy/2';

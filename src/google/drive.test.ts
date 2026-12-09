@@ -8,7 +8,10 @@ function fakeFetch() {
   const f = (async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
     calls.push({url, method, auth: (init.headers as Record<string, string>).Authorization, body: String(init.body ?? '')});
-    if (method === 'POST' && url.includes('/files?')) return new Response(JSON.stringify({id: `f${++n}`}));
+    if (method === 'POST' && url.includes('/files?')) {
+      store.set(`f${++n}`, '');
+      return new Response(JSON.stringify({id: `f${n}`}));
+    }
     const id = /files\/([^/?]+)/.exec(url)?.[1] ?? '';
     if (method === 'PATCH') {
       store.set(id, String(init.body));
