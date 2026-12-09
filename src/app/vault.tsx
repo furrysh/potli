@@ -23,6 +23,10 @@ interface VaultApi {
   /** Locks now: drops every key and decrypted entry from memory. */
   lock(): void;
   erase(): Promise<void>;
+  /** A family phone took this phone out of the family: erase it here and say why. */
+  eraseRemoved(): Promise<void>;
+  /** Why the erased screen shows: too many wrong passwords, or removed by the family. */
+  erasedWhy: 'password' | 'removed';
   refresh(): Promise<void>;
   /** Moves from setup straight into the app (after the fingerprint step). */
   enter(): void;
@@ -36,6 +40,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
   const [session, setSession] = useState<Session | null>(null);
   const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0});
   const pendingSession = useRef<Session | null>(null);
+  const [erasedWhy, setErasedWhy] = useState<'password' | 'removed'>('password');
 
   const readInfo = useCallback(async (v: Vault) => {
     setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords()});
@@ -124,6 +129,14 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       setVault(v);
       await readInfo(v);
       setPhase('new');
+    },
+    erasedWhy,
+    async eraseRemoved() {
+      session?.close();
+      setSession(null);
+      await vault?.erase();
+      setErasedWhy('removed');
+      setPhase('erased');
     },
     async refresh() {
       if (vault) await readInfo(vault);

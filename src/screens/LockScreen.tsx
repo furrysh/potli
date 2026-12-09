@@ -6,10 +6,11 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
-import {FingerPrintIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
 import {PasswordInput} from '../components/PasswordInput';
 import {APP_VERSION} from '../app/version';
-import {LockFrame} from '../components/LockFrame';
+import {BrandMark, LockFrame} from '../components/LockFrame';
+import {Card} from '@astryxdesign/core/Card';
 import {attemptState, MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {useVault} from '../app/vault';
 
@@ -81,7 +82,7 @@ export function LockScreen() {
 
   return (
     <LockFrame>
-      <img src="brand/potli-mark-dark.svg" alt="Potli" width={150} height={150} />
+      <BrandMark size={120} alt="Potli" />
       <VStack gap={1} hAlign="center">
         <Heading level={1} justify="center">
           Hello{v.memberName ? `, ${v.memberName}` : ''}
@@ -104,6 +105,7 @@ export function LockScreen() {
         )}
         {problem && <Banner status="info" title={problem} />}
         {usePassword ? (
+          <Card padding={4}>
           <VStack gap={3}>
             <PasswordInput label="Your password" description="The words you chose when you set up Potli." value={password} onChange={setPassword} onEnter={tryPassword} hasAutoFocus={!v.hasPasskey} />
             {state === 'warn' && <Banner status="warning" title="That password did not work." description={`${MAX_PASSWORD_TRIES - wrong} tries left.`} />}
@@ -112,6 +114,7 @@ export function LockScreen() {
             )}
             <Button label={isChecking ? 'Checking…' : 'Unlock'} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} onClick={tryPassword} />
           </VStack>
+          </Card>
         ) : (
           <Button label="Use my password instead" variant="ghost" size="lg" width="100%" onClick={() => setUsePassword(true)} />
         )}
@@ -119,7 +122,7 @@ export function LockScreen() {
       <Text type="supporting" color="secondary" justify="center">
         After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.
       </Text>
-      <Badge variant="yellow" label="Test version: use made-up data only" />
+      <Badge variant="warning" label="Test version: use made-up data only" />
       <Text type="supporting" color="secondary" justify="center">
         Version {APP_VERSION}
       </Text>
@@ -131,15 +134,17 @@ export function ErasedScreen() {
   const v = useVault();
   return (
     <LockFrame gap={5}>
-      <img src="brand/potli-mark-dark.svg" alt="" width={120} height={120} />
+      <BrandMark size={110} />
       <Heading level={1} justify="center">
         Potli was erased from this phone
       </Heading>
-      <Text justify="center">The password was wrong {MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone.</Text>
-      <Text color="secondary" justify="center">
-        When family sharing is ready, another family member can add this phone again and everything comes back from the family copy.
+      <Text justify="center">
+        {v.erasedWhy === 'removed'
+          ? 'A family member took this phone out of the family, so Potli removed everything it kept on this phone.'
+          : `The password was wrong ${MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.`}
       </Text>
-      <Button label="Start again" variant="secondary" size="lg" width="100%" onClick={() => void v.erase()} />
+      <Banner status="info" title="Your family's copy is still safe" description="A family member can add this phone again from Family and phones, and everything comes back." />
+      <Button label="Start again" variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase()} />
     </LockFrame>
   );
 }

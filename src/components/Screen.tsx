@@ -3,9 +3,9 @@ import {Layout, LayoutContent, LayoutHeader} from '@astryxdesign/core/Layout';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Heading} from '@astryxdesign/core/Heading';
+import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {Badge} from '@astryxdesign/core/Badge';
 import {VStack} from '@astryxdesign/core/VStack';
 import {ArrowLeftIcon, LockClosedIcon, MoonIcon, SunIcon} from '@heroicons/react/24/outline';
 import {useLook} from '../app/look';
@@ -16,28 +16,59 @@ import {RowsSkeleton, useFirstOpen} from './Loading';
 export const CONTENT_WIDTH = 640;
 
 /**
- * Every screen: a big Back button in the same place (top left), the title,
- * and Lock always in the top right. One task per screen.
+ * Every screen (Stitch header): Back top-left (on Home, the Potli icon and name),
+ * the light/dark switch and Lock top-right, then the title. One task per screen.
  */
-export function Screen({title, children, loadingKey, skeleton}: {title: string; children: ReactNode; loadingKey?: string; skeleton?: ReactNode}) {
+export function Screen({
+  title,
+  titleStart,
+  titleEnd,
+  subtitle,
+  children,
+  loadingKey,
+  skeleton,
+}: {
+  title: string;
+  /** Icon chip before the title, e.g. the kind of entry. */
+  titleStart?: ReactNode;
+  /** Small count or badge after the title. */
+  titleEnd?: ReactNode;
+  subtitle?: ReactNode;
+  children: ReactNode;
+  loadingKey?: string;
+  skeleton?: ReactNode;
+}) {
   const nav = useNav();
   const isLoading = useFirstOpen(loadingKey ?? title, loadingKey ? 450 : 0);
   const {lock} = useLock();
   const look = useLook();
+  const isHome = !nav.canGoBack;
   return (
     <Layout
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
-        <LayoutHeader padding={3} role="banner">
-          <VStack gap={2}>
-            <HStack gap={2} vAlign="center">
-              {nav.canGoBack ? (
-                <Button label="Back" size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} onClick={nav.back} />
-              ) : (
-                <img src="brand/potli-icon.svg" alt="" width={52} height={52} />
-              )}
-              <StackItem size="fill">{null}</StackItem>
+        <LayoutHeader padding={5} role="banner">
+          <HStack gap={2} vAlign="center">
+            {isHome ? (
+              <HStack gap={2} vAlign="center">
+                <img src="brand/potli-icon.svg" alt="" width={44} height={44} />
+                <Heading level={2}>{title}</Heading>
+              </HStack>
+            ) : (
+              <Button label="Back" size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} onClick={nav.back} />
+            )}
+            <StackItem size="fill">{null}</StackItem>
+            {isHome ? (
+              <Button
+                label={look.isDark ? 'Light' : 'Dark'}
+                aria-label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
+                size="lg"
+                variant="secondary"
+                icon={<Icon icon={look.isDark ? SunIcon : MoonIcon} />}
+                onClick={() => look.setMode(look.isDark ? 'light' : 'dark')}
+              />
+            ) : (
               <Button
                 label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
                 isIconOnly
@@ -46,18 +77,26 @@ export function Screen({title, children, loadingKey, skeleton}: {title: string; 
                 icon={<Icon icon={look.isDark ? SunIcon : MoonIcon} />}
                 onClick={() => look.setMode(look.isDark ? 'light' : 'dark')}
               />
-              <Button label="Lock" size="lg" variant="secondary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
-            </HStack>
-            <HStack gap={2} vAlign="center" wrap="wrap">
-              <Heading level={1}>{title}</Heading>
-              <Badge variant="yellow" label="Test version" />
-            </HStack>
-          </VStack>
+            )}
+            <Button label="Lock" size="lg" variant="primary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
+          </HStack>
         </LayoutHeader>
       }
       content={
-        <LayoutContent role="main" padding={4}>
-          <VStack gap={6} paddingBlockEnd={10}>
+        <LayoutContent role="main" padding={5}>
+          <VStack gap={5} paddingBlockEnd={10}>
+            {!isHome && (
+              <HStack gap={3} vAlign="center">
+                {titleStart}
+                <StackItem size="fill">
+                  <VStack gap={0.5}>
+                    <Heading level={1}>{title}</Heading>
+                    {subtitle && <Text color="secondary">{subtitle}</Text>}
+                  </VStack>
+                </StackItem>
+                {titleEnd}
+              </HStack>
+            )}
             {loadingKey && isLoading ? (skeleton ?? <RowsSkeleton />) : children}
           </VStack>
         </LayoutContent>

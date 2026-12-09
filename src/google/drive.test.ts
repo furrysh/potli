@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createFamilyFiles, Drive, familyRemote, listAccess, removeAccess} from './drive';
+import {createFamilyFiles, Drive, familyRemote, leftovers, listAccess, removeAccess, type DriveItem} from './drive';
 
 function fakeFetch() {
   const calls: Array<{url: string; method: string; auth: string; body: string}> = [];
@@ -90,5 +90,29 @@ describe('folder name', () => {
     expect(folderName('Sharma family')).toBe('Potli – Sharma family (locked)');
     expect(folderName(' In/laws\n')).toBe('Potli – Inlaws (locked)');
     expect(folderName('')).toBe('Potli family copy (locked)');
+  });
+});
+
+describe('tidying Google Drive', () => {
+  const F = 'application/vnd.google-apps.folder';
+  const all: DriveItem[] = [
+    {id: 'fold', name: 'Potli – Sharma (locked)', mimeType: F},
+    {id: 'main', name: 'potli-family', mimeType: 'application/octet-stream', parents: ['fold']},
+    {id: 'oldfam', name: 'potli-family', mimeType: 'application/octet-stream', parents: ['fold']},
+    {id: 'docs0', name: 'potli-docs-0', mimeType: 'application/octet-stream', parents: ['fold']},
+    {id: 'test1', name: 'Potli family copy (locked)', mimeType: F},
+    {id: 'test1f', name: 'potli-family', mimeType: 'application/octet-stream', parents: ['test1']},
+    {id: 'loose', name: 'potli-family', mimeType: 'application/octet-stream', parents: ['root']},
+  ];
+  it('keeps the family folder and file; old files in it go only once every phone moved on', () => {
+    const ids = {folder: 'fold', main: 'main'};
+    expect(leftovers(all, ids, false).inFolder).toEqual([]);
+    expect(leftovers(all, ids, true).inFolder.map(f => f.id)).toEqual(['oldfam', 'docs0']);
+  });
+  it('lists other Potli folders once (not their files) and loose files', () => {
+    expect(leftovers(all, {folder: 'fold', main: 'main'}, true).elsewhere.map(f => f.id)).toEqual(['test1', 'loose']);
+  });
+  it('a joined phone (no folder of its own) never tidies', () => {
+    expect(leftovers(all, {folder: '', main: 'main'}, true)).toEqual({inFolder: [], elsewhere: []});
   });
 });

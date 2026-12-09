@@ -54,3 +54,24 @@ describe('verifyDeviceLog (signed, review F4)', () => {
     expect(verifyDeviceLog(log)).toMatchObject({ok: false, badIndex: 3});
   });
 });
+
+describe('removing a phone', () => {
+  it('a family phone can remove another; entries signed earlier still have a known signer', () => {
+    const log = appendEntry(sampleLog(), add(iphone, "Mom's iPhone", 'mom', 'remove'), pixel);
+    const r = verifyDeviceLog(log);
+    expect(r.ok).toBe(true);
+    expect([...r.active.keys()]).toEqual([pixel.deviceId]);
+    expect(r.known.has(iphone.deviceId)).toBe(true);
+  });
+  it('rejects removing a phone that is not in the family, or with other keys', () => {
+    expect(verifyDeviceLog(appendEntry(sampleLog(), add(evil, 'Unknown', 'mom', 'remove'), pixel)).ok).toBe(false);
+    const swapped = {...add(iphone, "Mom's iPhone", 'mom', 'remove'), boxPublicKey: b64(evil.boxPublicKey)};
+    expect(verifyDeviceLog(appendEntry(sampleLog(), swapped, pixel)).ok).toBe(false);
+  });
+  it('a removed phone cannot sign anything more, nor come back under its old keys', () => {
+    let log = appendEntry(sampleLog(), add(iphone, "Mom's iPhone", 'mom', 'remove'), pixel);
+    expect(verifyDeviceLog(appendEntry(log, add(evil, 'Laptop', 'mom'), iphone)).ok).toBe(false);
+    log = appendEntry(log, add(iphone, "Mom's iPhone", 'mom'), pixel);
+    expect(verifyDeviceLog(log).ok).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ChevronRightIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, PrinterIcon} from '@heroicons/react/24/outline';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -9,7 +9,6 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Button} from '@astryxdesign/core/Button';
-import {Divider} from '@astryxdesign/core/Divider';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Screen} from '../components/Screen';
@@ -78,7 +77,7 @@ export function Register() {
                 </Text>
               </VStack>
             </HStack>
-            <List hasDividers density="spacious">
+            <List density="spacious">
               {mine.map(i => {
                 const where = fact(i, 'Where the original is');
                 const nominee = fact(i, 'Nominee');
@@ -104,6 +103,7 @@ export function Register() {
               <Button
                 label={`Print a large-print list for ${m.name}`}
                 size="lg"
+                icon={<Icon icon={PrinterIcon} />}
                 onClick={() => showToast({body: `In the working version this prints ${m.name}'s accounts and nominees, with no PINs.`})}
               />
             )}
@@ -111,8 +111,7 @@ export function Register() {
             </Card>
         );
       })}
-      <Divider />
-      <Text type="supporting" color="secondary">
+      <Text color="secondary" justify="center">
         Potli helps the family find what exists. It does not make anyone a legal heir: banks, depositories and insurers pay out through nominees and succession papers.
       </Text>
     </Screen>

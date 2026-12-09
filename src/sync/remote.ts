@@ -32,9 +32,13 @@ export interface OneFile {
   write(text: string): Promise<void>;
 }
 
-/** Parts of the one family file: the family copy, and the locked documents. */
-export type PartName = FileName | 'docs';
-const PARTS: string[] = [...FILE_NAMES, 'docs'];
+/**
+ * Parts of the one family file: the family copy, the locked documents, and
+ * `seen` (when each phone last updated; shown in Family and phones) and `backups`
+ * (the day's first copy number, for backup numbers). Neither holds secrets.
+ */
+export type PartName = FileName | 'docs' | 'seen' | 'backups';
+const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups'];
 
 export interface PackedFile {
   format: 'potli-copy/2';

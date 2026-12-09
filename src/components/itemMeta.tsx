@@ -1,4 +1,5 @@
-import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {Card} from '@astryxdesign/core/Card';
+import {Center} from '@astryxdesign/core/Center';
 import {ListItem} from '@astryxdesign/core/List';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 import {useMemo} from 'react';
@@ -10,13 +11,13 @@ import {
   ChevronRightIcon,
   CreditCardIcon,
   DevicePhoneMobileIcon,
-  GlobeAltIcon,
   BuildingLibraryIcon,
   ChartBarIcon,
-  HeartIcon,
   BanknotesIcon,
   HomeModernIcon,
   DocumentTextIcon,
+  KeyIcon,
+  ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import type {ComponentType, SVGProps} from 'react';
 import type {Item, ItemType} from '../logic/types';
@@ -55,15 +56,41 @@ export function itemName(item: Item): string {
 }
 
 /**
- * Each kind of thing has its own jewel colour, so a parent can say
- * "the green one": saffron PINs, peacock passwords, leaf bank, rose insurance.
+ * Each kind of thing has its own colour (Stitch): pink PINs and cards, blue
+ * passwords, green bank and deposits, orange insurance, purple documents.
+ * Always with an icon and words, never colour alone.
  */
-export const CATEGORY_TONE: Record<Category, {card: 'orange' | 'teal' | 'green' | 'red'; icon: 'orange' | 'teal' | 'green' | 'red'}> = {
-  pins: {card: 'orange', icon: 'orange'},
-  logins: {card: 'teal', icon: 'teal'},
-  money: {card: 'green', icon: 'green'},
-  insurance: {card: 'red', icon: 'red'},
+export type Tone = 'pink' | 'blue' | 'green' | 'orange' | 'purple';
+export const CATEGORY_TONE: Record<Category, Tone> = {
+  pins: 'pink',
+  logins: 'blue',
+  money: 'green',
+  insurance: 'orange',
 };
+
+/** The icon for each kind on Home and at the top of its list. */
+export const CATEGORY_ICON: Record<Category, ComponentType<SVGProps<SVGSVGElement>>> = {
+  pins: CreditCardIcon,
+  logins: KeyIcon,
+  money: BuildingLibraryIcon,
+  insurance: ShieldCheckIcon,
+};
+
+export function toneOf(type: ItemType): Tone {
+  const cat = categoryOf(type);
+  return cat ? CATEGORY_TONE[cat] : 'purple';
+}
+
+/** A soft tinted tile with the kind's icon in its colour. */
+export function KindChip({icon, tone, size = 48}: {icon: ComponentType<SVGProps<SVGSVGElement>>; tone: Tone; size?: 48 | 56}) {
+  return (
+    <Card variant={tone} padding={0} width={size} height={size}>
+      <Center height="100%">
+        <Icon icon={icon} size="lg" color={tone} />
+      </Center>
+    </Card>
+  );
+}
 
 export function categoryOf(type: ItemType): Category | null {
   const hit = (Object.keys(CATEGORY_TYPES) as Category[]).find(c => CATEGORY_TYPES[c].includes(type));
@@ -73,10 +100,10 @@ export function categoryOf(type: ItemType): Category | null {
 export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>> = {
   card: CreditCardIcon,
   upi: DevicePhoneMobileIcon,
-  login: GlobeAltIcon,
+  login: KeyIcon,
   bank: BuildingLibraryIcon,
   demat: ChartBarIcon,
-  insurance: HeartIcon,
+  insurance: ShieldCheckIcon,
   investment: BanknotesIcon,
   loan: HomeModernIcon,
   document: DocumentTextIcon,
@@ -84,14 +111,12 @@ export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>>
 
 /** The kind's icon in its jewel colour, for lists of kinds (add flow). */
 export function TypeChip({type}: {type: ItemType}) {
-  const cat = categoryOf(type);
-  return <NavIcon icon={<Icon icon={TYPE_ICON[type]} size="lg" color={cat ? CATEGORY_TONE[cat].icon : 'secondary'} />} />;
+  return <KindChip icon={TYPE_ICON[type]} tone={toneOf(type)} />;
 }
 
 /** A round icon chip says what kind of thing it is at a glance (no fake bank logos). */
-export function ItemBadge({item}: {item: Item}) {
-  const cat = categoryOf(item.type);
-  return <NavIcon icon={<Icon icon={TYPE_ICON[item.type]} size="lg" color={cat ? CATEGORY_TONE[cat].icon : 'secondary'} />} />;
+export function ItemBadge({item, size}: {item: Item; size?: 48 | 56}) {
+  return <KindChip icon={TYPE_ICON[item.type]} tone={toneOf(item.type)} size={size} />;
 }
 
 /**

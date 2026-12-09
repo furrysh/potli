@@ -220,6 +220,14 @@ export class Vault {
     return new Session(this.kv, deviceSecret, id, fk, file.memberId, file.deviceName, log);
   }
 
+  /** Turns fingerprint unlock off on this phone: only the password opens Potli then. */
+  async removePasskey(): Promise<void> {
+    const file = await this.kv.get<DeviceFile>(K.device);
+    if (!file?.passkey) return;
+    const {passkey: _p, byPasskey: _b, ...rest} = file;
+    await this.kv.set(K.device, rest);
+  }
+
   /** @internal used by Session to add the fingerprint lock. */
   async _savePasskey(deviceSecret: Uint8Array, prfKey: Uint8Array, record: PasskeyRecord): Promise<void> {
     const file = await this.kv.get<DeviceFile>(K.device);
@@ -270,6 +278,8 @@ export interface LoadResult {
 export class Session {
   private closed = false;
   devices: Map<string, ActiveDevice>;
+  /** Every phone ever in the family: entries made by a since-removed phone still open. */
+  private signers: Map<string, ActiveDevice>;
   logProblem: number | null;
 
   private kv: KV;
@@ -292,7 +302,14 @@ export class Session {
     this.deviceLog = deviceLog;
     const check = verifyDeviceLog(deviceLog);
     this.devices = check.active;
+    this.signers = check.known;
     this.logProblem = check.ok ? null : check.badIndex;
+  }
+
+  /** A longer phone list from the family copy that checks out, but no longer has this phone. */
+  removedFrom(log: DeviceEntry[]): boolean {
+    const check = verifyDeviceLog(log);
+    return check.ok && extendsLog(log, this.deviceLog) && !check.active.has(this.identity.deviceId) && check.known.has(this.identity.deviceId);
   }
 
   /**
@@ -305,6 +322,7 @@ export class Session {
     if (!check.ok || !extendsLog(log, this.deviceLog) || !check.active.has(this.identity.deviceId)) return false;
     this.deviceLog = log;
     this.devices = check.active;
+    this.signers = check.known;
     this.logProblem = null;
     await this.kv.set(K.log, log);
     return true;
@@ -323,6 +341,25 @@ export class Session {
     );
     if (!(await this.adoptDeviceLog(log))) throw new Error('Could not add that phone.');
     return {log, sealedFamilyKey: sealFamilyKeyFor(this.familyKey, fromB64(req.boxPublicKey))};
+  }
+
+  /**
+   * Takes a phone out of the family (lost, sold, or Potli deleted from it).
+   * Signed by this phone; at the next update the family copy stops carrying
+   * the family key for it, and every phone ignores anything new it sends.
+   */
+  async removeDevice(deviceId: string): Promise<DeviceEntry[]> {
+    this.live();
+    if (deviceId === this.identity.deviceId) throw new Error('Use Erase to take Potli off this phone.');
+    const d = this.devices.get(deviceId);
+    if (!d) throw new Error('That phone is not in the family.');
+    const log = appendEntry(
+      this.deviceLog,
+      {deviceId, deviceName: d.deviceName, memberId: d.memberId, action: 'remove', signPublicKey: d.signPublicKey, boxPublicKey: d.boxPublicKey, checkedInPerson: false, when: new Date().toISOString()},
+      this.identity,
+    );
+    if (!(await this.adoptDeviceLog(log))) throw new Error('Could not remove that phone.');
+    return log;
   }
 
   /** The family key sealed for this phone's own box key (for the family copy). */
@@ -345,7 +382,7 @@ export class Session {
     for (const key of await this.kv.keys(K.rec)) {
       const env = await this.kv.get<Envelope>(key);
       if (!env) continue;
-      const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
+      const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
       if (!r.ok) {
         refused++;
         continue;
@@ -367,7 +404,7 @@ export class Session {
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
     const env = await this.kv.get<Envelope>(K.rec + id);
     if (!env) return null;
-    const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
+    const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
     return r.ok ? {env, body: r.body, authorMember: r.authorMember} : null;
   }
 
@@ -492,14 +529,14 @@ export class Session {
     this.live();
     const mine = await this.kv.get<Envelope>(K.rec + env.id);
     if (mine && !isNewer(env, mine)) return 'same-or-older';
-    const r = openRecord<unknown>(env, this.keys.recordKey, this.devices);
+    const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
     // The family's member list and its name and photo each live under one fixed id.
     if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && env.id !== PROFILE_ID && env.id !== SHELVES_ID)) return 'refused';
     if (env.kind === 'item') {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';
-      const before = mine ? openRecord<Item>(mine, this.keys.recordKey, this.devices) : null;
+      const before = mine ? openRecord<Item>(mine, this.keys.recordKey, this.signers) : null;
       if (!changeAllowed(before?.ok ? before.body : undefined, item, r.authorMember)) return 'refused';
     }
     await this.kv.set(K.rec + env.id, env);

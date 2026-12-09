@@ -116,10 +116,10 @@ export function Documents({item}: {item: Item}) {
   return (
     <VStack gap={3}>
       <Heading level={3}>Papers and documents</Heading>
-      {sync.docs === 'needs-pick' && <Banner status="info" title="Documents need one more step on this phone" description="Settings, then Documents, then Allow documents on this phone." />}
+      {sync.docs === 'needs-pick' && <Banner status="info" title="Documents need one more step on this phone" description="Press Allow on the Home screen, then select the Potli file once." />}
       {docs.length > 0 && (
         <Card padding={3}>
-          <List hasDividers density="spacious">
+          <List density="spacious">
             {docs.map(d => (
               <ListItem
                 key={d.id}

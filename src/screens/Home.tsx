@@ -1,5 +1,4 @@
 import {memberName} from '../app/family';
-import {FamilyBadge} from '../components/FamilyBadge';
 import {useSync} from '../app/sync';
 import {canDelete} from '../logic/permissions';
 import {useState} from 'react';
@@ -19,13 +18,13 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {
   BuildingLibraryIcon,
   CreditCardIcon,
-  GlobeAltIcon,
-  HeartIcon,
+  KeyIcon,
+  ShieldCheckIcon,
+  BookOpenIcon,
+  PlusCircleIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
   UsersIcon,
   Cog6ToothIcon,
-  ClipboardDocumentListIcon,
   ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import type {ComponentType, SVGProps} from 'react';
@@ -34,14 +33,16 @@ import {HomeSkeleton} from '../components/Loading';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, categoryOf, searchItems} from '../components/itemMeta';
+import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, KindChip, categoryOf, searchItems} from '../components/itemMeta';
+import {Avatar} from '@astryxdesign/core/Avatar';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Card} from '@astryxdesign/core/Card';
 
 const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGElement>>}> = [
   {category: 'pins', icon: CreditCardIcon},
-  {category: 'logins', icon: GlobeAltIcon},
+  {category: 'logins', icon: KeyIcon},
   {category: 'money', icon: BuildingLibraryIcon},
-  {category: 'insurance', icon: HeartIcon},
+  {category: 'insurance', icon: ShieldCheckIcon},
 ];
 
 export function Home() {
@@ -68,16 +69,22 @@ export function Home() {
           endContent={<Button label="Allow" onClick={() => sync.allowDocs(true)} />}
         />
       )}
-      <Card variant="purple" padding={5}>
+      <Card padding={5}>
         <VStack gap={4}>
-          {profile && <FamilyBadge profile={profile} />}
-          <VStack gap={1}>
-            <Heading level={2}>Namaste, {myName}</Heading>
-            <Text color="secondary">Everything the family keeps, tied up in one potli.</Text>
-          </VStack>
+          <HStack gap={3} vAlign="center">
+            {profile?.photo ? <Avatar src={profile.photo} name={profile.name || 'Our family'} size={60} tooltip={false} /> : <Avatar name={profile?.name || myName} size={60} tooltip={false} />}
+            <StackItem size="fill">
+              <VStack gap={0.5}>
+                {profile?.name && <Text color="secondary">{profile.name}</Text>}
+                <Heading level={1}>Namaste, {myName}</Heading>
+              </VStack>
+            </StackItem>
+          </HStack>
+          <Text color="secondary">Everything the family keeps, tied up in one potli. Works without internet.</Text>
           <TextInput
             label="Find a PIN or password"
-            placeholder="Type a bank, card, app or website"
+            isLabelHidden
+            placeholder="Find a PIN or password"
             value={query}
             onChange={setQuery}
             startIcon={MagnifyingGlassIcon}
@@ -89,13 +96,11 @@ export function Home() {
       </Card>
       {query.trim() ? (
         results.length ? (
-          <Card padding={3}>
-          <List hasDividers density="spacious" header={<Text size="lg" weight="semibold">{results.length} found</Text>}>
+          <List density="spacious" header={<Heading level={2}>{results.length} found</Heading>}>
             {results.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}
           </List>
-          </Card>
         ) : (
           <EmptyState
             title={`Nothing called "${query.trim()}" yet`}
@@ -104,47 +109,55 @@ export function Home() {
           />
         )
       ) : (
-        <VStack gap={6}>
-          <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'add'})} />
-          <ClickableCard label="Family register" onClick={() => nav.go({name: 'register'})} padding={4}>
+        <VStack gap={5}>
+          <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => nav.go({name: 'add'})} />
+          <ClickableCard label="Family register" variant="yellow" onClick={() => nav.go({name: 'register'})} padding={4}>
             <HStack gap={3} vAlign="center">
-              <NavIcon icon={<Icon icon={ClipboardDocumentListIcon} size="lg" />} />
+              <NavIcon icon={<Icon icon={BookOpenIcon} size="lg" />} />
               <StackItem size="fill">
-              <VStack gap={1}>
-                <Heading level={3}>Family register</Heading>
-                <Text type="supporting" color="secondary">
-                  What everyone owns, the nominees, and where papers are kept
-                </Text>
-              </VStack>
+                <VStack gap={0.5}>
+                  <Heading level={3}>Family register</Heading>
+                  <Text color="secondary">What everyone owns, nominees, where papers are kept</Text>
+                </VStack>
               </StackItem>
               <Icon icon={ChevronRightIcon} color="secondary" />
             </HStack>
           </ClickableCard>
-          <VStack gap={3}>
+          <VStack gap={2}>
             <Heading level={2}>Look through by kind</Heading>
-            <Card padding={2}>
-              <List hasDividers>
-                {TILES.map(t => (
-                  <ListItem
-                    key={t.category}
-                    itemKey={t.category}
-                    startContent={<NavIcon icon={<Icon icon={t.icon} color={CATEGORY_TONE[t.category].icon} />} />}
-                    label={<Text size="lg" weight="semibold">{CATEGORY_TITLE[t.category]}</Text>}
-                    endContent={
-                      <HStack gap={2} vAlign="center">
-                        <Text color="secondary">{counts[t.category]}</Text>
-                        <Icon icon={ChevronRightIcon} color="secondary" />
-                      </HStack>
-                    }
-                    onClick={() => nav.go({name: 'list', category: t.category})}
-                  />
-                ))}
-              </List>
-            </Card>
+            <List density="spacious">
+              {TILES.map(t => (
+                <ListItem
+                  key={t.category}
+                  itemKey={t.category}
+                  startContent={<KindChip icon={t.icon} tone={CATEGORY_TONE[t.category]} />}
+                  label={<Text size="lg" weight="semibold">{CATEGORY_TITLE[t.category]}</Text>}
+                  endContent={
+                    <HStack gap={2} vAlign="center">
+                      <Badge variant="neutral" label={String(counts[t.category])} />
+                      <Icon icon={ChevronRightIcon} color="secondary" />
+                    </HStack>
+                  }
+                  onClick={() => nav.go({name: 'list', category: t.category})}
+                />
+              ))}
+            </List>
           </VStack>
           <VStack gap={3}>
-            <Button label="Family and phones" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} onClick={() => nav.go({name: 'family'})} />
-            <Button label="Settings" size="lg" width="100%" icon={<Icon icon={Cog6ToothIcon} />} onClick={() => nav.go({name: 'settings'})} />
+            {[
+              {label: 'Family and phones', icon: UsersIcon, to: {name: 'family'} as const},
+              {label: 'Settings', icon: Cog6ToothIcon, to: {name: 'settings'} as const},
+            ].map(l => (
+              <ClickableCard key={l.label} label={l.label} variant="muted" onClick={() => nav.go(l.to)} padding={4}>
+                <HStack gap={3} vAlign="center">
+                  <Icon icon={l.icon} size="lg" color="accent" />
+                  <StackItem size="fill">
+                    <Text size="lg" weight="semibold">{l.label}</Text>
+                  </StackItem>
+                  <Icon icon={ChevronRightIcon} color="secondary" />
+                </HStack>
+              </ClickableCard>
+            ))}
           </VStack>
         </VStack>
       )}

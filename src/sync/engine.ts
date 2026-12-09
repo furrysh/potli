@@ -29,7 +29,7 @@ interface BundleFile {
 }
 
 export type SyncResult =
-  | {ok: true; received: number; sent: number; refused: number; copy: number}
+  | {ok: true; received: number; sent: number; refused: number; copy: number; wrote: boolean}
   | {ok: false; problem: 'older-copy' | 'bad-signature' | 'bad-device-list' | 'not-on-list' | 'unreadable'; copy?: number};
 
 function sortedEntries(o: Record<string, string>): Array<[string, string]> {
@@ -95,6 +95,8 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     if (check !== 'ok') return {ok: false, problem: check};
     const lastSeen = await session.lastSeenCopy();
     if (checkFamilyCopy(lastSeen, fam.copy) === 'older') return {ok: false, problem: 'older-copy', copy: fam.copy};
+    // A family phone took this one out of the family (lost, sold, or Potli deleted from it).
+    if (fam.deviceLog.length > session.deviceLog.length && session.removedFrom(fam.deviceLog)) return {ok: false, problem: 'not-on-list'};
     // The phone list may only grow from what this phone already trusts.
     if (fam.deviceLog.length > session.deviceLog.length && !(await session.adoptDeviceLog(fam.deviceLog))) return {ok: false, problem: 'bad-device-list'};
     if (!session.devices.has(session.identity.deviceId)) return {ok: false, problem: 'not-on-list'};
@@ -139,5 +141,5 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     copy = copy + 1;
   }
   await session.setLastSeenCopy(copy);
-  return {ok: true, received, sent, refused, copy};
+  return {ok: true, received, sent, refused, copy, wrote: changed};
 }

@@ -22,12 +22,21 @@ import {Register} from './screens/Register';
 import {Family} from './screens/Family';
 import {AddPhone} from './screens/AddPhone';
 import {Settings} from './screens/Settings';
-import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
+import {ScreenMotion} from './components/Motion';
 
+/** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
-  const {route} = useNav();
+  const {route, depth, direction} = useNav();
+  return (
+    <ScreenMotion key={`${depth}-${JSON.stringify(route)}`} direction={direction}>
+      <ScreenFor route={route} />
+    </ScreenMotion>
+  );
+}
+
+function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
   switch (route.name) {
     case 'home':
       return <Home />;
@@ -45,12 +54,13 @@ function CurrentScreen() {
       return <AddPhone />;
     case 'settings':
       return <Settings />;
-    case 'phoneCheck':
-      return <PhoneCheck />;
     case 'bin':
       return <Bin />;
     case 'about':
       return <About />;
+    default:
+      // A page from an older version (kept in a draft across an update) opens Home instead.
+      return <Home />;
   }
 }
 
@@ -59,7 +69,7 @@ function WithSync({vault, children}: {vault: Vault; children: ReactNode}) {
   const store = useStore();
   const v = useVault();
   return (
-    <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()}>
+    <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()} onRemoved={() => void v.eraseRemoved()}>
       <AutoSync />
       {children}
     </SyncProvider>

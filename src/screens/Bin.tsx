@@ -1,3 +1,5 @@
+import {Icon} from '@astryxdesign/core/Icon';
+import {TrashIcon} from '@heroicons/react/24/outline';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
@@ -15,16 +17,17 @@ export function Bin() {
     <Screen title="Bin">
       <Text color="secondary">Deleted things stay here for 30 days, then they are removed for good.</Text>
       {binned.length ? (
-        <List hasDividers density="spacious">
+        <List density="spacious">
           {binned.map(i => (
             <ListItem key={i.id} itemKey={i.id} startContent={<ItemBadge item={i} />} label={<Text size="lg">{itemName(i)}</Text>} description="30 days left" endContent={<Button label="Bring back" onClick={() => restore(i.id)} />} />
           ))}
         </List>
       ) : (
-        <Card padding={4}>
-          <VStack gap={1}>
-            <Heading level={2}>The Bin is empty</Heading>
-            <Text color="secondary">Nothing has been deleted.</Text>
+        <Card padding={5}>
+          <VStack gap={2} hAlign="center">
+            <Icon icon={TrashIcon} size="lg" color="secondary" />
+            <Heading level={2} justify="center">The Bin is empty</Heading>
+            <Text color="secondary" justify="center">Nothing has been deleted in the last 30 days.</Text>
           </VStack>
         </Card>
       )}
