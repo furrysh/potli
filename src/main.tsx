@@ -8,7 +8,6 @@ import '@fontsource/instrument-sans/700.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/spline-sans-mono/600.css';
-import './app/motion.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
 import {wakeGoogle} from './google/auth';

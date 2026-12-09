@@ -7,6 +7,7 @@ import {StackItem} from '@astryxdesign/core/Stack';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Card} from '@astryxdesign/core/Card';
+import {RiseIn} from './Motion';
 import {useToast} from '@astryxdesign/core/Toast';
 import {EyeIcon, EyeSlashIcon, ShieldExclamationIcon, ClipboardIcon} from '@heroicons/react/24/outline';
 import type {Item} from '../logic/types';
@@ -67,12 +68,11 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
           <Text size="lg" weight="semibold" color="secondary">
             {secret.label}
           </Text>
-          {/* Rises into place (app/motion.css). */}
-          <div className="potli-reveal">
+          <RiseIn>
             <Text type="code" size={isPin ? '3xl' : 'xl'} weight="bold" hasTabularNumbers wordBreak="break-all">
               {isPin ? spaced(secret.value) : secret.value}
             </Text>
-          </div>
+          </RiseIn>
           <ProgressBar label={`Hides in ${secondsLeft} seconds`} value={secondsLeft} max={REVEAL_SECONDS} />
           <HStack gap={2} wrap="wrap">
             <Button label="Hide now" size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />

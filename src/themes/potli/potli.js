@@ -19,36 +19,36 @@ export const potliTheme = {
   name: 'potli',
   __built: true,
   tokens: {
-    "--font-size-4xs": "0.4375rem",
-    "--font-size-3xs": "0.5625rem",
-    "--font-size-2xs": "0.625rem",
-    "--font-size-xs": "0.8125rem",
-    "--font-size-sm": "0.9375rem",
+    "--font-size-4xs": "0.625rem",
+    "--font-size-3xs": "0.6875rem",
+    "--font-size-2xs": "0.8125rem",
+    "--font-size-xs": "0.875rem",
+    "--font-size-sm": "1rem",
     "--font-size-base": "1.125rem",
-    "--font-size-lg": "1.375rem",
-    "--font-size-xl": "1.625rem",
-    "--font-size-2xl": "1.9375rem",
-    "--font-size-3xl": "2.3125rem",
-    "--font-size-4xl": "2.8125rem",
-    "--font-size-5xl": "3.375rem",
-    "--text-heading-1-size": "1.75rem",
+    "--font-size-lg": "1.25rem",
+    "--font-size-xl": "1.4375rem",
+    "--font-size-2xl": "1.625rem",
+    "--font-size-3xl": "1.8125rem",
+    "--font-size-4xl": "2rem",
+    "--font-size-5xl": "2.25rem",
+    "--text-heading-1-size": "1.625rem",
     "--text-heading-1-weight": "var(--font-weight-bold)",
-    "--text-heading-1-leading": "1.3",
-    "--text-heading-2-size": "1.5rem",
+    "--text-heading-1-leading": "1.38",
+    "--text-heading-2-size": "1.375rem",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
-    "--text-heading-2-leading": "1.35",
+    "--text-heading-2-leading": "1.36",
     "--text-heading-3-size": "1.25rem",
     "--text-heading-3-weight": "var(--font-weight-semibold)",
     "--text-heading-3-leading": "1.4",
     "--text-heading-4-size": "1.125rem",
     "--text-heading-4-weight": "var(--font-weight-semibold)",
-    "--text-heading-4-leading": "1.5556",
+    "--text-heading-4-leading": "1.45",
     "--text-heading-5-size": "var(--font-size-sm)",
     "--text-heading-5-weight": "var(--font-weight-semibold)",
-    "--text-heading-5-leading": "1.6",
+    "--text-heading-5-leading": "1.5",
     "--text-heading-6-size": "var(--font-size-xs)",
     "--text-heading-6-weight": "var(--font-weight-semibold)",
-    "--text-heading-6-leading": "1.5385",
+    "--text-heading-6-leading": "1.4286",
     "--text-body-size": "1.125rem",
     "--text-body-weight": "var(--font-weight-normal)",
     "--text-body-leading": "1.55",
@@ -58,9 +58,9 @@ export const potliTheme = {
     "--text-label-size": "1.125rem",
     "--text-label-weight": "600",
     "--text-label-leading": "1.45",
-    "--text-code-size": "1.25rem",
+    "--text-code-size": "1.3125rem",
     "--text-code-weight": "var(--font-weight-normal)",
-    "--text-code-leading": "1.5556",
+    "--text-code-leading": "1.4",
     "--text-supporting-size": "1.125rem",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.45",
@@ -69,29 +69,29 @@ export const potliTheme = {
     "--text-display-1-leading": "1.3",
     "--text-display-2-size": "var(--font-size-4xl)",
     "--text-display-2-weight": "var(--font-weight-normal)",
-    "--text-display-2-leading": "1.2444",
+    "--text-display-2-leading": "1.25",
     "--text-display-3-size": "var(--font-size-3xl)",
     "--text-display-3-weight": "var(--font-weight-normal)",
-    "--text-display-3-leading": "1.2973",
-    "--duration-fast-min": "95ms",
-    "--duration-fast": "125ms",
-    "--duration-fast-max": "165ms",
-    "--duration-medium-min": "225ms",
-    "--duration-medium": "300ms",
-    "--duration-medium-max": "400ms",
+    "--text-display-3-leading": "1.3793",
+    "--duration-fast-min": "90ms",
+    "--duration-fast": "180ms",
+    "--duration-fast-max": "220ms",
+    "--duration-medium-min": "240ms",
+    "--duration-medium": "260ms",
+    "--duration-medium-max": "320ms",
     "--duration-slow-min": "525ms",
     "--duration-slow": "700ms",
     "--duration-slow-max": "935ms",
-    "--_astryx-pre-tempo-duration-fast-min": "95ms",
-    "--_astryx-pre-tempo-duration-fast": "125ms",
-    "--_astryx-pre-tempo-duration-fast-max": "165ms",
-    "--_astryx-pre-tempo-duration-medium-min": "225ms",
-    "--_astryx-pre-tempo-duration-medium": "300ms",
-    "--_astryx-pre-tempo-duration-medium-max": "400ms",
+    "--_astryx-pre-tempo-duration-fast-min": "90ms",
+    "--_astryx-pre-tempo-duration-fast": "180ms",
+    "--_astryx-pre-tempo-duration-fast-max": "220ms",
+    "--_astryx-pre-tempo-duration-medium-min": "240ms",
+    "--_astryx-pre-tempo-duration-medium": "260ms",
+    "--_astryx-pre-tempo-duration-medium-max": "320ms",
     "--_astryx-pre-tempo-duration-slow-min": "525ms",
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
-    "--_astryx-motion-tempo": "1",
+    "--_astryx-motion-tempo": "0.75",
     "--font-family-body": "\"Instrument Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
     "--font-family-heading": "Outfit, system-ui, -apple-system, \"Segoe UI\", sans-serif",
     "--font-family-code": "\"Spline Sans Mono\", ui-monospace, Menlo, monospace",
@@ -217,6 +217,8 @@ export const potliTheme = {
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
+    "--ease-entrance": "cubic-bezier(0.2, 0, 0, 1)",
+    "--ease-move": "cubic-bezier(0.2, 0, 0, 1)",
     "--color-background-inverted": "light-dark(#372E31, #EDDFE2)",
     "--focus-outline-color": "light-dark(#4F102C, #FFB0C9)",
     "--color-icon-error": "light-dark(#B4271F, #FFB4AA)",
@@ -228,6 +230,10 @@ export const potliTheme = {
     "--color-icon-info": "light-dark(#006497, #92CCFF)",
     "--color-border-info": "light-dark(#006497, #92CCFF)",
     "--focus-outline-width": "3px",
+    "--duration-exit": "200ms",
+    "--_astryx-pre-tempo-duration-exit": "200ms",
+    "--ease-standard": "cubic-bezier(0.2, 0, 0, 1)",
+    "--ease-exit": "cubic-bezier(0.3, 0, 0.8, 0.15)",
     "--size-element-sm": "48px",
     "--size-element-md": "52px",
     "--size-element-lg": "56px"
@@ -378,10 +384,7 @@ export const potliTheme = {
         "borderRadius": "16px",
         "boxShadow": "inset 0 0 0 1px var(--color-border)",
         "minHeight": "68px",
-        "marginBlock": "6px",
-        "transitionProperty": "transform",
-        "transitionDuration": "90ms",
-        "transitionTimingFunction": "cubic-bezier(0.2, 0, 0, 1)"
+        "marginBlock": "6px"
       }
     },
     "tree-list-item": {
@@ -430,13 +433,7 @@ export const potliTheme = {
         "borderRadius": "9999px",
         "fontSize": "1.125rem",
         "fontWeight": "600",
-        "boxShadow": "none",
-        "transitionProperty": "transform, background-color, opacity",
-        "transitionDuration": "90ms",
-        "transitionTimingFunction": "cubic-bezier(0.2, 0, 0, 1)",
-        ":active": {
-          "transform": "scale(0.97)"
-        }
+        "boxShadow": "none"
       },
       "variant:primary": {
         "backgroundColor": "var(--color-accent)",
@@ -708,13 +705,7 @@ export const potliTheme = {
         "borderStyle": "solid",
         "borderColor": "var(--color-border)",
         "backgroundColor": "var(--potli-row)",
-        "boxShadow": "none",
-        "transitionProperty": "transform, background-color",
-        "transitionDuration": "90ms",
-        "transitionTimingFunction": "cubic-bezier(0.2, 0, 0, 1)",
-        ":active": {
-          "transform": "scale(0.98)"
-        }
+        "boxShadow": "none"
       },
       "variant:yellow": {
         "backgroundColor": "var(--potli-secondary-container)",
@@ -821,34 +812,6 @@ export const potliTheme = {
       },
       {
         "when": {
-          "motion": "reduce"
-        },
-        "value": {
-          "components": {
-            "button": {
-              "base": {
-                "transitionProperty": "opacity",
-                "transitionDuration": "1ms",
-                ":active": {
-                  "transform": "none",
-                  "opacity": "0.85"
-                }
-              }
-            },
-            "clickable-card": {
-              "base": {
-                "transitionProperty": "opacity",
-                ":active": {
-                  "transform": "none",
-                  "opacity": "0.9"
-                }
-              }
-            }
-          }
-        }
-      },
-      {
-        "when": {
           "contrast": "more"
         },
         "value": {
@@ -870,7 +833,7 @@ export const potliTheme = {
     "typography": {
       "scale": {
         "base": 18,
-        "ratio": 1.2
+        "ratio": 1.125
       },
       "body": {
         "family": "Instrument Sans",
@@ -898,7 +861,9 @@ export const potliTheme = {
       "fast": 125,
       "medium": 300,
       "slow": 700,
-      "ratio": 0.75
+      "ratio": 0.75,
+      "tempo": 0.75,
+      "character": "crisp"
     }
   },
   icons: themeIcons,

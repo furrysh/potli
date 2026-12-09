@@ -25,14 +25,15 @@ import {Settings} from './screens/Settings';
 import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
+import {ScreenMotion} from './components/Motion';
 
-/** The open screen, sliding in from the side it came from (app/motion.css). */
+/** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
   const {route, depth, direction} = useNav();
   return (
-    <div className="potli-screen" data-dir={direction} key={`${depth}-${JSON.stringify(route)}`}>
+    <ScreenMotion key={`${depth}-${JSON.stringify(route)}`} direction={direction}>
       <ScreenFor route={route} />
-    </div>
+    </ScreenMotion>
   );
 }
 

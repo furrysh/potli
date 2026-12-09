@@ -13,8 +13,15 @@ import {neutralTheme} from '@astryxdesign/theme-neutral';
  *  - Every button and segmented choice is a full pill; cards 20 px, fields 14 px.
  *  - Fonts: Outfit (headings), Instrument Sans (everything else),
  *    Spline Sans Mono (PINs and codes).
- *  - One house rule kept from Kshitij's earlier reviews: no text under 18 px,
- *    so Stitch's smaller steps (17, 15, 14 px) are lifted to 18 px.
+ *  - Type: Kshitij's rule is no text under 18 px. Stitch's body is 17 px, so the
+ *    whole scale is set on a major-second modular scale (x1.125) starting at
+ *    18 px: notes, labels and body 18; row titles 20; section titles 20-22;
+ *    page titles 26; display 32. Each Stitch step keeps its place and roughly
+ *    its ratio to the next one; the three smallest Stitch steps (14, 15, 17)
+ *    all land on 18 and differ by weight and colour instead of size.
+ *    Line heights stay 1.4-1.55, as Stitch and WCAG 1.4.12 ask.
+ *  - Motion: Stitch's timings feed Astryx's motion tokens, so Astryx's own
+ *    press, dialogs, toasts and the screen slide all share them.
  *
  * All colours live here (and only here); screens use tokens and variants.
  */
@@ -84,11 +91,13 @@ export const potliTheme = defineTheme({
     recipe: 'astryx-oklch-v2',
   }),
   typography: {
-    scale: {base: 18, ratio: 1.2},
+    scale: {base: 18, ratio: 1.125},
     body: {family: 'Instrument Sans', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif'},
     heading: {family: 'Outfit', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
   },
   radius: {base: 14, multiplier: 1},
+  /* Quick and calm, no overshoot (Stitch). Also times Astryx's springs, such as the screen slide. */
+  motion: {tempo: 0.75, character: 'crisp'},
   localTokens: {
     '--potli-row': C.row,
     '--potli-surface-low': C.surfaceLow,
@@ -190,13 +199,14 @@ export const potliTheme = defineTheme({
     /* Type scale (Stitch, with the 18 px floor). */
     '--text-display-1-size': '2rem',
     '--text-display-1-leading': '1.3',
-    '--text-heading-1-size': '1.75rem',
-    '--text-heading-1-leading': '1.3',
-    '--text-heading-2-size': '1.5rem',
-    '--text-heading-2-leading': '1.35',
+    '--text-heading-1-size': '1.625rem',
+    '--text-heading-1-leading': '1.38',
+    '--text-heading-2-size': '1.375rem',
+    '--text-heading-2-leading': '1.36',
     '--text-heading-3-size': '1.25rem',
     '--text-heading-3-leading': '1.4',
     '--text-heading-4-size': '1.125rem',
+    '--text-heading-4-leading': '1.45',
     '--text-body-size': '1.125rem',
     '--text-body-leading': '1.55',
     '--text-large-size': '1.25rem',
@@ -206,7 +216,21 @@ export const potliTheme = defineTheme({
     '--text-label-weight': '600',
     '--text-supporting-size': '1.125rem',
     '--text-supporting-leading': '1.45',
-    '--text-code-size': '1.25rem',
+    '--text-code-size': '1.3125rem',
+    '--text-code-leading': '1.4',
+    /* Motion (Stitch's motion spec, through Astryx's motion tokens):
+       press 90 ms, PIN reveal 180, toast 200, back 220, dialog 240, push 260. */
+    '--duration-fast-min': '90ms',
+    '--duration-fast': '180ms',
+    '--duration-fast-max': '220ms',
+    '--duration-medium-min': '240ms',
+    '--duration-medium': '260ms',
+    '--duration-medium-max': '320ms',
+    '--duration-exit': '200ms',
+    '--ease-standard': EASE_OUT,
+    '--ease-entrance': EASE_OUT,
+    '--ease-move': EASE_OUT,
+    '--ease-exit': 'cubic-bezier(0.3, 0, 0.8, 0.15)',
     /* Corners */
     '--radius-element': '14px',
     '--radius-container': '20px',
@@ -249,10 +273,9 @@ export const potliTheme = defineTheme({
         fontSize: '1.125rem',
         fontWeight: '600',
         boxShadow: 'none',
-        transitionProperty: 'transform, background-color, opacity',
-        transitionDuration: '90ms',
-        transitionTimingFunction: EASE_OUT,
-        ':active': {transform: 'scale(0.97)'},
+        /* No press rule here: Astryx's press model already shrinks a pressed
+           button (to 0.98, against Stitch's 0.97) and, unlike :active, never
+           fires while the finger is scrolling. */
       },
       'variant:primary': {
         backgroundColor: 'var(--color-accent)',
@@ -312,10 +335,6 @@ export const potliTheme = defineTheme({
         borderColor: 'var(--color-border)',
         backgroundColor: 'var(--potli-row)',
         boxShadow: 'none',
-        transitionProperty: 'transform, background-color',
-        transitionDuration: '90ms',
-        transitionTimingFunction: EASE_OUT,
-        ':active': {transform: 'scale(0.98)'},
       },
       /* Family register: the brass card. */
       'variant:yellow': {
@@ -336,9 +355,6 @@ export const potliTheme = defineTheme({
         boxShadow: 'inset 0 0 0 1px var(--color-border)',
         minHeight: '68px',
         marginBlock: '6px',
-        transitionProperty: 'transform',
-        transitionDuration: '90ms',
-        transitionTimingFunction: EASE_OUT,
       },
     },
     'text-input': {
@@ -408,18 +424,10 @@ export const potliTheme = defineTheme({
       'variant:neutral': {backgroundColor: 'var(--color-background-muted)', color: 'var(--color-text-primary)'},
     },
   },
-  /* Reduced motion: nothing scales or slides. More contrast: stronger lines and text. */
+  /* Reduced motion is handled by Astryx itself (press and slides become fades).
+     More contrast: stronger lines and text. */
   adaptations: {
     rules: [
-      {
-        when: {motion: 'reduce'},
-        value: {
-          components: {
-            button: {base: {transitionProperty: 'opacity', transitionDuration: '1ms', ':active': {transform: 'none', opacity: '0.85'}}},
-            'clickable-card': {base: {transitionProperty: 'opacity', ':active': {transform: 'none', opacity: '0.9'}}},
-          },
-        },
-      },
       {
         when: {contrast: 'more'},
         value: {

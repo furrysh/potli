@@ -37,7 +37,7 @@ export function SetupFrame({
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
-        <LayoutHeader padding={4} role="banner">
+        <LayoutHeader padding={5} role="banner">
           <HStack gap={3} vAlign="center">
             {onBack && (
               <StackItem size="static">
@@ -51,7 +51,7 @@ export function SetupFrame({
         </LayoutHeader>
       }
       content={
-        <LayoutContent role="main" padding={4}>
+        <LayoutContent role="main" padding={5}>
           <VStack gap={6} paddingBlockEnd={10} minHeight="calc(100dvh - 140px)">
             {step && (
               <VStack gap={2}>

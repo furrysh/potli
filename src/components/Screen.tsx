@@ -48,7 +48,7 @@ export function Screen({
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
-        <LayoutHeader padding={4} role="banner">
+        <LayoutHeader padding={5} role="banner">
           <HStack gap={2} vAlign="center">
             {isHome ? (
               <HStack gap={2} vAlign="center">
@@ -83,7 +83,7 @@ export function Screen({
         </LayoutHeader>
       }
       content={
-        <LayoutContent role="main" padding={4}>
+        <LayoutContent role="main" padding={5}>
           <VStack gap={5} paddingBlockEnd={10}>
             {!isHome && (
               <HStack gap={3} vAlign="center">
