@@ -1,7 +1,7 @@
 import {Badge} from '@astryxdesign/core/Badge';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
-import {useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -13,7 +13,8 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, TrashIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {useStore} from '../app/store';
@@ -33,6 +34,7 @@ function newMemberId(): string {
 }
 
 const QUIET_DAYS = 30;
+const AUTO_CLOSE_MS = 60_000;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** When a phone last updated the family copy, and whether it has gone quiet. */
@@ -61,6 +63,16 @@ export function Family() {
       setAdding(false);
     }
   };
+
+  // Swipe a phone's row to the right to remove it (the Remove button does the same).
+  // This phone's own row never gets the swipe.
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        leading: [{id: 'remove', label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.deviceId === itemKey) ?? null)}],
+      }),
+    [devices],
+  );
 
   const removePhone = async (d: ActiveDevice) => {
     setRemoving(null);
@@ -108,28 +120,41 @@ export function Family() {
                 </VStack>
               </HStack>
               {mine.length > 0 && (
-                <List density="spacious">
-                  {mine.map(d => {
-                    const isMe = d.deviceId === thisDeviceId;
-                    const t = inTouch(sync.seen[d.deviceId]);
-                    return (
-                      <ListItem
-                        key={d.deviceId}
-                        itemKey={d.deviceId}
-                        startContent={<Icon icon={DevicePhoneMobileIcon} size="lg" />}
-                        label={<Text size="lg">{d.deviceName}</Text>}
-                        description={
-                          <VStack gap={1} hAlign="start">
-                            {!isMe && <Text type="supporting" color="secondary">{t.text}</Text>}
-                            {t.quiet && <Badge variant="warning" label="Quiet for a month: lost, or Potli deleted?" />}
-                            {!isMe && <Button label="Remove this phone" variant="danger-soft" size="lg" onClick={() => setRemoving(d)} />}
-                          </VStack>
-                        }
-                        endContent={isMe ? <Badge variant="success" label="This phone" /> : undefined}
-                      />
-                    );
-                  })}
-                </List>
+                <Collapsible
+                  defaultIsOpen={false}
+                  trigger={
+                    <Text weight="semibold">
+                      {mine.length === 1 ? '1 phone' : `${mine.length} phones`}
+                      {mine.some(d => d.deviceId === thisDeviceId) ? ', including this one' : ''}
+                      {mine.some(d => inTouch(sync.seen[d.deviceId]).quiet) ? ' · one is quiet' : ''}
+                    </Text>
+                  }
+                >
+                  <List density="spacious">
+                    {mine.map(d => {
+                      const isMe = d.deviceId === thisDeviceId;
+                      const t = inTouch(sync.seen[d.deviceId]);
+                      return (
+                        <ListItem
+                          key={d.deviceId}
+                          itemKey={d.deviceId}
+                          swipe={isMe ? undefined : swipe}
+                          startContent={<Icon icon={DevicePhoneMobileIcon} size="lg" />}
+                          label={<Text size="lg">{d.deviceName}</Text>}
+                          description={
+                            isMe ? undefined : (
+                              <VStack gap={1} hAlign="start">
+                                <Text type="supporting" color="secondary">{t.text}</Text>
+                                {t.quiet && <Badge variant="warning" label="Quiet for a month: lost, or Potli deleted?" />}
+                              </VStack>
+                            )
+                          }
+                          endContent={isMe ? <Badge variant="success" label="This phone" /> : <Button label="Remove" variant="danger-soft" size="lg" onClick={() => setRemoving(d)} />}
+                        />
+                      );
+                    })}
+                  </List>
+                </Collapsible>
               )}
             </VStack>
           </Card>
@@ -265,9 +290,42 @@ function GoogleAccounts() {
   };
 
   const form = isAdding || changing;
+  // The list opens with the arrow and closes by itself a minute after the last touch
+  // (and whenever the page is left), so the page stays tidy.
+  const [isOpen, setOpen] = useState(false);
+  const closer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepOpen = () => {
+    if (closer.current) clearTimeout(closer.current);
+    closer.current = setTimeout(() => {
+      setOpen(false);
+      setAdding(false);
+      setChanging(null);
+      setEmail('');
+    }, AUTO_CLOSE_MS);
+  };
+  useEffect(() => () => {
+    if (closer.current) clearTimeout(closer.current);
+  }, []);
+  const toggle = (open: boolean) => {
+    setOpen(open);
+    if (open) {
+      keepOpen();
+      if (people === null) void sync.loadPeople(true);
+    }
+  };
+  const count = people?.length;
   return (
-    <VStack gap={3}>
-      <Heading level={2}>Google accounts with access</Heading>
+    <Collapsible
+      isOpen={isOpen}
+      onOpenChange={toggle}
+      trigger={
+        <VStack gap={1} hAlign="start">
+          <Heading level={2}>Google accounts with access{count ? ` (${count})` : ''}</Heading>
+          <Text color="secondary">Gmail addresses that can open the family backup</Text>
+        </VStack>
+      }
+    >
+    <VStack gap={3} onPointerDown={keepOpen} onKeyDown={keepOpen}>
       <Text color="secondary">Only these Gmail addresses can open the locked family backup in Google Drive. Check the list now and then.</Text>
       {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
       {sync.peopleProblem && <Banner status="error" title={sync.peopleProblem} />}
@@ -324,5 +382,6 @@ function GoogleAccounts() {
         />
       )}
     </VStack>
+    </Collapsible>
   );
 }
