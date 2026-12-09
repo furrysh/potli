@@ -60,8 +60,7 @@ export function Settings() {
 
   return (
     <Screen title="Settings">
-      <Card padding={3}>
-      <List hasDividers density="spacious">
+      <List density="spacious">
         <ListItem
           startContent={<Icon icon={FingerPrintIcon} size="lg" />}
           label={<Text size="lg" weight="semibold">Phone check</Text>}
@@ -83,16 +82,15 @@ export function Settings() {
           onClick={() => nav.go({name: 'about'})}
         />
       </List>
-      </Card>
 
       {needsInstall && (
-        <>
-          <Divider />
-          <InstallSteps />
-        </>
+        <Card padding={4}>
+          <InstallSteps level={2} />
+        </Card>
       )}
 
-      <Divider />
+      <Card padding={4}>
+      <VStack gap={4}>
       <VStack gap={3}>
         <Heading level={2}>Fingerprint unlock</Heading>
         {v.hasPasskey ? (
@@ -116,22 +114,27 @@ export function Settings() {
           <SegmentedControlItem value="system" label="Phone" icon={<Icon icon={DevicePhoneMobileIcon} />} />
         </SegmentedControl>
       </VStack>
+      </VStack>
+      </Card>
 
-      <Divider />
-      <FamilySection />
+      <Card padding={4}>
+        <FamilySection />
+      </Card>
 
-      <Divider />
-      <DriveSection />
+      <Card padding={4}>
+        <DriveSection />
+      </Card>
 
-      <Divider />
+      <Card padding={4}>
       <VStack gap={3}>
         <Heading level={2}>Try Potli with examples</Heading>
         <Text color="secondary">Adds made-up cards, logins, accounts and policies so you can see how Potli works. Never type real PINs in this test version.</Text>
         <Button label="Add made-up examples" size="lg" width="100%" icon={<Icon icon={SparklesIcon} />} isLoading={isAddingExamples} onClick={addExamples} />
         {examples.length > 0 && <Button label={`Move the ${examples.length} examples to the Bin`} variant="ghost" size="lg" width="100%" onClick={() => examples.forEach(e => moveToBin(e.id))} />}
       </VStack>
+      </Card>
 
-      <Divider />
+      <Card padding={4}>
       <VStack gap={3}>
         <Heading level={2}>App version</Heading>
         <MetadataList>
@@ -143,8 +146,8 @@ export function Settings() {
           </MetadataListItem>
         </MetadataList>
       </VStack>
+      </Card>
 
-      <Divider />
       <VStack gap={3}>
         <Heading level={2}>Erase Potli from this phone</Heading>
         <Text color="secondary">Removes everything Potli keeps on this phone. Until family sharing is ready, there is no other copy.</Text>
@@ -250,7 +253,7 @@ function PeopleWithAccess() {
         {people === null ? (
           <Button label="Show who has access" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} isLoading={isBusy} onClick={() => void sync.loadPeople(true)} />
         ) : (
-          <List hasDividers density="spacious">
+          <List density="spacious">
             {people.map(a => {
               const l = accessLabel(a);
               return (

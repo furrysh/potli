@@ -6,8 +6,9 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Icon} from '@astryxdesign/core/Icon';
+import {Card} from '@astryxdesign/core/Card';
 import {useToast} from '@astryxdesign/core/Toast';
-import {EyeIcon, EyeSlashIcon, ExclamationTriangleIcon, ClipboardIcon} from '@heroicons/react/24/outline';
+import {EyeIcon, EyeSlashIcon, ShieldExclamationIcon, ClipboardIcon} from '@heroicons/react/24/outline';
 import type {Item} from '../logic/types';
 
 export const REVEAL_SECONDS = 30;
@@ -42,46 +43,37 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
   const isPin = secret.kind === 'pin';
   const canCopy = secret.kind === 'password' && secret.value.length >= 12;
 
-  const showButton = (
-    <Button
-      label={`Show ${secret.label}`}
-      variant="primary"
-      size="lg"
-      width="100%"
-      icon={<Icon icon={EyeIcon} />}
-      onClick={() => setSecondsLeft(REVEAL_SECONDS)}
-    />
-  );
-  // Several secrets on one entry: one row each (name on the left, Show on the right).
-  if (isCompact && !isShown) {
-    return (
-      <HStack gap={3} vAlign="center">
-        <StackItem size="fill">
+  const hidden = (
+    <HStack gap={3} vAlign="center">
+      <StackItem size="fill">
+        <VStack gap={0.5}>
           <Text size="lg" weight="semibold">
             {secret.label}
           </Text>
-        </StackItem>
-        <StackItem size="static">
-          <Button label="Show" aria-label={`Show ${secret.label}`} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
-        </StackItem>
-      </HStack>
-    );
-  }
+          <Text type="code" color="secondary" aria-hidden>
+            • • • •
+          </Text>
+        </VStack>
+      </StackItem>
+      <StackItem size="static">
+        <Button label="Show" aria-label={`Show ${secret.label}`} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
+      </StackItem>
+    </HStack>
+  );
   return (
-    <VStack gap={2}>
-      <Text size="lg" weight="semibold" color="secondary">
-        {secret.label}
-      </Text>
+    <VStack gap={3}>
       {isShown ? (
         <VStack gap={2}>
-          <Text type={isPin ? 'display-1' : 'large'} weight="bold" hasTabularNumbers wordBreak="break-all">
-            {isPin ? spaced(secret.value) : secret.value}
+          <Text size="lg" weight="semibold" color="secondary">
+            {secret.label}
           </Text>
-          <ProgressBar
-            label={`Hides in ${secondsLeft} seconds`}
-            value={secondsLeft}
-            max={REVEAL_SECONDS}
-          />
+          {/* Rises into place (app/motion.css). */}
+          <div className="potli-reveal">
+            <Text type="code" size={isPin ? '3xl' : 'xl'} weight="bold" hasTabularNumbers wordBreak="break-all">
+              {isPin ? spaced(secret.value) : secret.value}
+            </Text>
+          </div>
+          <ProgressBar label={`Hides in ${secondsLeft} seconds`} value={secondsLeft} max={REVEAL_SECONDS} />
           <HStack gap={2} wrap="wrap">
             <Button label="Hide now" size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
             {canCopy && (
@@ -100,23 +92,21 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
           </HStack>
         </VStack>
       ) : (
-        showButton
+        hidden
       )}
-      {(hasWarning ?? isPin) && (
-        <HStack gap={1} vAlign="start">
-          <Icon icon={ExclamationTriangleIcon} color="warning" />
-          <Text type="supporting">Banks never ask for this. Never read it out on a phone call.</Text>
-        </HStack>
-      )}
+      {!isCompact && (hasWarning ?? isPin) && <PinWarning one />}
     </VStack>
   );
 }
 
-export function PinWarning() {
+/** The plain safety note under a PIN or password, in its own outlined box (Stitch). */
+export function PinWarning({one = false}: {one?: boolean}) {
   return (
-    <HStack gap={1} vAlign="start">
-      <Icon icon={ExclamationTriangleIcon} color="warning" />
-      <Text type="supporting">Banks never ask for these. Never read them out on a phone call.</Text>
-    </HStack>
+    <Card variant="transparent" padding={3}>
+      <HStack gap={2} vAlign="start">
+        <Icon icon={ShieldExclamationIcon} color="warning" />
+        <Text>{one ? 'Banks never ask for this. Never read it out on a phone call.' : 'Banks never ask for these. Never read them out on a phone call.'}</Text>
+      </HStack>
+    </Card>
   );
 }

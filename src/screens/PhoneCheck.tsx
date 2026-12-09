@@ -1,3 +1,5 @@
+import {Card} from '@astryxdesign/core/Card';
+import {KindChip} from '../components/itemMeta';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -52,8 +54,11 @@ export function PhoneCheck() {
   const [isRunning, setRunning] = useState(false);
   return (
     <Screen title="Phone check">
-      <VStack gap={3}>
-        <Heading level={2}>Can this phone unlock Potli with a fingerprint?</Heading>
+      <Card padding={5}>
+      <VStack gap={4}>
+      <VStack gap={3} hAlign="center">
+        <KindChip icon={FingerPrintIcon} tone="pink" size={56} />
+        <Heading level={2} justify="center">Can this phone unlock Potli with a fingerprint?</Heading>
         <Text>
           Potli’s main lock is your fingerprint or face. The key stays inside the phone’s security chip, so a stolen copy of Potli cannot be guessed open.
         </Text>
@@ -74,6 +79,8 @@ export function PhoneCheck() {
           setRunning(false);
         }}
       />
+      </VStack>
+      </Card>
       {result && <Banner status={result.status} title={result.title} description={result.description} />}
     </Screen>
   );

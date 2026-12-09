@@ -236,7 +236,7 @@ export function AddFlow() {
         <VStack gap={3}>
           <Heading level={2}>What do you want to save?</Heading>
           <Card padding={3}>
-          <List hasDividers density="spacious">
+          <List density="spacious">
             {TYPES.map(t => (
               <ListItem
                 key={t}
@@ -261,7 +261,7 @@ export function AddFlow() {
       {step === 'owner' && (
         <VStack gap={3}>
           <Heading level={2}>Whose is it?</Heading>
-          <List hasDividers density="spacious">
+          <List density="spacious">
             {owners.map(m => (
               <ListItem
                 key={m.id}

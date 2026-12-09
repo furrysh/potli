@@ -26,8 +26,17 @@ import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
 
+/** The open screen, sliding in from the side it came from (app/motion.css). */
 function CurrentScreen() {
-  const {route} = useNav();
+  const {route, depth, direction} = useNav();
+  return (
+    <div className="potli-screen" data-dir={direction} key={`${depth}-${JSON.stringify(route)}`}>
+      <ScreenFor route={route} />
+    </div>
+  );
+}
+
+function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
   switch (route.name) {
     case 'home':
       return <Home />;

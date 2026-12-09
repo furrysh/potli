@@ -17,8 +17,13 @@ export type Route =
   | {name: 'bin'}
   | {name: 'about'};
 
+/** Which way the last move went, for the slide: deeper, back, or none (first screen). */
+export type NavDirection = 'push' | 'back' | 'none';
+
 interface Nav {
   route: Route;
+  depth: number;
+  direction: NavDirection;
   canGoBack: boolean;
   go(r: Route): void;
   back(): void;
@@ -43,6 +48,7 @@ export function NavProvider({children}: {children: ReactNode}) {
     if (kind === 'connect' || kind === 'share' || kind === 'sync' || kind === 'access' || kind === 'docs') return [{name: 'home'}, {name: 'settings'}];
     return [{name: 'home'}];
   });
+  const [direction, setDirection] = useState<NavDirection>('none');
   const skipPop = useRef(false);
   useEffect(() => draft?.putStack(stack), [stack, draft]);
 
@@ -62,6 +68,7 @@ export function NavProvider({children}: {children: ReactNode}) {
         skipPop.current = false;
         return;
       }
+      setDirection('back');
       setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
     };
     window.addEventListener('popstate', onPop);
@@ -74,11 +81,13 @@ export function NavProvider({children}: {children: ReactNode}) {
     } catch {
       // Some preview frames refuse history; the on-screen Back button still works.
     }
+    setDirection('push');
     setStack(s => [...s, r]);
     window.scrollTo(0, 0);
   }, []);
   const back = useCallback(() => {
     // Pop our own stack directly; keep browser history in step when it is there.
+    setDirection('back');
     setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
     skipPop.current = true;
     try {
@@ -87,12 +96,18 @@ export function NavProvider({children}: {children: ReactNode}) {
       skipPop.current = false;
     }
   }, []);
-  const replace = useCallback((r: Route) => setStack(s => [...s.slice(0, -1), r]), []);
-  const reset = useCallback(() => setStack([{name: 'home'}]), []);
+  const replace = useCallback((r: Route) => {
+    setDirection('push');
+    setStack(s => [...s.slice(0, -1), r]);
+  }, []);
+  const reset = useCallback(() => {
+    setDirection('back');
+    setStack([{name: 'home'}]);
+  }, []);
 
   const value = useMemo(
-    () => ({route: stack[stack.length - 1], canGoBack: stack.length > 1, go, back, replace, reset}),
-    [stack, go, back, replace, reset],
+    () => ({route: stack[stack.length - 1], depth: stack.length, direction, canGoBack: stack.length > 1, go, back, replace, reset}),
+    [stack, direction, go, back, replace, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

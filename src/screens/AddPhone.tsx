@@ -173,7 +173,7 @@ export function AddPhone() {
       )}
 
       {(step === 'allow' || step === 'adding') && request && (
-        <Card padding={4}>
+        <Card variant="orange" padding={4}>
           <VStack gap={4}>
             <Heading level={2}>{`Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`}</Heading>
             <Text>{`“${request.deviceName}” scanned your code and wants to join${profile?.name ? ` ${profile.name}` : ' the family'}${who === 'you' ? '' : ` as ${who}`}.`}</Text>

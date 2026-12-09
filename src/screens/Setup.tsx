@@ -19,10 +19,12 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {ProgressBar} from '@astryxdesign/core/ProgressBar';
-import {UserGroupIcon, HomeIcon, CameraIcon} from '@heroicons/react/24/outline';
+import {Card} from '@astryxdesign/core/Card';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, DevicePhoneMobileIcon, ArrowRightIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
+import {SetupFrame} from '../components/SetupFrame';
+import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
-import {LockFrame} from '../components/LockFrame';
+import {BrandMark, LockFrame} from '../components/LockFrame';
 import {passwordProblem, cleanPassword} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
@@ -221,77 +223,117 @@ export function Setup() {
     }
   };
 
+  const pwHint = (
+    <Banner
+      status="info"
+      icon={<Icon icon={PencilSquareIcon} />}
+      title="Pick four simple words with spaces"
+      description="Like mango rain blue table. Write them on paper and keep it somewhere safe at home."
+    />
+  );
+
   if (step === 'welcome')
     return (
-      <LockFrame>
-        <img src="brand/potli-mark-dark.svg" alt="Potli" width={150} height={150} />
+      <LockFrame gap={5}>
+        <BrandMark size={120} alt="Potli" />
         <VStack gap={2} hAlign="center">
           <Heading level={1} justify="center">
             Welcome to Potli
           </Heading>
           <Text color="secondary" justify="center">
-            Your family's PINs, passwords and important papers, locked on this phone.
+            Your family's PINs, passwords and important papers, locked on this phone. Works without internet.
           </Text>
         </VStack>
-        <InstallSteps />
+        {needsInstall && (
+          <Card padding={4} width="100%">
+            <InstallSteps level={2} />
+          </Card>
+        )}
         <VStack gap={3} width="100%">
-          <Button label="Start a new family Potli" variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={HomeIcon} />} onClick={() => setStep('you')} />
+          <Button label="Start a new family Potli" variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
           <Button label="Join my family's Potli" variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
         </VStack>
-        <Badge variant="yellow" label="Test version: use made-up data only" />
+        <Badge variant="warning" label="Test version: use made-up data only" />
       </LockFrame>
     );
 
-  if (step === 'join')
+  if (step === 'join') {
+    const isSafariLink = !!linkCode && iphoneInSafari;
     return (
-      <LockFrame gap={5}>
-        <Heading level={1} justify="center">
-          Join your family's Potli
-        </Heading>
-        {linkCode && iphoneInSafari ? (
-          <>
-            <InstallSteps level={2} />
-            <Text justify="center">Then copy the invite code and paste it in Potli on your Home Screen. The code works for 15 minutes.</Text>
-            <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
-          </>
-        ) : (
-          <Text justify="center">On a family member's phone: Potli, then Family and phones, then Add a phone. Then scan the code they show you.</Text>
-        )}
-        {!linkCode && !invite && (isScanning ? (
-          <QrScanner accept={isInvite} onCode={scanned} onClose={() => setScanning(false)} />
-        ) : (
-          <Button label="Scan the code" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => setScanning(true)} />
-        ))}
-        {!(linkCode && iphoneInSafari) && (
-        <VStack gap={4} width="100%">
-          {!linkCode && !invite && !isScanning && <TextInput label="Or paste the code" description="If you can't scan, they can tap “Copy the code instead” and send it to you." value={code} onChange={setCode} size="lg" />}
-          {invite && <Banner status="success" title={invite.family ? `Invite to join: ${invite.family}` : 'Invite code received.'} description={invite.family ? 'Check this is your family.' : undefined} />}
-          {invite && !linkCode && <Button label="Use a different code" variant="ghost" size="lg" width="100%" onClick={() => setCode('')} />}
-          <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
-          {problem && <Banner status="error" title={problem} />}
-        </VStack>
-        )}
-        <VStack gap={3} width="100%">
-          {!(linkCode && iphoneInSafari) && (
+      <SetupFrame
+        title="Join your family's Potli"
+        onBack={() => setStep('welcome')}
+        footer={
+          !isSafariLink && (
             <>
               <Button label="Continue with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
-              <Text type="supporting" color="secondary" justify="center">
+              <Text color="secondary" justify="center">
                 {invite && invite.files.length > 1 ? 'Google shows the Potli files: tick each one, then press Select.' : 'Google shows the Potli file: tick it, then press Select.'}
               </Text>
             </>
-          )}
-          <Button label="Back" variant="ghost" size="lg" width="100%" onClick={() => setStep('welcome')} />
-        </VStack>
-      </LockFrame>
+          )
+        }
+      >
+        {isSafariLink ? (
+          <Card padding={4}>
+            <VStack gap={4}>
+              <InstallSteps level={2} />
+              <Text>Then copy the invite code and paste it in Potli on your Home Screen. The code works for 15 minutes.</Text>
+              <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
+            </VStack>
+          </Card>
+        ) : (
+          <>
+            {!invite && (
+              <Card padding={4}>
+                <VStack gap={4}>
+                  <Text>On a family member's phone, open Family and phones, then tap Add a phone. Then scan the code they show you.</Text>
+                  {!linkCode &&
+                    (isScanning ? (
+                      <QrScanner accept={isInvite} onCode={scanned} onClose={() => setScanning(false)} />
+                    ) : (
+                      <Button label="Scan the code" variant="secondary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={() => setScanning(true)} />
+                    ))}
+                  {!linkCode && !isScanning && <TextInput label="Or paste the code" description="If you can't scan, they can tap “Copy the code instead” and send it to you." value={code} onChange={setCode} size="lg" />}
+                </VStack>
+              </Card>
+            )}
+            {invite && (
+              <Banner
+                status="success"
+                title={invite.family ? `Invite to join: ${invite.family}` : 'Invite code received.'}
+                description={invite.family ? 'Check this is your family.' : undefined}
+                endContent={!linkCode ? <Button label="Use a different code" onClick={() => setCode('')} /> : undefined}
+              />
+            )}
+            <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
+            {problem && <Banner status="error" title={problem} />}
+          </>
+        )}
+      </SetupFrame>
     );
+  }
 
   if (step === 'join-password')
     return (
-      <LockFrame gap={5}>
+      <SetupFrame
+        title="Choose your password"
+        footer={
+          <Button
+            label={isBusy ? 'Locking Potli…' : wantsFinish && !approved ? 'Waiting for the family phone…' : 'Next'}
+            variant="primary"
+            size="lg"
+            width="100%"
+            isLoading={isBusy || (wantsFinish && !approved)}
+            isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch}
+            onClick={finishJoin}
+          />
+        }
+      >
         {approved ? (
           <Banner status="success" title="This phone was added to the family." />
         ) : (
-          <Banner status="info" title="Now press Allow on the family phone" description="Choose your password while you wait." />
+          <Banner status="warning" icon={<Icon icon={DevicePhoneMobileIcon} />} title="Now press Allow on the family phone" description="While they press Allow, pick four simple words with spaces for your own phone." />
         )}
         {SHOW_WORDS && join && !approved && (
           <HStack gap={2} wrap="wrap" hAlign="center">
@@ -300,98 +342,86 @@ export function Setup() {
             ))}
           </HStack>
         )}
-        <Heading level={1} justify="center">
-          Choose your password
-        </Heading>
-        <Text color="secondary" justify="center">
-          Four simple words with spaces. Write them on paper and keep it somewhere safe at home.
-        </Text>
-        <VStack gap={4} width="100%">
-          <PasswordInput label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
-          {pwProblem && <Banner status="warning" title={pwProblem} />}
-          <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={finishJoin} />
-          {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
-          {problem && <Banner status="error" title={problem} />}
-        </VStack>
-        <Button
-          label={isBusy ? 'Locking Potli…' : wantsFinish && !approved ? 'Waiting for the family phone…' : 'Next'}
-          variant="primary"
-          size="lg"
-          width="100%"
-          isLoading={isBusy || (wantsFinish && !approved)}
-          isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch}
-          onClick={finishJoin}
-        />
-      </LockFrame>
+        <PasswordInput label="Your password" description="Four simple words with spaces, written on paper." value={pw} onChange={setPw} hasAutoFocus />
+        {pwProblem && <Banner status="warning" title={pwProblem} />}
+        <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={finishJoin} />
+        {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
+        {problem && <Banner status="error" title={problem} />}
+      </SetupFrame>
     );
 
   if (step === 'you')
     return (
-      <LockFrame gap={5}>
-        <ProgressBar label="Step 1 of 3" value={1} max={3} />
-        <Heading level={1} justify="center">
-          About you
-        </Heading>
-        <VStack gap={4} width="100%">
-          <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
-          <TextInput label="You are the family's…" placeholder="Mother" value={relation} onChange={setRelation} size="lg" isOptional />
-          <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Mom’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
-          <Heading level={2}>Your family</Heading>
-          <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." placeholder="Sharma family" value={familyName} onChange={setFamilyName} size="lg" isOptional />
-          <FamilyPhotoInput name={familyName} photo={familyPhoto} onChange={setFamilyPhoto} />
-        </VStack>
-        <VStack gap={3} width="100%">
-          <Button label="Next" variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={() => setStep('password')} />
-          <Button label="Back" variant="ghost" size="lg" width="100%" onClick={() => setStep('welcome')} />
-        </VStack>
-      </LockFrame>
+      <SetupFrame
+        title="About you"
+        onBack={() => setStep('welcome')}
+        step={[1, 3]}
+        stepNote="About you and family"
+        footer={<Button label="Next" variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
+      >
+        <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
+        <TextInput label="You are the family's…" placeholder="Mother" value={relation} onChange={setRelation} size="lg" isOptional />
+        <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Mom’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
+        <Card padding={4}>
+          <VStack gap={4}>
+            <Heading level={2}>Your family</Heading>
+            <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." placeholder="Sharma family" value={familyName} onChange={setFamilyName} size="lg" isOptional />
+            <FamilyPhotoInput name={familyName} photo={familyPhoto} onChange={setFamilyPhoto} />
+          </VStack>
+        </Card>
+      </SetupFrame>
     );
 
   if (step === 'password')
     return (
-      <LockFrame gap={5}>
-        <ProgressBar label="Step 2 of 3" value={2} max={3} />
-        <Heading level={1} justify="center">
-          Choose your password
-        </Heading>
-        <Text color="secondary" justify="center">
-          Four simple words with spaces are easy to remember and hard to guess. Write them on paper and keep it somewhere safe at home.
-        </Text>
-        <VStack gap={4} width="100%">
-          <PasswordInput label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
-          {pwProblem && <Banner status="warning" title={pwProblem} />}
-          <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={create} />
-          {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
-          {problem && <Banner status="error" title={problem} />}
-        </VStack>
-        <VStack gap={3} width="100%">
+      <SetupFrame
+        title="Choose your password"
+        onBack={() => setStep('you')}
+        isBackDisabled={isBusy}
+        step={[2, 3]}
+        stepNote="Your lock password"
+        footer={
           <Button
             label={isBusy ? 'Locking Potli…' : 'Next'}
             variant="primary"
             size="lg"
             width="100%"
+            endContent={<Icon icon={ArrowRightIcon} />}
             isLoading={isBusy}
             isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch}
             onClick={create}
           />
-          <Button label="Back" variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={() => setStep('you')} />
-        </VStack>
-      </LockFrame>
+        }
+      >
+        {pwHint}
+        <PasswordInput label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
+        {pwProblem && <Banner status="warning" title={pwProblem} />}
+        <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={create} />
+        {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
+        {problem && <Banner status="error" title={problem} />}
+      </SetupFrame>
     );
 
   return (
-    <LockFrame gap={5}>
-      <ProgressBar label="Step 3 of 3" value={3} max={3} />
-      <img src="brand/potli-mark-dark.svg" alt="" width={120} height={120} />
-      <Heading level={1} justify="center">
-        Open Potli with your fingerprint
-      </Heading>
-      <Text justify="center">The safest way in. Your phone keeps the key behind your fingerprint or face, so nobody can guess their way in.</Text>
-      {problem && <Banner status="info" title={problem} />}
-      <VStack gap={3} width="100%">
-        {passkeysAvailable() && <Button label="Turn on fingerprint unlock" variant="primary" size="lg" width="100%" isLoading={isBusy} onClick={addFingerprint} />}
-        <Button label="Not now, use my password" variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={v.enter} />
+    <SetupFrame
+      title="Fingerprint unlock"
+      step={[3, 3]}
+      stepNote="Almost done"
+      footer={
+        <>
+          {passkeysAvailable() && <Button label="Turn on fingerprint unlock" variant="primary" size="lg" width="100%" icon={<Icon icon={FingerPrintIcon} />} isLoading={isBusy} onClick={addFingerprint} />}
+          <Button label="Not now, use my password" variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={v.enter} />
+        </>
+      }
+    >
+      <VStack gap={4} hAlign="center">
+        <KindChip icon={FingerPrintIcon} tone="pink" size={56} />
+        <Heading level={2} justify="center">
+          Open Potli with your fingerprint
+        </Heading>
+        <Text justify="center">The safest and easiest way in. Your phone keeps the key behind your fingerprint or face, so nobody can guess their way in.</Text>
       </VStack>
-    </LockFrame>
+      {problem && <Banner status="info" title={problem} />}
+    </SetupFrame>
   );
 }

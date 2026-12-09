@@ -1,12 +1,12 @@
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
-import {LockFrame} from '../components/LockFrame';
+import {BrandMark, LockFrame} from '../components/LockFrame';
 
 /** Shown when this browser blocks the storage Potli needs (for example a private window). */
 export function Broken() {
   return (
     <LockFrame>
-      <img src="brand/potli-mark-dark.svg" alt="" width={120} height={120} />
+      <BrandMark size={110} />
       <Heading level={1} justify="center">
         Potli cannot open in this window
       </Heading>

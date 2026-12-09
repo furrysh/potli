@@ -1,3 +1,4 @@
+import {Badge} from '@astryxdesign/core/Badge';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
 import {useState} from 'react';
@@ -7,7 +8,6 @@ import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {Divider} from '@astryxdesign/core/Divider';
 import {Icon} from '@astryxdesign/core/Icon';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
@@ -56,6 +56,8 @@ export function Family() {
         />
       )}
 
+      <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
+
       {members.map(m => {
         const mine = devices.filter(d => d.memberId === m.id);
         return (
@@ -71,14 +73,14 @@ export function Family() {
                 </VStack>
               </HStack>
               {mine.length > 0 && (
-                <List hasDividers density="spacious">
+                <List density="spacious">
                   {mine.map(d => (
                     <ListItem
                       key={d.deviceId}
                       itemKey={d.deviceId}
                       startContent={<Icon icon={DevicePhoneMobileIcon} size="lg" />}
                       label={<Text size="lg">{d.deviceName}</Text>}
-                      endContent={d.deviceId === thisDeviceId ? <Text type="supporting">This phone</Text> : undefined}
+                      endContent={d.deviceId === thisDeviceId ? <Badge variant="success" label="This phone" /> : undefined}
                     />
                   ))}
                 </List>
@@ -102,11 +104,10 @@ export function Family() {
       ) : (
         <Button label="Add someone without a phone" size="lg" width="100%" icon={<Icon icon={UserPlusIcon} />} onClick={() => setAdding(true)} />
       )}
-      <Divider />
-      <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
 
+      <Card padding={3}>
       <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Phone history (who added each phone)</Text>}>
-        <List hasDividers>
+        <List density="spacious">
           {deviceLog.map(e => (
             <ListItem
               key={e.index}
@@ -121,6 +122,7 @@ export function Family() {
           ))}
         </List>
       </Collapsible>
+      </Card>
     </Screen>
   );
 }

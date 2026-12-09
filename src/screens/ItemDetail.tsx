@@ -2,7 +2,6 @@ import {Card} from '@astryxdesign/core/Card';
 import {canChange, canDelete} from '../logic/permissions';
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
-import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
@@ -36,27 +35,24 @@ export function ItemDetail({id}: {id: string}) {
   const noNominee = item.facts.some(([k, v]) => k === 'Nominee' && v === 'Not added');
 
   return (
-    <Screen title={item.title}>
-      <HStack gap={3} vAlign="center">
-        <ItemBadge item={item} />
-        <VStack gap={0.5}>
-          <Heading level={2}>{name}</Heading>
-          <Text type="supporting" color="secondary">
-            {TYPE_LABEL[item.type]}
-            {item.caretakerId ? ` · looked after by ${memberName(item.caretakerId)}` : ''}
-          </Text>
-        </VStack>
-      </HStack>
-
+    <Screen
+      title={name}
+      titleStart={<ItemBadge item={item} size={56} />}
+      subtitle={`${TYPE_LABEL[item.type]}${item.caretakerId ? ` · looked after by ${memberName(item.caretakerId)}` : ''}`}
+    >
       {item.inBin && (
         <Banner status="warning" title="This is in the Bin" description="It will be removed for good after 30 days." endContent={<Button label="Bring it back" onClick={() => restore(item.id)} />} />
       )}
 
-      {item.secrets.length === 1 && <SecretReveal secret={item.secrets[0]} />}
+      {item.secrets.length === 1 && (
+        <Card padding={4}>
+          <SecretReveal secret={item.secrets[0]} />
+        </Card>
+      )}
       {item.secrets.length > 1 && (
         <Card padding={4}>
           <VStack gap={4}>
-            <Text size="lg" color="secondary">
+            <Text color="secondary">
               {item.secrets.length} hidden things. Tap Show to see one for 30 seconds.
             </Text>
             {item.secrets.map((x, i) => (
@@ -65,33 +61,34 @@ export function ItemDetail({id}: {id: string}) {
                 <SecretReveal secret={x} isCompact hasWarning={false} />
               </VStack>
             ))}
+            {item.secrets.some(x => x.kind === 'pin' || x.kind === 'password') && <PinWarning />}
           </VStack>
         </Card>
       )}
-      {item.secrets.length > 1 && item.secrets.some(x => x.kind === 'pin' || x.kind === 'password') && <PinWarning />}
-
-      <Divider />
-      <MetadataList title={<Heading level={3}>What the family can see</Heading>}>
-        {item.facts.map(([k, v]) => (
-          <MetadataListItem key={k} label={k}>
-            <Text size="lg">{v}</Text>
-          </MetadataListItem>
-        ))}
-      </MetadataList>
 
       {noNominee && (
         <Banner status="warning" title="No nominee added" description="Ask the bank or insurer to add one. Without it, the family may need court papers to claim." />
       )}
       {item.dueSoon && <Banner status="info" title={item.dueSoon} />}
 
-      {DOC_TYPES.includes(item.type) && (
-        <>
-          <Divider />
-          <Documents item={item} />
-        </>
+      {item.facts.length > 0 && (
+        <Card padding={4}>
+          <MetadataList columns={2} label={{position: 'top'}} title={<Heading level={3}>What the family can see</Heading>}>
+            {item.facts.map(([k, v]) => (
+              <MetadataListItem key={k} label={k}>
+                <Text size="lg" weight="semibold">{v}</Text>
+              </MetadataListItem>
+            ))}
+          </MetadataList>
+        </Card>
       )}
 
-      <Divider />
+      {DOC_TYPES.includes(item.type) && (
+        <Card padding={4}>
+          <Documents item={item} />
+        </Card>
+      )}
+
       <VStack gap={3}>
         {canChange(item, ME) && (
           <Button
@@ -103,7 +100,7 @@ export function ItemDetail({id}: {id: string}) {
           />
         )}
         {!canChange(item, ME) && (
-          <Text type="supporting" color="secondary">
+          <Text color="secondary" justify="center">
             Only {item.caretakerId ? `${memberName(item.ownerId)} or ${memberName(item.caretakerId)}` : memberName(item.ownerId)} can change or delete this.
           </Text>
         )}

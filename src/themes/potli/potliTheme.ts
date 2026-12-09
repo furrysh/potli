@@ -3,86 +3,224 @@ import {themePalette} from '@astryxdesign/core/palette';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
 
 /**
- * Potli theme, "silk potli" direction (Kshitij, 7 Dec: "redefine the colours,
- * gradients, button style and effects").
+ * Potli theme, from the design Kshitij made in Google Stitch (9 Dec):
+ * "Tonal layering with pill-forward softness".
  *
- * Idea: a potli is a stitched silk pouch. So the app is made of the same things:
- *  - silk: a deep maroon to rust gradient for the welcome band,
- *  - zari: brass hairlines and dashed "stitch" borders on cards,
- *  - jewel tones: each kind of thing has its own colour (saffron PINs,
- *    peacock passwords, leaf-green bank, rose insurance) so parents can say
- *    "the green one",
- *  - buttons you can feel: a raised edge that sinks when pressed.
- * The logo (orange bag, black outline) and Mukta stay as locked.
+ *  - Colours: plum primary and brass secondary on soft linen (light) or
+ *    plum-charcoal (dark). Every value below is Stitch's, light first, dark second.
+ *  - Depth comes from stepping between surface tones plus a 1 px hairline.
+ *    No drop shadows and no textures behind text.
+ *  - Every button and segmented choice is a full pill; cards 20 px, fields 14 px.
+ *  - Fonts: Outfit (headings), Instrument Sans (everything else),
+ *    Spline Sans Mono (PINs and codes).
+ *  - One house rule kept from Kshitij's earlier reviews: no text under 18 px,
+ *    so Stitch's smaller steps (17, 15, 14 px) are lifted to 18 px.
  *
  * All colours live here (and only here); screens use tokens and variants.
  */
+
+/* Stitch tokens, [light, dark]. */
+const C = {
+  page: ['#FFF8F8', '#181114'],
+  surfaceLowest: ['#FFFFFF', '#130C0F'],
+  surfaceLow: ['#FFF0F3', '#211A1C'],
+  surfaceCard: ['#F9EAEE', '#251E20'],
+  surfaceHigh: ['#F3E5E8', '#30282A'],
+  surfaceHighest: ['#EDDFE2', '#3B3335'],
+  /* Rows and fields that sit inside a card: white in light, one step up in dark. */
+  row: ['#FFFFFF', '#30282A'],
+  text: ['#211A1C', '#EDDFE2'],
+  textSecondary: ['#524347', '#D7C1C6'],
+  primary: ['#4F102C', '#FFB0C9'],
+  onPrimary: ['#FFFFFF', '#581833'],
+  primaryContainer: ['#6B2742', '#6B2742'],
+  secondary: ['#805600', '#F7BC60'],
+  onSecondary: ['#FFFFFF', '#442C00'],
+  secondaryContainer: ['#FDC265', '#8A5D00'],
+  onSecondaryContainer: ['#4A3200', '#FFDFB5'],
+  error: ['#B4271F', '#FFB4AA'],
+  onError: ['#FFFFFF', '#690003'],
+  errorContainer: ['#FFDAD5', '#910809'],
+  onErrorContainer: ['#910809', '#FFDAD5'],
+  success: ['#006D42', '#77DAA1'],
+  onSuccess: ['#FFFFFF', '#003920'],
+  successContainer: ['#93F7BB', '#005230'],
+  onSuccessContainer: ['#002111', '#93F7BB'],
+  warning: ['#8A5100', '#FFB86E'],
+  onWarning: ['#FFFFFF', '#492900'],
+  warningContainer: ['#FFDCBD', '#693C00'],
+  onWarningContainer: ['#2C1600', '#FFDCBD'],
+  info: ['#006497', '#92CCFF'],
+  onInfo: ['#FFFFFF', '#003351'],
+  infoContainer: ['#CCE5FF', '#004B73'],
+  onInfoContainer: ['#001E31', '#CCE5FF'],
+  outline: ['#857277', '#9F8C90'],
+  outlineVariant: ['#D7C1C6', '#524347'],
+  inverseSurface: ['#372E31', '#EDDFE2'],
+  inverseOnSurface: ['#FCEDF0', '#372E31'],
+  inversePrimary: ['#FFB0C9', '#914661'],
+  /* Kinds of entry: icon colour and its soft chip. */
+  pins: ['#984062', '#FFB0C9'],
+  pinsContainer: ['#FFD9E3', '#7B294A'],
+  passwords: ['#1D5FA6', '#A5C8FF'],
+  passwordsContainer: ['#D4E3FF', '#004785'],
+  bank: ['#006D42', '#77DAA1'],
+  bankContainer: ['#93F7BB', '#005230'],
+  insurance: ['#8C5000', '#FFB873'],
+  insuranceContainer: ['#FFDCBF', '#6A3B00'],
+  docs: ['#714C9F', '#D9B9FF'],
+  docsContainer: ['#EEDBFF', '#583485'],
+} satisfies Record<string, [string, string]>;
+
+/* Motion (Stitch's motion spec). */
+const EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)';
+
 export const potliTheme = defineTheme({
   name: 'potli',
   extends: neutralTheme,
   palette: themePalette({
-    accent: '#F26A06',
-    neutral: '#8A6F5E',
+    accent: '#4F102C',
+    neutral: '#857277',
     recipe: 'astryx-oklch-v2',
   }),
   typography: {
-    scale: {base: 18, ratio: 1.22},
-    body: {family: 'Mukta', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif'},
-    heading: {weight: 'bold', weights: {1: 'bold', 2: 'bold'}},
+    scale: {base: 18, ratio: 1.2},
+    body: {family: 'Instrument Sans', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif'},
+    heading: {family: 'Outfit', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
   },
-  radius: {base: 8, multiplier: 1.5},
+  radius: {base: 14, multiplier: 1},
   localTokens: {
-    /* Silk band (welcome card): three stops, light and dark. Gradients are
-       built from these colour tokens because light-dark() takes colours only. */
-    '--potli-silk-a': ['#4A1426', '#2A0C16'],
-    '--potli-silk-b': ['#6E1C2E', '#44121F'],
-    '--potli-silk-c': ['#9A3324', '#6A2418'],
-    '--potli-on-silk': ['#FFF4E8', '#FFF4E8'],
-    /* Zari (brass) */
-    '--potli-zari': ['#C79A5A', '#9C7A48'],
-    '--potli-zari-soft': ['#E8D2AE', '#4A3828'],
-    /* Raised edge under buttons */
-    '--potli-edge-accent': ['#A63A00', '#7A2A00'],
-    '--potli-edge-plain': ['#E2CCAE', '#120B0D'],
-    '--potli-edge-danger': ['#E3A59C', '#3A1414'],
-    /* Icon chip */
-    '--potli-icon-chip': ['#FFFFFF', '#1A1114'],
-    /* Jewel tints for the four kinds of things (top, bottom) */
-    '--potli-saffron-a': ['#FFF4E4', '#3A2414'],
-    '--potli-saffron-b': ['#FFE2BF', '#2B1A10'],
-    '--potli-peacock-a': ['#E8F4F2', '#10302E'],
-    '--potli-peacock-b': ['#CDE8E4', '#0B2321'],
-    '--potli-leaf-a': ['#EEF5E6', '#1F2D14'],
-    '--potli-leaf-b': ['#D9EACB', '#16210E'],
-    '--potli-rose-a': ['#FCECEE', '#36161C'],
-    '--potli-rose-b': ['#F6D5DA', '#281015'],
+    '--potli-row': C.row,
+    '--potli-surface-low': C.surfaceLow,
+    '--potli-surface-high': C.surfaceHigh,
+    '--potli-secondary': C.secondary,
+    '--potli-secondary-container': C.secondaryContainer,
+    '--potli-on-secondary-container': C.onSecondaryContainer,
+    '--potli-inverse-surface': C.inverseSurface,
+    '--potli-inverse-on-surface': C.inverseOnSurface,
+    '--potli-inverse-primary': C.inversePrimary,
+    '--potli-pins-container': C.pinsContainer,
+    '--potli-passwords-container': C.passwordsContainer,
+    '--potli-bank-container': C.bankContainer,
+    '--potli-insurance-container': C.insuranceContainer,
+    '--potli-docs-container': C.docsContainer,
   },
   tokens: {
-    '--color-accent': ['#F26A06', '#F26A06'],
-    '--color-on-accent': ['#1B1B1D', '#1B1B1D'],
-    '--color-background-body': ['#F6ECDF', '#140D10'],
-    '--color-background-surface': ['#FFFBF5', '#21171B'],
-    '--color-background-card': ['#FFFBF5', '#21171B'],
-    '--color-background-muted': ['#F1E3D1', '#2C2024'],
-    '--color-text-primary': ['#1B1B1D', '#FBEFE4'],
-    '--color-text-secondary': ['#6A4F45', '#CDB6A8'],
-    '--color-text-accent': ['#A63A00', '#FF9A4D'],
-    '--color-border': ['#E6D3BB', '#3A2A2F'],
-    '--color-border-control': ['#C79A5A', '#7E6347'],
-    '--focus-outline-color': ['#1B1B1D', '#FFF4E8'],
+    /* Surfaces */
+    '--color-background-body': C.page,
+    '--color-background-surface': C.row,
+    '--color-background-card': C.surfaceCard,
+    '--color-background-muted': C.surfaceHigh,
+    '--color-background-popover': C.surfaceHigh,
+    '--color-background-inverted': C.inverseSurface,
+    '--color-skeleton': C.surfaceHighest,
+    '--color-overlay': ['rgba(33, 26, 28, 0.4)', 'rgba(0, 0, 0, 0.55)'],
+    /* Text and icons */
+    '--color-text-primary': C.text,
+    '--color-text-secondary': C.textSecondary,
+    '--color-text-accent': C.primary,
+    '--color-icon-primary': C.text,
+    '--color-icon-secondary': C.textSecondary,
+    '--color-icon-accent': C.primary,
+    /* Actions */
+    '--color-accent': C.primary,
+    '--color-on-accent': C.onPrimary,
+    '--color-accent-muted': C.surfaceHigh,
+    /* Status */
+    '--color-error': C.error,
+    '--color-on-error': C.onError,
+    '--color-error-muted': C.errorContainer,
+    '--color-on-error-muted': C.onErrorContainer,
+    '--color-text-error': C.error,
+    '--color-icon-error': C.error,
+    '--color-border-error': C.error,
+    '--color-success': C.success,
+    '--color-on-success': C.onSuccess,
+    '--color-success-muted': C.successContainer,
+    '--color-on-success-muted': C.onSuccessContainer,
+    '--color-text-success': C.success,
+    '--color-icon-success': C.success,
+    '--color-border-success': C.success,
+    '--color-warning': C.warning,
+    '--color-on-warning': C.onWarning,
+    '--color-warning-muted': C.warningContainer,
+    '--color-on-warning-muted': C.onWarningContainer,
+    '--color-text-warning': C.warning,
+    '--color-icon-warning': C.warning,
+    '--color-border-warning': C.warning,
+    '--color-info': C.info,
+    '--color-on-info': C.onInfo,
+    '--color-info-muted': C.infoContainer,
+    '--color-on-info-muted': C.onInfoContainer,
+    '--color-text-info': C.info,
+    '--color-icon-info': C.info,
+    '--color-border-info': C.info,
+    /* Kinds of entry, through the named colours: pink PINs, blue passwords,
+       green bank, orange insurance, purple documents; yellow = brass. */
+    '--color-icon-pink': C.pins,
+    '--color-text-pink': C.pins,
+    '--color-background-pink': C.pinsContainer,
+    '--color-icon-blue': C.passwords,
+    '--color-text-blue': C.passwords,
+    '--color-background-blue': C.passwordsContainer,
+    '--color-icon-green': C.bank,
+    '--color-text-green': C.bank,
+    '--color-background-green': C.bankContainer,
+    '--color-icon-orange': C.insurance,
+    '--color-text-orange': C.insurance,
+    '--color-background-orange': C.insuranceContainer,
+    '--color-icon-purple': C.docs,
+    '--color-text-purple': C.docs,
+    '--color-background-purple': C.docsContainer,
+    '--color-icon-yellow': C.secondary,
+    '--color-text-yellow': C.onSecondaryContainer,
+    '--color-background-yellow': C.secondaryContainer,
+    /* Lines */
+    '--color-border': C.outlineVariant,
+    '--color-border-control': C.outline,
+    '--color-border-emphasized': C.outline,
+    '--focus-outline-color': C.primary,
     '--focus-outline-width': '3px',
-    '--text-supporting-size': '1.125rem',
+    /* No drop shadows: depth is tonal. */
+    '--shadow-low': 'none',
+    '--shadow-med': 'none',
+    '--shadow-high': 'none',
+    /* Fonts */
+    '--font-family-code': '"Spline Sans Mono", ui-monospace, Menlo, monospace',
+    /* Type scale (Stitch, with the 18 px floor). */
+    '--text-display-1-size': '2rem',
+    '--text-display-1-leading': '1.3',
+    '--text-heading-1-size': '1.75rem',
+    '--text-heading-1-leading': '1.3',
+    '--text-heading-2-size': '1.5rem',
+    '--text-heading-2-leading': '1.35',
+    '--text-heading-3-size': '1.25rem',
+    '--text-heading-3-leading': '1.4',
+    '--text-heading-4-size': '1.125rem',
+    '--text-body-size': '1.125rem',
+    '--text-body-leading': '1.55',
+    '--text-large-size': '1.25rem',
+    '--text-large-leading': '1.45',
     '--text-label-size': '1.125rem',
-    '--size-element-sm': '44px',
+    '--text-label-leading': '1.45',
+    '--text-label-weight': '600',
+    '--text-supporting-size': '1.125rem',
+    '--text-supporting-leading': '1.45',
+    '--text-code-size': '1.25rem',
+    /* Corners */
+    '--radius-element': '14px',
+    '--radius-container': '20px',
+    '--radius-page': '24px',
+    '--radius-inner': '16px',
+    /* Touch targets: 48 minimum, 52 fields, 56 main buttons. */
+    '--size-element-sm': '48px',
     '--size-element-md': '52px',
-    '--size-element-lg': '60px',
+    '--size-element-lg': '56px',
   },
   components: {
-    /* Warm paper page; safe-area padding so nothing hides under a notch. */
     layout: {
       base: {backgroundColor: 'var(--color-background-body)'},
-      /* Only whole pages (height auto) fill the screen and keep clear of the
-         notch; dialogs and sheets keep their own size. */
+      /* Whole pages fill the screen and keep clear of the notch. */
       'height:auto': {
         minHeight: '100dvh',
         boxSizing: 'border-box',
@@ -92,157 +230,193 @@ export const potliTheme = defineTheme({
         paddingRight: 'env(safe-area-inset-right, 0px)',
       },
     },
-    /* A row of brass stitches under every screen title. */
     'layout-header': {
-      base: {
-        borderBottomWidth: '2px',
-        borderBottomStyle: 'dashed',
-        borderBottomColor: 'var(--potli-zari-soft)',
-      },
+      base: {backgroundColor: 'var(--color-background-body)', borderBottomWidth: '0px'},
     },
-    /* Round icon chip with a brass ring. */
+    /* Round chip behind an entry's icon, tinted by its kind. */
     'nav-icon': {
       base: {
-        backgroundColor: 'var(--potli-icon-chip)',
+        backgroundColor: 'var(--color-background-muted)',
         color: 'var(--color-text-accent)',
-        boxShadow: 'inset 0 0 0 1.5px var(--potli-zari-soft), 0 2px 6px -3px rgba(74, 20, 38, 0.35)',
+        borderRadius: '9999px',
+        boxShadow: 'none',
       },
     },
-    /* Buttons you can feel: a raised edge that sinks when pressed. */
+    /* Pills you can feel: a quick, small press. */
     button: {
       base: {
-        /* 18 px floor for every word a parent has to read (no smaller text). */
+        borderRadius: '9999px',
         fontSize: '1.125rem',
-        fontWeight: '700',
-        transitionProperty: 'transform, box-shadow, background-color, filter',
-        transitionDuration: '120ms',
-        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-      },
-      'variant:primary': {
-        backgroundImage: 'linear-gradient(180deg, #FF9A3C 0%, #F57A12 45%, #E25209 100%)',
-        color: '#1B1B1D',
-        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 0 var(--potli-edge-accent), 0 10px 18px -8px rgba(166, 58, 0, 0.55)',
-        ':active': {
-          transform: 'translateY(3px)',
-          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--potli-edge-accent), 0 4px 8px -6px rgba(166, 58, 0, 0.5)',
-        },
-      },
-      'variant:secondary': {
-        backgroundColor: 'var(--color-background-surface)',
-        color: 'light-dark(#1B1B1D, #FBEFE4)',
-        boxShadow: 'inset 0 0 0 1.5px var(--potli-zari-soft), 0 3px 0 var(--potli-edge-plain)',
-        ':active': {
-          transform: 'translateY(2px)',
-          boxShadow: 'inset 0 0 0 1.5px var(--potli-zari), 0 1px 0 var(--potli-edge-plain)',
-        },
-      },
-      'variant:destructive': {
-        boxShadow: '0 3px 0 var(--potli-edge-danger)',
-        ':active': {transform: 'translateY(2px)', boxShadow: '0 1px 0 var(--potli-edge-danger)'},
-      },
-      'variant:ghost': {
+        fontWeight: '600',
+        boxShadow: 'none',
+        transitionProperty: 'transform, background-color, opacity',
+        transitionDuration: '90ms',
+        transitionTimingFunction: EASE_OUT,
         ':active': {transform: 'scale(0.97)'},
       },
+      'variant:primary': {
+        backgroundColor: 'var(--color-accent)',
+        color: 'var(--color-on-accent)',
+      },
+      'variant:secondary': {
+        backgroundColor: 'var(--color-background-muted)',
+        color: 'var(--color-text-primary)',
+        boxShadow: 'inset 0 0 0 1px var(--color-border)',
+      },
+      'variant:ghost': {
+        color: 'var(--color-text-accent)',
+      },
+      'variant:destructive': {
+        backgroundColor: 'var(--color-error)',
+        color: 'var(--color-on-error)',
+      },
     },
-    /* Cards: soft paper with a brass hairline and a gentle lift. */
+    /* Cards: one tonal step up from the page, a hairline, 20 px corners. */
     card: {
       base: {
+        borderRadius: '20px',
         borderWidth: '1px',
         borderStyle: 'solid',
-        borderColor: 'var(--potli-zari-soft)',
-        boxShadow: '0 12px 28px -20px rgba(74, 20, 38, 0.45)',
-        /* A card placed on the silk band keeps normal ink. */
-        color: 'light-dark(#1B1B1D, #FBEFE4)',
-        '--color-text-primary': 'light-dark(#1B1B1D, #FBEFE4)',
-        '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
+        borderColor: 'var(--color-border)',
+        boxShadow: 'none',
+        backgroundColor: 'var(--color-background-card)',
       },
-      /* Saffron note card (e.g. "already saved"). */
-      'variant:orange': {
-        backgroundImage: 'linear-gradient(160deg, var(--potli-saffron-a) 0%, var(--potli-saffron-b) 100%)',
-        borderColor: 'var(--potli-zari)',
-      },
-      /* Quiet panel (six words). */
-      'variant:muted': {
-        backgroundColor: 'var(--color-background-muted)',
-        borderStyle: 'dashed',
-        borderColor: 'var(--potli-zari)',
-      },
-      /* The silk welcome band. */
-      'variant:purple': {
-        backgroundImage: 'linear-gradient(140deg, var(--potli-silk-a) 0%, var(--potli-silk-b) 45%, var(--potli-silk-c) 100%)',
-        backgroundColor: '#5B1A2B',
+      /* Plain white panel (QR code, rows on their own). */
+      'variant:default': {backgroundColor: 'var(--color-background-card)'},
+      'variant:muted': {backgroundColor: 'var(--color-background-muted)'},
+      'variant:yellow': {
+        backgroundColor: 'var(--potli-secondary-container)',
         borderColor: 'transparent',
-        color: 'var(--potli-on-silk)',
-        '--color-text-primary': 'var(--potli-on-silk)',
-        '--color-text-secondary': '#F1D9C4',
-        boxShadow: '0 18px 34px -22px rgba(74, 20, 38, 0.9)',
+        '--color-text-primary': 'var(--potli-on-secondary-container)',
+        '--color-text-secondary': 'var(--potli-on-secondary-container)',
+      },
+      /* Kind tiles and soft notes: tint only, no line. Orange doubles as the
+         "already saved" note, so its text uses the warning ink. */
+      'variant:pink': {backgroundColor: 'var(--color-background-pink)', borderColor: 'transparent'},
+      'variant:blue': {backgroundColor: 'var(--color-background-blue)', borderColor: 'transparent'},
+      'variant:green': {backgroundColor: 'var(--color-background-green)', borderColor: 'transparent'},
+      'variant:purple': {backgroundColor: 'var(--color-background-purple)', borderColor: 'transparent'},
+      'variant:orange': {
+        backgroundColor: 'var(--color-background-orange)',
+        borderColor: 'transparent',
+        '--color-text-primary': 'var(--color-on-warning-muted)',
+        '--color-text-secondary': 'var(--color-on-warning-muted)',
       },
     },
-    /* Tappable tiles: dashed zari stitching, jewel tints, press to sink. */
+    /* Tappable cards: rows that sink a little when pressed. */
     'clickable-card': {
       base: {
-        borderWidth: '1.5px',
-        borderStyle: 'dashed',
-        borderColor: 'var(--potli-zari)',
-        backgroundColor: 'var(--color-background-surface)',
-        boxShadow: '0 4px 0 var(--potli-edge-plain), 0 14px 26px -20px rgba(74, 20, 38, 0.5)',
-        transitionProperty: 'transform, box-shadow',
-        transitionDuration: '140ms',
-        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-        ':active': {transform: 'translateY(3px)', boxShadow: '0 1px 0 var(--potli-edge-plain), 0 6px 12px -10px rgba(74, 20, 38, 0.5)'},
+        borderRadius: '20px',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: 'var(--color-border)',
+        backgroundColor: 'var(--potli-row)',
+        boxShadow: 'none',
+        transitionProperty: 'transform, background-color',
+        transitionDuration: '90ms',
+        transitionTimingFunction: EASE_OUT,
+        ':active': {transform: 'scale(0.98)'},
       },
-      'variant:orange': {backgroundImage: 'linear-gradient(160deg, var(--potli-saffron-a) 0%, var(--potli-saffron-b) 100%)'},
-      'variant:teal': {backgroundImage: 'linear-gradient(160deg, var(--potli-peacock-a) 0%, var(--potli-peacock-b) 100%)'},
-      'variant:green': {backgroundImage: 'linear-gradient(160deg, var(--potli-leaf-a) 0%, var(--potli-leaf-b) 100%)'},
-      'variant:red': {backgroundImage: 'linear-gradient(160deg, var(--potli-rose-a) 0%, var(--potli-rose-b) 100%)'},
+      /* Family register: the brass card. */
+      'variant:yellow': {
+        backgroundColor: 'var(--potli-secondary-container)',
+        borderColor: 'transparent',
+        '--color-text-primary': 'var(--potli-on-secondary-container)',
+        '--color-text-secondary': 'var(--potli-on-secondary-container)',
+        '--color-icon-secondary': 'var(--potli-on-secondary-container)',
+      },
+      /* Quieter links (Family and phones, Settings). */
+      'variant:muted': {backgroundColor: 'var(--color-background-card)'},
     },
-    /* Fields: paper with a brass edge; saffron when typing. */
+    /* List rows: each one its own rounded white cell, a gap between them. */
+    item: {
+      base: {
+        backgroundColor: 'var(--potli-row)',
+        borderRadius: '16px',
+        boxShadow: 'inset 0 0 0 1px var(--color-border)',
+        minHeight: '68px',
+        marginBlock: '6px',
+        transitionProperty: 'transform',
+        transitionDuration: '90ms',
+        transitionTimingFunction: EASE_OUT,
+      },
+    },
     'text-input': {
       base: {
-        backgroundColor: 'var(--color-background-surface)',
-        /* Fields keep normal ink even when placed on the silk band. */
-        '--color-text-primary': 'light-dark(#1B1B1D, #FBEFE4)',
-        '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
+        backgroundColor: 'var(--potli-row)',
+        borderRadius: '14px',
       },
     },
-    /* The photo picker field, like text fields: normal ink even on the silk band. */
     'file-input': {
-      base: {
-        backgroundColor: 'var(--color-background-surface)',
-        '--color-text-primary': 'light-dark(#1B1B1D, #FBEFE4)',
-        '--color-text-secondary': 'light-dark(#6A4F45, #CDB6A8)',
-      },
+      base: {backgroundColor: 'var(--potli-row)', borderRadius: '14px'},
     },
-    /* Toasts ("Saved", Undo) keep the 18 px minimum. */
-    toast: {
-      base: {fontSize: '18px', lineHeight: '1.45'},
-    },
-    /* Info notes in peacock, not stock blue. */
-    banner: {
-      'status:info': {
-        backgroundColor: 'light-dark(#E3F1EF, #10302E)',
-        color: 'light-dark(#0B3D3B, #CDE8E4)',
-        '--color-text-primary': 'light-dark(#0B3D3B, #CDE8E4)',
-        '--color-text-secondary': 'light-dark(#1F4F4C, #B5D9D4)',
-      },
-    },
-    /* Info badges in peacock, not stock blue. */
-    badge: {
-      'variant:info': {backgroundColor: 'light-dark(#0E6B68, #4FC1BA)', color: 'light-dark(#FFFFFF, #0B2321)'},
+    'segmented-control': {
+      base: {borderRadius: '9999px', backgroundColor: 'var(--color-background-muted)'},
     },
     'segmented-control-item': {
-      selected: {fontWeight: '700'},
+      base: {borderRadius: '9999px'},
+      selected: {fontWeight: '700', backgroundColor: 'var(--color-accent)', color: 'var(--color-on-accent)'},
+    },
+    /* Toast: dark pill, Undo in the light plum. */
+    toast: {
+      base: {
+        fontSize: '18px',
+        lineHeight: '1.45',
+        borderRadius: '9999px',
+        backgroundColor: 'var(--potli-inverse-surface)',
+        color: 'var(--potli-inverse-on-surface)',
+        '--color-text-primary': 'var(--potli-inverse-on-surface)',
+        '--color-accent': 'var(--potli-inverse-primary)',
+        '--color-on-accent': 'light-dark(#3E001E, #FFFFFF)',
+      },
+    },
+    'banner-frame': {
+      base: {borderRadius: '16px', boxShadow: 'none'},
+    },
+    banner: {
+      'status:info': {
+        backgroundColor: 'var(--color-info-muted)',
+        color: 'var(--color-on-info-muted)',
+        '--color-text-primary': 'var(--color-on-info-muted)',
+        '--color-text-secondary': 'var(--color-on-info-muted)',
+      },
+      'status:success': {
+        backgroundColor: 'var(--color-success-muted)',
+        color: 'var(--color-on-success-muted)',
+        '--color-text-primary': 'var(--color-on-success-muted)',
+        '--color-text-secondary': 'var(--color-on-success-muted)',
+      },
+      'status:warning': {
+        backgroundColor: 'var(--color-warning-muted)',
+        color: 'var(--color-on-warning-muted)',
+        '--color-text-primary': 'var(--color-on-warning-muted)',
+        '--color-text-secondary': 'var(--color-on-warning-muted)',
+      },
+      'status:error': {
+        backgroundColor: 'var(--color-error-muted)',
+        color: 'var(--color-on-error-muted)',
+        '--color-text-primary': 'var(--color-on-error-muted)',
+        '--color-text-secondary': 'var(--color-on-error-muted)',
+      },
+    },
+    badge: {
+      base: {borderRadius: '9999px', fontSize: '1.125rem'},
+      'variant:warning': {backgroundColor: 'var(--color-warning-muted)', color: 'var(--color-on-warning-muted)'},
+      'variant:info': {backgroundColor: 'var(--color-info-muted)', color: 'var(--color-on-info-muted)'},
+      'variant:success': {backgroundColor: 'var(--color-success-muted)', color: 'var(--color-on-success-muted)'},
+      'variant:error': {backgroundColor: 'var(--color-error-muted)', color: 'var(--color-on-error-muted)'},
+      'variant:neutral': {backgroundColor: 'var(--color-background-muted)', color: 'var(--color-text-primary)'},
     },
   },
-  /* Reduced motion: nothing moves when tapped. More contrast: darker edges and text. */
+  /* Reduced motion: nothing scales or slides. More contrast: stronger lines and text. */
   adaptations: {
     rules: [
       {
         when: {motion: 'reduce'},
         value: {
           components: {
-            button: {base: {transitionProperty: 'background-color'}, 'variant:primary': {':active': {transform: 'none'}}, 'variant:secondary': {':active': {transform: 'none'}}, 'variant:destructive': {':active': {transform: 'none'}}, 'variant:ghost': {':active': {transform: 'none'}}},
-            'clickable-card': {base: {transitionProperty: 'box-shadow', ':active': {transform: 'none'}}},
+            button: {base: {transitionProperty: 'opacity', transitionDuration: '1ms', ':active': {transform: 'none', opacity: '0.85'}}},
+            'clickable-card': {base: {transitionProperty: 'opacity', ':active': {transform: 'none', opacity: '0.9'}}},
           },
         },
       },
@@ -250,8 +424,8 @@ export const potliTheme = defineTheme({
         when: {contrast: 'more'},
         value: {
           tokens: {
-            '--color-border': ['#8A6F5E', '#B8A796'],
-            '--color-text-secondary': ['#2E2A26', '#F0E6DA'],
+            '--color-border': C.outline,
+            '--color-text-secondary': C.text,
           },
         },
       },

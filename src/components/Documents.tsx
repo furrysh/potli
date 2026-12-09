@@ -119,7 +119,7 @@ export function Documents({item}: {item: Item}) {
       {sync.docs === 'needs-pick' && <Banner status="info" title="Documents need one more step on this phone" description="Settings, then Documents, then Allow documents on this phone." />}
       {docs.length > 0 && (
         <Card padding={3}>
-          <List hasDividers density="spacious">
+          <List density="spacious">
             {docs.map(d => (
               <ListItem
                 key={d.id}

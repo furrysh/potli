@@ -8,7 +8,9 @@ import {Screen} from '../components/Screen';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_TITLE, CATEGORY_TYPES, ItemRow} from '../components/itemMeta';
+import {CATEGORY_ICON, CATEGORY_TITLE, CATEGORY_TONE, CATEGORY_TYPES, ItemRow, KindChip} from '../components/itemMeta';
+import {Badge} from '@astryxdesign/core/Badge';
+import {Text} from '@astryxdesign/core/Text';
 
 export function ItemList({category}: {category: Category}) {
   const nav = useNav();
@@ -16,13 +18,18 @@ export function ItemList({category}: {category: Category}) {
   const {items, me: ME, members} = useStore();
   const shown = items.filter(i => !i.inBin && CATEGORY_TYPES[category].includes(i.type));
   return (
-    <Screen title={CATEGORY_TITLE[category]} loadingKey={`list-${category}`}>
+    <Screen
+      title={CATEGORY_TITLE[category]}
+      titleStart={<KindChip icon={CATEGORY_ICON[category]} tone={CATEGORY_TONE[category]} />}
+      titleEnd={<Badge variant="neutral" label={`${shown.length} ${shown.length === 1 ? 'item' : 'items'}`} />}
+      loadingKey={`list-${category}`}
+    >
       {members.map(m => {
         const mine = shown.filter(i => i.ownerId === m.id);
         if (!mine.length) return null;
         return (
           <Card key={m.id} padding={3}>
-          <List hasDividers density="spacious" header={
+          <List density="spacious" header={
             <HStack gap={2} vAlign="center">
               <Avatar name={m.name} size="lg" tooltip={false} />
               <Heading level={2}>{m.id === ME ? `${m.name} (you)` : m.name}</Heading>
@@ -35,6 +42,11 @@ export function ItemList({category}: {category: Category}) {
           </Card>
         );
       })}
+      {shown.length > 0 && (
+        <Text color="secondary" justify="center">
+          Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.
+        </Text>
+      )}
     </Screen>
   );
 }
