@@ -4,6 +4,22 @@ import {IndexedKV, type KV} from '../vault/storage';
 import {Vault, type PendingJoin, type Session, type UnlockResult} from '../vault/vault';
 import type {DeviceEntry, FamilyProfile} from '../logic/types';
 import {forgetOpenedScreens} from '../components/Loading';
+import {forgetGoogle} from './sync';
+
+/**
+ * Everything else Potli left in this browser: the Google account hint and pass,
+ * the look, half-done steps. Nothing secret, but none of it should stay either.
+ */
+function forgetBrowserTraces(): void {
+  forgetGoogle();
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      store.clear();
+    } catch {
+      /* storage not available */
+    }
+  }
+}
 
 export type Phase = 'starting' | 'new' | 'locked' | 'open' | 'erased' | 'broken';
 
@@ -109,7 +125,10 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       if (!vault) return {ok: false, wrong: 0, erased: false};
       const r = await vault.unlockWithPassword(password);
       if (r.ok) open(r.session);
-      else if ('erased' in r && r.erased) setPhase('erased');
+      else if ('erased' in r && r.erased) {
+        forgetBrowserTraces();
+        setPhase('erased');
+      }
       await readInfo(vault).catch(() => undefined);
       return r;
     },
@@ -124,6 +143,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       session?.close();
       setSession(null);
       await vault?.erase();
+      forgetBrowserTraces();
       // Reopen an empty database so setup can start again.
       const v = await Vault.open(await openKV());
       setVault(v);
@@ -135,6 +155,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       session?.close();
       setSession(null);
       await vault?.erase();
+      forgetBrowserTraces();
       setErasedWhy('removed');
       setPhase('erased');
     },
