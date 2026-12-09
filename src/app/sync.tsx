@@ -236,11 +236,17 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
 
   const myName = useCallback(async () => (await session.load()).members.find(m => m.id === session.memberId)?.name ?? session.deviceName, [session]);
 
-  /** Gives every family Google account that can open the family copy access to the second backup too. */
+  /**
+   * The second backup is open to exactly the Google accounts that can open the
+   * family copy: accounts added there are added here, accounts removed there are
+   * removed here (its own owner always stays).
+   */
   const shareMirror = useCallback(async (drive: Drive, f: DriveFiles, folder: string) => {
-    const want = (await listAccess(drive, f)).filter(a => a.kind === 'user' && a.email).map(a => a.email);
-    const have = new Set((await drive.permissions(folder)).map(p => (p.emailAddress ?? '').toLowerCase()));
+    const want = new Set((await listAccess(drive, f)).filter(a => a.kind === 'user' && a.email).map(a => a.email));
+    const perms = await drive.permissions(folder);
+    const have = new Set(perms.map(p => (p.emailAddress ?? '').toLowerCase()));
     for (const email of want) if (!have.has(email)) await drive.shareWith(folder, email).catch(() => undefined);
+    for (const p of perms) if (p.role !== 'owner' && !want.has((p.emailAddress ?? '').toLowerCase())) await drive.removePermission(folder, p.id).catch(() => undefined);
   }, []);
 
   /**
@@ -277,8 +283,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         await file.write('mirror', JSON.stringify(note));
         setBackup(note);
         await vault.saveSetting(MIRROR_INFO_KEY, note);
-        await shareMirror(drive, f, k.folder).catch(() => undefined);
       }
+      await shareMirror(drive, f, k.folder).catch(() => undefined);
     },
     [session, vault, myName, shareMirror],
   );
