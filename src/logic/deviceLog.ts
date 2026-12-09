@@ -36,7 +36,15 @@ export interface ActiveDevice {
   boxPublicKey: string;
 }
 
-export type LogCheck = {ok: true; active: Map<string, ActiveDevice>} | {ok: false; badIndex: number; active: Map<string, ActiveDevice>};
+/**
+ * `active`: the phones in the family now. `known`: every phone that was ever in
+ * it, so entries a removed phone made while it was in the family still open.
+ * (A removed phone cannot add new ones: the family index must be signed by an
+ * active phone.)
+ */
+export type LogCheck =
+  | {ok: true; active: Map<string, ActiveDevice>; known: Map<string, ActiveDevice>}
+  | {ok: false; badIndex: number; active: Map<string, ActiveDevice>; known: Map<string, ActiveDevice>};
 
 /**
  * Review F4: every entry must chain to the one before and carry a valid
@@ -47,9 +55,10 @@ export type LogCheck = {ok: true; active: Map<string, ActiveDevice>} | {ok: fals
  */
 export function verifyDeviceLog(log: DeviceEntry[]): LogCheck {
   const active = new Map<string, ActiveDevice>();
+  const known = new Map<string, ActiveDevice>();
   for (let i = 0; i < log.length; i++) {
     const e = log[i];
-    const bad = {ok: false as const, badIndex: i, active};
+    const bad = {ok: false as const, badIndex: i, active, known};
     const expectedPrev = i === 0 ? GENESIS : log[i - 1].hash;
     const {hash: h, sig, ...rest} = e;
     if (e.index !== i || e.prevHash !== expectedPrev || entryHash(rest) !== h) return bad;
@@ -69,11 +78,17 @@ export function verifyDeviceLog(log: DeviceEntry[]): LogCheck {
       return bad;
     }
     if (e.action === 'add') {
-      if (active.has(e.deviceId)) return bad;
-      active.set(e.deviceId, {deviceId: e.deviceId, deviceName: e.deviceName, memberId: e.memberId, signPublicKey: e.signPublicKey, boxPublicKey: e.boxPublicKey});
+      // A phone, once removed, never comes back under the same keys: it joins afresh.
+      if (known.has(e.deviceId)) return bad;
+      const d = {deviceId: e.deviceId, deviceName: e.deviceName, memberId: e.memberId, signPublicKey: e.signPublicKey, boxPublicKey: e.boxPublicKey};
+      active.set(e.deviceId, d);
+      known.set(e.deviceId, d);
     } else {
+      // Only a phone in the family now can be removed, with the keys it was added with.
+      const d = active.get(e.deviceId);
+      if (!d || d.signPublicKey !== e.signPublicKey || d.boxPublicKey !== e.boxPublicKey || d.memberId !== e.memberId) return bad;
       active.delete(e.deviceId);
     }
   }
-  return {ok: true, active};
+  return {ok: true, active, known};
 }

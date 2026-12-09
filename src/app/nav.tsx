@@ -13,7 +13,6 @@ export type Route =
   | {name: 'family'}
   | {name: 'addPhone'}
   | {name: 'settings'}
-  | {name: 'phoneCheck'}
   | {name: 'bin'}
   | {name: 'about'};
 

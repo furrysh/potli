@@ -106,9 +106,58 @@ export class Drive {
     }
   }
 
+  /**
+   * Potli files and folders this Google account owns. With drive.file, Google
+   * lists only what Potli itself made (or what was picked), never other files.
+   */
+  async ownPotliFiles(): Promise<DriveItem[]> {
+    const out: DriveItem[] = [];
+    let page = '';
+    for (let i = 0; i < 10; i++) {
+      const q = encodeURIComponent("'me' in owners and trashed = false");
+      const res = await this.call(`${API}/files?q=${q}&pageSize=200&fields=nextPageToken,files(id,name,mimeType,parents,createdTime)${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
+      const j = (await res.json()) as {files?: DriveItem[]; nextPageToken?: string};
+      out.push(...(j.files ?? []));
+      if (!j.nextPageToken) break;
+      page = j.nextPageToken;
+    }
+    return out;
+  }
+
+  /** Moves a file or folder (with what is inside) to the Drive bin, where Google empties it after 30 days. */
+  async trash(fileId: string): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({trashed: true})});
+  }
+
   async removePermission(fileId: string, permissionId: string): Promise<void> {
     await this.call(`${API}/files/${encodeURIComponent(fileId)}/permissions/${encodeURIComponent(permissionId)}`, {method: 'DELETE'});
   }
+}
+
+export interface DriveItem {
+  id: string;
+  name: string;
+  mimeType: string;
+  parents?: string[];
+  createdTime?: string;
+}
+
+const FOLDER = 'application/vnd.google-apps.folder';
+
+/**
+ * What can go from Drive: in the family's own folder, every file but the one
+ * family file (old three-file copies, old document files, notes left by the
+ * move), once `oldOk` says every phone has moved on; and every other Potli
+ * folder or file this account made while trying Potli out.
+ */
+export function leftovers(all: DriveItem[], ids: DriveFiles, oldOk: boolean): {inFolder: DriveItem[]; elsewhere: DriveItem[]} {
+  const keep = new Set([ids.folder, ids.main ?? ''].filter(Boolean));
+  if (!ids.main || !ids.folder) return {inFolder: [], elsewhere: []};
+  const inFolder = oldOk ? all.filter(f => !keep.has(f.id) && f.parents?.includes(ids.folder)) : [];
+  const foldersGoing = new Set(all.filter(f => f.mimeType === FOLDER && !keep.has(f.id)).map(f => f.id));
+  // Inside a folder that goes, files go with it: list only the folder.
+  const elsewhere = all.filter(f => !keep.has(f.id) && !f.parents?.includes(ids.folder) && !f.parents?.some(p => foldersGoing.has(p)));
+  return {inFolder, elsewhere};
 }
 
 /** One Google account (or link) that can open the family copy. */

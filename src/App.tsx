@@ -22,7 +22,6 @@ import {Register} from './screens/Register';
 import {Family} from './screens/Family';
 import {AddPhone} from './screens/AddPhone';
 import {Settings} from './screens/Settings';
-import {PhoneCheck} from './screens/PhoneCheck';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
 import {ScreenMotion} from './components/Motion';
@@ -55,12 +54,13 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
       return <AddPhone />;
     case 'settings':
       return <Settings />;
-    case 'phoneCheck':
-      return <PhoneCheck />;
     case 'bin':
       return <Bin />;
     case 'about':
       return <About />;
+    default:
+      // A page from an older version (kept in a draft across an update) opens Home instead.
+      return <Home />;
   }
 }
 
@@ -69,7 +69,7 @@ function WithSync({vault, children}: {vault: Vault; children: ReactNode}) {
   const store = useStore();
   const v = useVault();
   return (
-    <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()}>
+    <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()} onRemoved={() => void v.eraseRemoved()}>
       <AutoSync />
       {children}
     </SyncProvider>

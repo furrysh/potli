@@ -1,7 +1,7 @@
-import {createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {goToGoogle, rememberGoogleAccount, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {canOpenDocs, createFamilyFiles, docStore, familyRemote, folderName, Drive, listAccess, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {canOpenDocs, createFamilyFiles, docStore, familyRemote, folderName, Drive, leftovers, listAccess, oneFile, removeAccess, type DriveAccess, type DriveFiles, type DriveItem} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
 import {fetchDoc, mergeShelves, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
@@ -11,6 +11,20 @@ import {moveToOneFile} from '../sync/move';
 import type {Session, Vault} from '../vault/vault';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
+const LAST_SYNC_KEY = 'lastSync';
+/** How often each phone notes in the family file that it is still in touch. */
+const SEEN_EVERY_MS = 12 * 60 * 60_000;
+/** Old files are looked for at most once an hour (one Drive listing). */
+let tidiedAt = 0;
+
+function readSeen(text: string | null): Record<string, string> {
+  try {
+    const o = JSON.parse(text ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => typeof e[1] === 'string' && !Number.isNaN(Date.parse(e[1]))));
+  } catch {
+    return {};
+  }
+}
 
 let access: GoogleAccess | null = null; // memory only (gone when Potli closes); opens only the locked family file
 
@@ -79,12 +93,9 @@ interface SyncApi {
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
   shareWith(email: string): Promise<boolean>;
   remote(interactive: boolean): Promise<Remote | null>;
-  /** Documents: off until turned on; this phone may still need to pick the document files once. */
+  /** Documents live in the family file, so they are on wherever Drive is; older families may need one pick. */
   docs: 'off' | 'needs-pick' | 'ready';
-  /** Make the family's document files (the phone that made the family copy). */
-  turnOnDocs(): Promise<boolean>;
-  /** One-time Google file pick so this phone can reach the document files. */
-  /** Asks Google for the documents files; `fromHome` returns to Home afterwards. */
+  /** Asks Google for the family's moved file (older families); `fromHome` returns to Home afterwards. */
   allowDocs(fromHome?: boolean): void;
   /** Locks pages as a new document (kept here, sent at the next update); returns its reference for the entry. */
   lockPages(name: string, pages: string[]): Promise<DocRef>;
@@ -99,6 +110,15 @@ interface SyncApi {
   /** Read the list; `interactive` allows going to Google sign-in. */
   loadPeople(interactive: boolean): Promise<void>;
   removePerson(a: DriveAccess): Promise<boolean>;
+  /** When each phone last updated the family copy (ISO time), by device id. */
+  seen: Record<string, string>;
+  /** Takes a phone out of the family and updates the family copy. */
+  removePhone(deviceId: string): Promise<boolean>;
+  /** Potli folders and files this Google account made while trying Potli out (not the family's own). */
+  oldFiles: DriveItem[] | null;
+  findOldFiles(): Promise<void>;
+  /** Moves them to the Drive bin. */
+  clearOldFiles(): Promise<boolean>;
 }
 
 const Ctx = createContext<SyncApi | null>(null);
@@ -111,12 +131,17 @@ const PROBLEM: Record<string, string> = {
   unreadable: 'The family copy in Google Drive could not be read. Nothing on this phone changed.',
 };
 
-export function SyncProvider({session, vault, onChanged, children}: {session: Session; vault: Vault; onChanged(): void; children: ReactNode}) {
+export function SyncProvider({session, vault, onChanged, onRemoved, children}: {session: Session; vault: Vault; onChanged(): void; onRemoved(): void; children: ReactNode}) {
   const [files, setFiles] = useState<DriveFiles | null>(null);
   const [status, setStatus] = useState<SyncStatus>(googleReady() ? {state: 'not-connected'} : {state: 'not-set-up'});
   const [loaded, setLoaded] = useState(false);
-  const [shelves, setShelves] = useState<string[]>([]);
+  const [listed, setShelves] = useState<string[]>([]);
+  // Documents sit inside the one family file; older families' own document files are listed (signed) until moved.
+  const main = files?.main;
+  const shelves = useMemo(() => (listed.length ? listed : main ? [main] : []), [listed, main]);
   const readShelves = useCallback(async () => setShelves((await session.load()).docShelves), [session]);
+  const [seen, setSeen] = useState<Record<string, string>>({});
+  const [oldFiles, setOldFiles] = useState<DriveItem[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -124,11 +149,12 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       const f = (await vault.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? null;
       const copy = await session.lastSeenCopy();
       const sh = (await session.load()).docShelves;
+      const last = (await vault.setting<number>(LAST_SYNC_KEY)) ?? null;
       if (!alive) return;
       setShelves(sh);
       setFiles(f);
       setLoaded(true);
-      if (f && googleReady()) setStatus({state: 'idle', copy, lastSync: null});
+      if (f && googleReady()) setStatus({state: 'idle', copy, lastSync: last});
     })();
     return () => {
       alive = false;
@@ -142,6 +168,36 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       return token ? familyRemote(new Drive(token), files) : null;
     },
     [files],
+  );
+
+  /**
+   * Notes in the family file when this phone last updated (twice a day at most),
+   * so Family and phones can show a phone that went quiet. Once every phone of the
+   * family uses the one file, the phone that made the folder clears out the old files.
+   */
+  const noteSeen = useCallback(
+    async (drive: Drive, f: DriveFiles, at: number) => {
+      const file = oneFile(drive, f.main!);
+      const map = readSeen(await file.read('seen'));
+      for (const id of Object.keys(map)) if (!session.devices.has(id)) delete map[id];
+      const mine = map[session.identity.deviceId];
+      if (!mine || at - Date.parse(mine) > SEEN_EVERY_MS) {
+        map[session.identity.deviceId] = new Date(at).toISOString();
+        await file.write('seen', JSON.stringify(map));
+      }
+      setSeen(map);
+      if (f.folder && Date.now() - tidiedAt > 60 * 60_000 && [...session.devices.keys()].every(id => map[id])) {
+        tidiedAt = Date.now();
+        const {inFolder} = leftovers(await drive.ownPotliFiles(), f, true);
+        for (const x of inFolder) await drive.trash(x.id).catch(() => undefined);
+        if (inFolder.length && (f.files || f.docs?.length)) {
+          const tidy: DriveFiles = {folder: f.folder, main: f.main};
+          await vault.saveSetting(DRIVE_FILES_KEY, tidy);
+          setFiles(tidy);
+        }
+      }
+    },
+    [session, vault],
   );
 
   // One sync at a time: a new request waits for the one in progress.
@@ -178,8 +234,14 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
           const r = familyRemote(drive, f);
           if (!r) return null;
           let res = await syncOnce(session, r, extra);
+          if (!res.ok && res.problem === 'not-on-list') {
+            onRemoved();
+            return res;
+          }
           if (res.ok) {
-            setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
+            const at = Date.now();
+            setStatus({state: 'idle', copy: res.copy, lastSync: at});
+            void vault.saveSetting(LAST_SYNC_KEY, at);
             if (res.received) {
               onChanged();
               await readShelves();
@@ -196,8 +258,10 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
               if (again.ok) res = again;
             }
             // Documents ride along: new ones go up, removed ones come out.
-            const now = (await session.load()).docShelves;
+            const listedNow = (await session.load()).docShelves;
+            const now = listedNow.length ? listedNow : f.main ? [f.main] : [];
             if (now.length && now.every(id => canOpenDocs(f, id))) await sendDocs(store, now, session).catch(() => 0);
+            if (f.main) await noteSeen(drive, f, at).catch(() => undefined);
           } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
           return res;
         } catch {
@@ -209,7 +273,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
       queue.current = next;
       return next;
     },
-    [files, session, vault, onChanged, readShelves],
+    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen],
   );
 
   const connect = useCallback(async () => {
@@ -217,9 +281,6 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     if (!token) return false;
     const drive = new Drive(token);
     const f = await createFamilyFiles(drive, (await session.load()).profile?.name);
-    // Documents live inside the same family file: one file for every member to pick.
-    await session.saveDocShelves([f.main!]);
-    setShelves([f.main!]);
     await vault.saveSetting(DRIVE_FILES_KEY, f);
     setFiles(f);
     setStatus({state: 'idle', copy: 0, lastSync: null});
@@ -236,13 +297,6 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     [vault],
   );
   const docs: SyncApi['docs'] = !shelves.length ? 'off' : shelves.every(id => canOpenDocs(files, id)) ? 'ready' : 'needs-pick';
-  const turnOnDocs = useCallback(async () => {
-    if (!files?.main || shelves.length) return false;
-    await session.saveDocShelves([files.main]);
-    setShelves([files.main]);
-    void syncNow(false);
-    return true;
-  }, [files, shelves, session, syncNow]);
   const allowDocs = useCallback(
     (fromHome?: boolean) => {
       const ids = files?.next ? [files.next] : shelves.filter(id => !canOpenDocs(files, id));
@@ -367,7 +421,7 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     else if (a.purpose.kind === 'docs' && files) {
       // Back from picking the family's moved file and/or the document file (or from sign-in to make them).
       const picked = a.result.picked;
-      if (files.next || shelves.length) {
+      {
         let f: DriveFiles = files;
         if (f.next && picked.includes(f.next)) {
           const nd = f.nextDocs && picked.includes(f.nextDocs) ? [f.nextDocs] : f.docs;
@@ -382,14 +436,14 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
           else fail('Please select the Potli file in the Google window, then press Select.');
           void syncNow(false);
         });
-      } else void turnOnDocs().then(ok => setGoogleMessage(ok ? {ok: true, text: 'Documents are turned on for the family.'} : {ok: false, text: 'Could not turn on documents. Try again.'}));
+      }
     }
     else if (a.purpose.kind === 'share') {
       const email = a.purpose.email;
       void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: `Shared with ${email}.`} : {ok: false, text: 'Could not share. Check the Gmail address and try again.'}));
     }
     else void syncNow(false);
-  }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles, turnOnDocs]);
+  }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles]);
 
   // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
   useEffect(() => {
@@ -413,7 +467,41 @@ export function SyncProvider({session, vault, onChanged, children}: {session: Se
     };
   }, [files, syncNow]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, turnOnDocs, allowDocs, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  const removePhone = useCallback(
+    async (deviceId: string) => {
+      try {
+        await session.removeDevice(deviceId);
+      } catch {
+        return false;
+      }
+      onChanged();
+      // The family copy stops carrying the family key for it at once (asks Google if needed).
+      void syncNow(true);
+      return true;
+    },
+    [session, onChanged, syncNow],
+  );
+
+  const findOldFiles = useCallback(async () => {
+    if (!files?.main) return;
+    const token = await driveToken(true, {kind: 'access'});
+    if (!token) return;
+    try {
+      setOldFiles(leftovers(await new Drive(token).ownPotliFiles(), files, false).elsewhere);
+    } catch {
+      setOldFiles(null);
+    }
+  }, [files]);
+  const clearOldFiles = useCallback(async () => {
+    if (!oldFiles || !tokenValid()) return false;
+    const drive = new Drive(access!.token);
+    let ok = true;
+    for (const x of oldFiles) await drive.trash(x.id).catch(() => (ok = false));
+    if (files?.main) setOldFiles(leftovers(await drive.ownPotliFiles().catch(() => []), files, false).elsewhere);
+    return ok;
+  }, [oldFiles, files]);
+
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, removePhone, oldFiles, findOldFiles, clearOldFiles, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

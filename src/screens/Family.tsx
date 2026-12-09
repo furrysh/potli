@@ -12,11 +12,16 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
-import {DevicePhoneMobileIcon, PlusIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon} from '@heroicons/react/24/outline';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
+import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {useStore} from '../app/store';
 import {useNav} from '../app/nav';
+import {useSync} from '../app/sync';
 import {memberName} from '../app/family';
+import type {DriveAccess} from '../google/drive';
+import type {ActiveDevice} from '../logic/deviceLog';
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -27,12 +32,26 @@ function newMemberId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+const QUIET_DAYS = 30;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** When a phone last updated the family copy, and whether it has gone quiet. */
+function inTouch(seen: string | undefined): {text: string; quiet: boolean} {
+  if (!seen) return {text: 'Not in touch since this version', quiet: false};
+  const days = Math.floor((Date.now() - Date.parse(seen)) / 86_400_000);
+  if (days < 1) return {text: 'In touch today', quiet: false};
+  return {text: `Last in touch ${when(seen)}`, quiet: days >= QUIET_DAYS};
+}
+
 export function Family() {
   const {members, devices, deviceLog, logProblem, me, thisDeviceId, saveMembers} = useStore();
+  const sync = useSync();
   const [isAdding, setAdding] = useState(false);
   const nav = useNav();
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
+  const [removing, setRemoving] = useState<ActiveDevice | null>(null);
+  const [removed, setRemoved] = useState<{ok: boolean; text: string} | null>(null);
 
   const addManaged = async () => {
     if (!name.trim()) return;
@@ -43,8 +62,23 @@ export function Family() {
     }
   };
 
+  const removePhone = async (d: ActiveDevice) => {
+    setRemoving(null);
+    const ok = await sync.removePhone(d.deviceId);
+    const left = devices.filter(x => x.memberId === d.memberId && x.deviceId !== d.deviceId).length;
+    setRemoved(
+      ok
+        ? {ok: true, text: `${d.deviceName} is out of the family.${left ? '' : ` If ${memberName(d.memberId)} should no longer open the backup at all, remove their Google account below.`}`}
+        : {ok: false, text: `Could not remove ${d.deviceName}. Try again.`},
+    );
+  };
+
   return (
     <Screen title="Family and phones" loadingKey="family">
+      <Card padding={4}>
+        <FamilyNameAndPhoto />
+      </Card>
+
       {logProblem === null ? (
         <Banner status="success" icon={<Icon icon={ShieldCheckIcon} />} title="Every phone here was added by a family member." />
       ) : (
@@ -57,11 +91,12 @@ export function Family() {
       )}
 
       <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
+      {removed && <Banner status={removed.ok ? 'success' : 'error'} title={removed.text} />}
 
       {members.map(m => {
         const mine = devices.filter(d => d.memberId === m.id);
         return (
-          <Card key={m.id} padding={3}>
+          <Card key={m.id} padding={4}>
             <VStack gap={2}>
               <HStack gap={3} vAlign="center">
                 <Avatar name={m.name} size="lg" tooltip={false} />
@@ -74,15 +109,26 @@ export function Family() {
               </HStack>
               {mine.length > 0 && (
                 <List density="spacious">
-                  {mine.map(d => (
-                    <ListItem
-                      key={d.deviceId}
-                      itemKey={d.deviceId}
-                      startContent={<Icon icon={DevicePhoneMobileIcon} size="lg" />}
-                      label={<Text size="lg">{d.deviceName}</Text>}
-                      endContent={d.deviceId === thisDeviceId ? <Badge variant="success" label="This phone" /> : undefined}
-                    />
-                  ))}
+                  {mine.map(d => {
+                    const isMe = d.deviceId === thisDeviceId;
+                    const t = inTouch(sync.seen[d.deviceId]);
+                    return (
+                      <ListItem
+                        key={d.deviceId}
+                        itemKey={d.deviceId}
+                        startContent={<Icon icon={DevicePhoneMobileIcon} size="lg" />}
+                        label={<Text size="lg">{d.deviceName}</Text>}
+                        description={
+                          <VStack gap={1} hAlign="start">
+                            {!isMe && <Text type="supporting" color="secondary">{t.text}</Text>}
+                            {t.quiet && <Badge variant="warning" label="Quiet for a month: lost, or Potli deleted?" />}
+                            {!isMe && <Button label="Remove this phone" variant="ghost" size="lg" onClick={() => setRemoving(d)} />}
+                          </VStack>
+                        }
+                        endContent={isMe ? <Badge variant="success" label="This phone" /> : undefined}
+                      />
+                    );
+                  })}
                 </List>
               )}
             </VStack>
@@ -91,7 +137,7 @@ export function Family() {
       })}
 
       {isAdding ? (
-        <Card padding={3}>
+        <Card padding={4}>
           <VStack gap={3}>
             <Heading level={2}>Add someone without a phone</Heading>
             <Text color="secondary">For example a grandparent. You will look after their entries, and the whole family can see them.</Text>
@@ -105,24 +151,178 @@ export function Family() {
         <Button label="Add someone without a phone" size="lg" width="100%" icon={<Icon icon={UserPlusIcon} />} onClick={() => setAdding(true)} />
       )}
 
-      <Card padding={3}>
-      <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Phone history (who added each phone)</Text>}>
-        <List density="spacious">
-          {deviceLog.map(e => (
-            <ListItem
-              key={e.index}
-              itemKey={e.index}
-              label={`${e.action === 'add' ? 'Added' : 'Removed'}: ${e.deviceName}`}
-              description={
-                e.approvedBy === null
-                  ? `${when(e.when)} · first phone of the family`
-                  : `${when(e.when)} · OK given by ${deviceLog.find(x => x.deviceId === e.approvedBy)?.deviceName ?? 'an unknown device'}${e.checkedInPerson ? ', words checked in person' : ''}`
-              }
-            />
-          ))}
-        </List>
-      </Collapsible>
+      {sync.files && (
+        <Card padding={4}>
+          <GoogleAccounts />
+        </Card>
+      )}
+
+      <Card padding={4}>
+        <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Phone history (who added or removed each phone)</Text>}>
+          <List density="spacious">
+            {deviceLog.map(e => (
+              <ListItem
+                key={e.index}
+                itemKey={e.index}
+                label={`${e.action === 'add' ? 'Added' : 'Removed'}: ${e.deviceName}`}
+                description={
+                  e.approvedBy === null
+                    ? `${when(e.when)} · first phone of the family`
+                    : `${when(e.when)} · by ${deviceLog.find(x => x.deviceId === e.approvedBy)?.deviceName ?? 'an unknown device'}`
+                }
+              />
+            ))}
+          </List>
+        </Collapsible>
       </Card>
+
+      {removing && (
+        <AlertDialog
+          isOpen
+          onOpenChange={o => !o && setRemoving(null)}
+          title={`Remove ${removing.deviceName}?`}
+          description="Use this if the phone is lost, sold, or Potli was deleted from it. It stops getting family updates, and if Potli is ever opened on it again, Potli erases itself there. To use Potli on it again, add it afresh."
+          actionLabel="Remove the phone"
+          cancelLabel="Keep it"
+          onAction={() => void removePhone(removing)}
+        />
+      )}
     </Screen>
+  );
+}
+
+/** The family's name and photo, shared with every family phone. A new photo is saved at once, like a profile picture. */
+function FamilyNameAndPhoto() {
+  const {profile, saveProfile} = useStore();
+  const sync = useSync();
+  const [name, setName] = useState(profile?.name ?? '');
+  const [saved, setSaved] = useState<string | null>(null);
+  const changed = name.trim() !== (profile?.name ?? '');
+  const setPhoto = (photo: string | undefined) => void saveProfile({name: profile?.name ?? '', photo}).then(ok => setSaved(ok ? (photo ? 'New family photo saved.' : 'Family photo removed.') : null));
+  return (
+    <VStack gap={3}>
+      <FamilyPhotoInput name={profile?.name || name} photo={profile?.photo} onChange={setPhoto} />
+      <TextInput label="Family name" placeholder="Sharma family" value={name} onChange={v => { setName(v); setSaved(null); }} size="lg" />
+      {changed && (
+        <Button
+          label="Save family name"
+          variant="primary"
+          size="lg"
+          width="100%"
+          onClick={() => void saveProfile({name, photo: profile?.photo}).then(ok => { setSaved(ok ? 'Family name saved.' : null); if (ok) void sync.renameFolder(name); })}
+        />
+      )}
+      {saved && <Banner status="success" title={`${saved} Other family phones get it at their next update.`} />}
+    </VStack>
+  );
+}
+
+function accessLabel(a: DriveAccess): {title: string; detail: string} {
+  if (a.kind === 'anyone') return {title: 'Anyone with the link', detail: 'Anyone who gets the link can open the locked backup. Remove this.'};
+  if (a.kind === 'other') return {title: 'A group or domain', detail: 'Shared outside one person. Remove it unless you set it up.'};
+  const who = a.name && a.name.toLowerCase() !== a.email ? a.email : '';
+  if (a.role === 'owner') return {title: a.name || a.email, detail: [who, 'Keeps the backup in their Drive. Cannot be removed.'].filter(Boolean).join(' · ')};
+  return {title: a.name || a.email, detail: [who, a.role === 'reader' || a.role === 'commenter' ? 'Can open it' : 'Can open and update it'].filter(Boolean).join(' · ')};
+}
+
+/**
+ * The Gmail addresses that can open the family backup in Google Drive:
+ * see them, add one, change one (add the new, remove the old), remove one.
+ */
+function GoogleAccounts() {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<DriveAccess | null>(null);
+  const [changing, setChanging] = useState<DriveAccess | null>(null);
+  const [isAdding, setAdding] = useState(false);
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState<{ok: boolean; text: string} | null>(null);
+  const people = sync.people;
+
+  const remove = async (a: DriveAccess) => {
+    setRemoving(null);
+    setBusy(true);
+    const ok = await sync.removePerson(a);
+    setBusy(false);
+    const name = accessLabel(a).title;
+    setMessage(ok ? {ok: true, text: `${name} can no longer open the family backup.`} : {ok: false, text: `Could not remove ${name}. Only the person who keeps the backup, or someone who can update it, can remove people.`});
+  };
+
+  const add = async () => {
+    const to = email.trim();
+    setBusy(true);
+    const ok = await sync.shareWith(to);
+    if (ok && changing) {
+      const gone = await sync.removePerson(changing);
+      setMessage(gone ? {ok: true, text: `Changed to ${to}.`} : {ok: false, text: `${to} was added, but the old address could not be removed. Remove it below.`});
+    } else setMessage(ok ? {ok: true, text: `Added ${to}. Google sends them an email; then add their phone above.`} : {ok: false, text: 'Could not add that address. Check it and try again.'});
+    setBusy(false);
+    if (ok) {
+      setEmail('');
+      setAdding(false);
+      setChanging(null);
+    }
+  };
+
+  const form = isAdding || changing;
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>Google accounts with access</Heading>
+      <Text color="secondary">Only these Gmail addresses can open the locked family backup in Google Drive. Check the list now and then.</Text>
+      {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
+      {sync.peopleProblem && <Banner status="error" title={sync.peopleProblem} />}
+      {people === null ? (
+        <Button label="Show Google accounts" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} isLoading={isBusy} onClick={() => void sync.loadPeople(true)} />
+      ) : (
+        <List density="spacious">
+          {people.map(a => {
+            const l = accessLabel(a);
+            return (
+              <ListItem
+                key={a.key}
+                itemKey={a.key}
+                startContent={<Icon icon={EnvelopeIcon} size="lg" />}
+                label={<Text size="lg" weight="semibold">{l.title}</Text>}
+                description={
+                  <VStack gap={1} hAlign="start">
+                    <Text type="supporting" color="secondary">{l.detail}</Text>
+                    {a.kind !== 'user' && <Badge variant="error" label="Not a family member" />}
+                    {a.role !== 'owner' && (
+                      <HStack gap={2}>
+                        {a.kind === 'user' && <Button label="Change" size="lg" isDisabled={isBusy} onClick={() => { setChanging(a); setAdding(false); setEmail(''); }} />}
+                        <Button label="Remove" variant="destructive" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
+                      </HStack>
+                    )}
+                  </VStack>
+                }
+              />
+            );
+          })}
+        </List>
+      )}
+      {form ? (
+        <Card padding={3}>
+          <VStack gap={3}>
+            <Heading level={3}>{changing ? `New address for ${accessLabel(changing).title}` : 'Add a Gmail address'}</Heading>
+            <TextInput label="Gmail address" type="email" value={email} onChange={setEmail} size="lg" hasAutoFocus />
+            <Button label={changing ? 'Change address' : 'Add'} variant="primary" size="lg" width="100%" isDisabled={!EMAIL.test(email.trim())} isLoading={isBusy} onClick={() => void add()} />
+            <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => { setAdding(false); setChanging(null); setEmail(''); }} />
+          </VStack>
+        </Card>
+      ) : (
+        <Button label="Add a Gmail address" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setAdding(true)} />
+      )}
+      {removing && (
+        <AlertDialog
+          isOpen
+          onOpenChange={o => !o && setRemoving(null)}
+          title={`Remove ${accessLabel(removing).title}?`}
+          description="They can no longer open the family backup in Google Drive, so their phone stops getting new entries. What is already on their phone stays there; remove the phone above too if it is lost."
+          actionLabel="Remove"
+          cancelLabel="Keep them"
+          onAction={() => void remove(removing)}
+        />
+      )}
+    </VStack>
   );
 }

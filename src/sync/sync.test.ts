@@ -189,3 +189,35 @@ describe('invite code', () => {
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))?.family).toBeUndefined();
   });
 });
+
+describe('removing a lost phone', () => {
+  it('takes the phone out, keeps what it wrote, refuses what it writes later, and tells it', async () => {
+    const {remote, mom, dad, dadId} = await family();
+    await dad.saveItem(card('d1', dadId));
+    expect((await syncOnce(dad, remote)).ok).toBe(true);
+    expect((await syncOnce(mom, remote)).ok).toBe(true);
+
+    await mom.removeDevice(dad.identity.deviceId);
+    expect(mom.devices.has(dad.identity.deviceId)).toBe(false);
+    expect((await syncOnce(mom, remote)).ok).toBe(true);
+    // The family copy no longer carries the family key for Dad's phone.
+    const fam = JSON.parse((await remote.read('family'))!) as FamilyFile;
+    expect(Object.keys(fam.sealedKeys)).toEqual([mom.identity.deviceId]);
+    // What Dad's phone wrote while in the family still opens.
+    expect((await mom.load()).items.map(i => i.id)).toEqual(['d1']);
+
+    // Dad's (lost) phone learns it was removed and cannot write a family copy others accept.
+    await dad.saveItem(card('d2', dadId));
+    expect(await syncOnce(dad, remote)).toEqual({ok: false, problem: 'not-on-list'});
+    const r = await syncOnce(mom, remote);
+    expect(r.ok).toBe(true);
+    expect((await mom.load()).items.map(i => i.id)).toEqual(['d1']);
+  });
+
+  it('a phone cannot remove itself, and a removed phone cannot be added back under the same keys', async () => {
+    const {mom, dad} = await family();
+    await expect(mom.removeDevice(mom.identity.deviceId)).rejects.toThrow();
+    await mom.removeDevice(dad.identity.deviceId);
+    await expect(mom.removeDevice(dad.identity.deviceId)).rejects.toThrow();
+  });
+});

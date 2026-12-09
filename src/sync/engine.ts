@@ -95,6 +95,8 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     if (check !== 'ok') return {ok: false, problem: check};
     const lastSeen = await session.lastSeenCopy();
     if (checkFamilyCopy(lastSeen, fam.copy) === 'older') return {ok: false, problem: 'older-copy', copy: fam.copy};
+    // A family phone took this one out of the family (lost, sold, or Potli deleted from it).
+    if (fam.deviceLog.length > session.deviceLog.length && session.removedFrom(fam.deviceLog)) return {ok: false, problem: 'not-on-list'};
     // The phone list may only grow from what this phone already trusts.
     if (fam.deviceLog.length > session.deviceLog.length && !(await session.adoptDeviceLog(fam.deviceLog))) return {ok: false, problem: 'bad-device-list'};
     if (!session.devices.has(session.identity.deviceId)) return {ok: false, problem: 'not-on-list'};

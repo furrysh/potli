@@ -138,7 +138,11 @@ export function ErasedScreen() {
       <Heading level={1} justify="center">
         Potli was erased from this phone
       </Heading>
-      <Text justify="center">The password was wrong {MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.</Text>
+      <Text justify="center">
+        {v.erasedWhy === 'removed'
+          ? 'A family member took this phone out of the family, so Potli removed everything it kept on this phone.'
+          : `The password was wrong ${MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.`}
+      </Text>
       <Banner status="info" title="Your family's copy is still safe" description="A family member can add this phone again from Family and phones, and everything comes back." />
       <Button label="Start again" variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase()} />
     </LockFrame>
