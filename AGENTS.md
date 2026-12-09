@@ -2,6 +2,14 @@
 
 Project-specific guidance for AI coding agents.
 
+## Potli UI: read before any screen change
+
+Potli's look comes from Kshitij's Google Stitch design (v0.3.0). Every new feature and every change to a
+screen must follow **[docs/design/UI-RULES.md](docs/design/UI-RULES.md)**. It covers the hard rules (text never
+under 18 px, AA contrast in light and dark, 48 px targets, Back on the left and Lock on the right, plain words),
+which frame and parts to use, and the check to run before merging. The full Stitch specs are in `docs/design/`.
+Don't add colours, fonts or styles of your own: style changes go into `src/themes/potli/potliTheme.ts` only.
+
 <!-- ASTRYX:START -->
 Astryx v0.7.19 · 174 components
 CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).

@@ -38,3 +38,7 @@ npm run build # makes the files that get published
 ## Licence
 
 Not decided yet. All rights reserved by Furrysh until a licence is added.
+
+## Design
+
+The UI follows the Stitch design system. Before changing any screen, read [docs/design/UI-RULES.md](docs/design/UI-RULES.md).
