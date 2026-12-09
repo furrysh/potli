@@ -1,0 +1,86 @@
+# Potli UI rules (the design blueprint)
+
+Every new screen and every change to an existing one follows this page. It
+turns the Stitch design (v0.3.0, December 2026) into rules for this codebase.
+
+- **Source of the look:** [stitch-design-system.md](stitch-design-system.md) (colours, type, shapes, motion) and
+  [stitch-screen-map.md](stitch-screen-map.md) (every screen, its buttons and where they lead).
+- **Source of the parts:** Astryx 0.7.19 (see `AGENTS.md`). The Stitch look lives in one theme,
+  `src/themes/potli/potliTheme.ts`. Screens never restyle Astryx parts on their own.
+- **Who decides the look:** Kshitij designs in Google Stitch. Don't invent new colours, fonts or styles.
+  If a feature needs something Stitch has not drawn, build it from the parts below. If it still doesn't fit, ask
+  him to draw it in Stitch first.
+
+## 1. Who it is for
+
+Aging parents and first-time smartphone users in Indian families. Every rule below serves them:
+big text, big buttons, plain words, one obvious next step, nothing hidden behind a gesture.
+
+## 2. Hard rules (checked before every merge)
+
+1. **No text under 18 px.** This is Kshitij's rule and it holds everywhere, including badges, captions and helper text.
+2. **WCAG AA contrast** in light and dark. Every screen is checked in both.
+3. **Touch targets at least 48 px**, and 52–56 px for main buttons. Every action is a visible, labelled
+   button. Swipes are only shortcuts that duplicate a button.
+4. **Back is always top-left and Lock is always top-right**, on every inner screen. `Screen` does this for you.
+5. **Plain words.** Write "Move to the Bin", not "Delete record". Write "Family copy in Google Drive", not "sync".
+   Buttons say what happens. Never put real PINs or passwords in examples or tests.
+6. **Fewer settings.** Choose a sensible default instead of adding an option (Kshitij's standing preference).
+7. **Security behaviour never changes for looks.** Auto-lock, reveal timers, the CSP and Trusted Types stay as they are.
+8. **Astryx rules apply:** no raw `<div>`/`<span>`, no `.css` files, no hex or px in screens. Use components, props and tokens.
+
+## 3. Frames: start every screen from one
+
+| Frame | Use for | File |
+| :-- | :-- | :-- |
+| `Screen` | All inner screens. Gives Back, the look switch and Lock, a 20 px margin, a 640 px max width and the page slide | `src/components/Screen.tsx` |
+| `SetupFrame` | Numbered steps (setup, join). Gives Back, "Step x of y" with a bar, and a footer for the main button | `src/components/SetupFrame.tsx` |
+| `LockFrame` + `BrandMark` | Splash, Lock, Erased, Broken: centred, logo on top | `src/components/LockFrame.tsx` |
+
+Inside a frame, stack the content with `VStack gap={4}` between sections and `gap={3}` inside a card.
+
+## 4. Building blocks
+
+| Need | Use | Notes |
+| :-- | :-- | :-- |
+| A group of related things | `Card padding={4}` (20 px corners, tinted surface) | Start the card with `Heading level={2}`. One topic per card |
+| A row that opens a page | `List` + `ListItem` (white cell) with a chevron, or `ClickableCard` | Label on top, short grey line under it |
+| Kind of entry | `KindChip` / `TypeChip` / `ItemBadge` from `itemMeta.tsx` | Colour comes from `CATEGORY_TONE`: pink PINs, blue logins, green money, orange insurance, purple documents. Always shown with an icon and a word |
+| Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
+| Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
+| Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
+| Remove one row or thing | `Button variant="danger-soft"` (soft red pill) | |
+| Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |
+| Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
+| Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
+| Undo after a delete | `useDeleteWithUndo` (toast with Undo) | |
+| Choices from a sheet | `BottomSheet` with full-width buttons, Cancel last as ghost | See `FamilyPhotoInput.tsx` |
+| On/off | `Switch` with a label and a grey line saying what "off" means | |
+| Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
+| Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
+| Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
+
+## 5. Type, spacing and shape (set in the theme, don't override)
+
+- Type scale, ratio 1.125 from an 18 px floor: body 18, large 20, h3 20, h2 22, h1 26, display 32.
+  Fonts: Outfit (headings), Instrument Sans (text), Spline Sans Mono (codes and PINs), all self-hosted.
+- Spacing comes from Astryx steps: page margin `padding={5}` (20 px), card `padding={4}`, section gap 4, inside gap 2–3.
+- Shapes: buttons are pills, cards 20 px, fields 14 px, chips 16 px.
+
+## 6. Motion (Astryx only)
+
+- The page slide is already in `App.tsx` (`ScreenMotion`): push goes right to left, Back goes left to right, 260 ms.
+- Small reveals (a shown PIN, a new row) use `RiseIn` from `src/components/Motion.tsx`.
+- Button press comes from Astryx (`data-astryx-press`, scale 0.98). **Never add `:active` CSS**, because it fires while scrolling.
+- Timings and easing live in the theme's motion tokens. Reduced motion is handled by Astryx; don't add your own animation paths.
+
+## 7. Checklist for a new or changed screen
+
+1. Is there a matching screen in `stitch-screen-map.md`? Follow it. If not, compose it from sections 3–4.
+2. Pick the frame. One primary button. Back, Lock and the plain-word title are in place.
+3. No new colours, fonts, sizes or CSS. If the theme lacks a pattern, add a variant to `potliTheme.ts`,
+   run `npx astryx theme build src/themes/potli/potliTheme.ts` and record it in this page's table.
+4. Check it in light and dark at 390×844: no text under 18 px and zero axe contrast violations
+   (`scripts/ui-audit/README.md`).
+5. Run `npx vitest run`, `npm run lint`, `npm run build` and `npx astryx doctor`.
+6. Bump `src/app/version.ts` only when cutting a release. Kshitij prefers one release per batch.
