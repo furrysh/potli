@@ -8,10 +8,12 @@ import {lockDoc, unlockDoc} from '../docs/lock';
 import type {DocRef} from '../logic/types';
 import type {Remote} from '../sync/remote';
 import {moveToOneFile} from '../sync/move';
+import {numberBackup, readBackupDay} from '../sync/backupNo';
 import type {Session, Vault} from '../vault/vault';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
 const LAST_SYNC_KEY = 'lastSync';
+const BACKUP_NO_KEY = 'backupNo';
 /** How often each phone notes in the family file that it is still in touch. */
 const SEEN_EVERY_MS = 12 * 60 * 60_000;
 /** Old files are looked for at most once an hour (one Drive listing). */
@@ -110,6 +112,8 @@ interface SyncApi {
   /** Read the list; `interactive` allows going to Google sign-in. */
   loadPeople(interactive: boolean): Promise<void>;
   removePerson(a: DriveAccess): Promise<boolean>;
+  /** The latest backup's number, like 20261209-3 (date, then that day's count). */
+  backupNo: string | null;
   /** When each phone last updated the family copy (ISO time), by device id. */
   seen: Record<string, string>;
   /** Takes a phone out of the family and updates the family copy. */
@@ -141,6 +145,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const shelves = useMemo(() => (listed.length ? listed : main ? [main] : []), [listed, main]);
   const readShelves = useCallback(async () => setShelves((await session.load()).docShelves), [session]);
   const [seen, setSeen] = useState<Record<string, string>>({});
+  const [backupNo, setBackupNo] = useState<string | null>(null);
   const [oldFiles, setOldFiles] = useState<DriveItem[] | null>(null);
 
   useEffect(() => {
@@ -150,7 +155,9 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const copy = await session.lastSeenCopy();
       const sh = (await session.load()).docShelves;
       const last = (await vault.setting<number>(LAST_SYNC_KEY)) ?? null;
+      const no = (await vault.setting<string>(BACKUP_NO_KEY)) ?? null;
       if (!alive) return;
+      setBackupNo(no);
       setShelves(sh);
       setFiles(f);
       setLoaded(true);
@@ -261,7 +268,16 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
             const listedNow = (await session.load()).docShelves;
             const now = listedNow.length ? listedNow : f.main ? [f.main] : [];
             if (now.length && now.every(id => canOpenDocs(f, id))) await sendDocs(store, now, session).catch(() => 0);
-            if (f.main) await noteSeen(drive, f, at).catch(() => undefined);
+            if (f.main) {
+              const file = oneFile(drive, f.main);
+              const n = numberBackup(readBackupDay(await file.read('backups').catch(() => null)), res.copy, res.wrote, new Date(at));
+              if (n.next) await file.write('backups', JSON.stringify(n.next)).catch(() => undefined);
+              if (n.label) {
+                setBackupNo(n.label);
+                void vault.saveSetting(BACKUP_NO_KEY, n.label);
+              }
+              await noteSeen(drive, f, at).catch(() => undefined);
+            }
           } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
           return res;
         } catch {
@@ -501,7 +517,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     return ok;
   }, [oldFiles, files]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, removePhone, oldFiles, findOldFiles, clearOldFiles, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, removePhone, oldFiles, findOldFiles, clearOldFiles, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

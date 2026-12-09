@@ -193,6 +193,7 @@ function BackupSection({count}: {count: number}) {
           <Text size="lg" weight="semibold">
             {st.state === 'working' ? 'Updating…' : `${count} ${count === 1 ? 'entry' : 'entries'} backed up`}
           </Text>
+          {st.state !== 'working' && sync.backupNo && <Text size="lg">Backup no. {sync.backupNo}</Text>}
           {st.state !== 'working' && <Text color="secondary">{'lastSync' in st && st.lastSync ? `Last updated ${when(st.lastSync)}` : 'Not updated yet on this phone'}</Text>}
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
           <Button label="Sync now" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />

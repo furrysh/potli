@@ -34,10 +34,11 @@ export interface OneFile {
 
 /**
  * Parts of the one family file: the family copy, the locked documents, and
- * `seen` (when each phone last updated; shown in Family and phones, holds no secrets).
+ * `seen` (when each phone last updated; shown in Family and phones) and `backups`
+ * (the day's first copy number, for backup numbers). Neither holds secrets.
  */
-export type PartName = FileName | 'docs' | 'seen';
-const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen'];
+export type PartName = FileName | 'docs' | 'seen' | 'backups';
+const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups'];
 
 export interface PackedFile {
   format: 'potli-copy/2';
