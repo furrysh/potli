@@ -13,6 +13,10 @@ export const TYPED_REVEAL_SECONDS = 30;
  * can check what they typed (Kshitij, 7 Dec). Shown text hides itself again
  * after 30 seconds, like saved secrets do. While shown, the keyboard is told
  * not to learn or correct the words.
+ *
+ * `isAlwaysShown`: the words show as they are typed, with no button. For choosing
+ * the Potli password when setting up or joining: that happens at home with family
+ * helping, and seeing the words avoids typing mistakes (Kshitij, 10 Dec).
  */
 export function PasswordInput({
   label,
@@ -23,6 +27,7 @@ export function PasswordInput({
   onEnter,
   hasAutoFocus,
   isNumeric,
+  isAlwaysShown,
 }: {
   label: string;
   value: string;
@@ -32,6 +37,7 @@ export function PasswordInput({
   onEnter?: () => void;
   hasAutoFocus?: boolean;
   isNumeric?: boolean;
+  isAlwaysShown?: boolean;
 }) {
   const [isShown, setShown] = useState(false);
   useEffect(() => {
@@ -40,26 +46,28 @@ export function PasswordInput({
     return () => clearTimeout(t);
   }, [isShown]);
 
+  const field = (
+    <TextInput
+      type={isShown || isAlwaysShown ? 'text' : 'password'}
+      label={label}
+      description={description}
+      isOptional={isOptional}
+      value={value}
+      onChange={onChange}
+      onEnter={onEnter}
+      size="lg"
+      hasAutoFocus={hasAutoFocus}
+      inputMode={isNumeric ? 'numeric' : undefined}
+      autoComplete="off"
+      autoCapitalize="none"
+      hasAutoCorrect={false}
+      hasSpellCheck={false}
+    />
+  );
+  if (isAlwaysShown) return field;
   return (
     <HStack gap={2} vAlign="end">
-      <StackItem size="fill">
-        <TextInput
-          type={isShown ? 'text' : 'password'}
-          label={label}
-          description={description}
-          isOptional={isOptional}
-          value={value}
-          onChange={onChange}
-          onEnter={onEnter}
-          size="lg"
-          hasAutoFocus={hasAutoFocus}
-          inputMode={isNumeric ? 'numeric' : undefined}
-          autoComplete="off"
-          autoCapitalize="none"
-          hasAutoCorrect={false}
-          hasSpellCheck={false}
-        />
-      </StackItem>
+      <StackItem size="fill">{field}</StackItem>
       <StackItem size="static">
         <Button
           label={isShown ? 'Hide' : 'Show'}

@@ -47,7 +47,6 @@ export interface Field {
   label: string;
   kind: FieldKind;
   description?: string;
-  placeholder?: string;
   length?: number;
   options?: string[];
   isOptional?: boolean;
@@ -76,11 +75,11 @@ const bank: Field = {key: 'issuer', label: 'Which bank?', kind: 'choice', option
 export const FORMS: Record<ItemType, TypeForm> = {
   card: {
     identityTitle: 'Which card?',
-    identity: [bank, {key: 'last4', label: 'Last 4 digits on the card', kind: 'digits', length: 4, placeholder: '4421'}],
+    identity: [bank, {key: 'last4', label: 'Last 4 digits on the card', kind: 'digits', length: 4}],
     detailsTitle: 'About the card',
     details: [
       {key: 'cardKind', label: 'Debit or credit?', kind: 'choice', options: ['Debit card', 'Credit card']},
-      {key: 'first4', label: 'First 4 digits on the card', kind: 'digits', length: 4, placeholder: '4591'},
+      {key: 'first4', label: 'First 4 digits on the card', kind: 'digits', length: 4},
       {key: 'expires', label: 'Expiry month and year', kind: 'month-year', isOptional: true},
     ],
     secretTitle: 'What is the PIN?',
@@ -89,13 +88,15 @@ export const FORMS: Record<ItemType, TypeForm> = {
     makeTitle: d => `${d.issuer} ${d.cardKind === 'Credit card' ? 'credit' : 'debit'} card`,
   },
   upi: {
-    identityTitle: 'Which UPI ID?',
-    identity: [{key: 'upiId', label: 'UPI ID', kind: 'text', placeholder: 'name@oksbi', description: 'Shown in your UPI app under your name'}],
-    detailsTitle: 'About this UPI',
-    details: [
-      {key: 'app', label: 'Which app?', kind: 'choice', options: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Bank app', 'Other'], otherLabel: 'Name of the app'},
-      {key: 'bankName', label: 'Linked bank', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank'},
+    // No UPI ID: nobody remembers it (Kshitij, 10 Dec). The app and the bank are enough to find the PIN.
+    identityTitle: 'Which UPI app and bank?',
+    identity: [
+      {key: 'app', label: 'Which app?', factLabel: 'App', kind: 'choice', options: ['Google Pay', 'PhonePe', 'Paytm', 'BHIM', 'Bank app', 'Other'], otherLabel: 'Name of the app'},
+      {key: 'issuer', label: 'Linked bank', factLabel: 'Bank', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank'},
+      {key: 'accountNumber', label: 'Account number', kind: 'digits', length: 18, isOptional: true},
     ],
+    detailsTitle: '',
+    details: [],
     secretTitle: 'PINs for this UPI',
     secrets: [
       {key: 'UPI PIN', label: 'UPI PIN', kind: 'secret-pin', length: 6},
@@ -106,11 +107,11 @@ export const FORMS: Record<ItemType, TypeForm> = {
   login: {
     identityTitle: 'Which website or app?',
     identity: [
-      {key: 'site', label: 'Website or app name', factLabel: 'Website or app', kind: 'text', placeholder: 'amazon.in'},
-      {key: 'username', label: 'User ID, email or phone used to sign in', factLabel: 'Signs in with', kind: 'text', placeholder: 'name@example.com'},
+      {key: 'site', label: 'Website or app name', factLabel: 'Website or app', kind: 'text'},
+      {key: 'username', label: 'User ID, email or phone used to sign in', factLabel: 'Signs in with', kind: 'text'},
     ],
     detailsTitle: 'Anything else?',
-    details: [{key: 'secondStep', label: 'Where does the OTP go?', kind: 'text', placeholder: 'Mom’s phone', isOptional: true}],
+    details: [{key: 'secondStep', label: 'Where does the OTP go?', kind: 'text', isOptional: true}],
     secretTitle: 'Passwords and PINs for this login',
     secrets: [
       {key: 'Password', label: 'Login password', kind: 'secret-password'},
@@ -122,11 +123,11 @@ export const FORMS: Record<ItemType, TypeForm> = {
   bank: {
     identityTitle: 'Which account?',
     identity: [
-      {key: 'ifsc', label: 'IFSC code', kind: 'text', placeholder: 'SBIN0004321', description: 'Printed on the cheque book or passbook'},
-      {key: 'accountNumber', label: 'Account number', kind: 'text', placeholder: '30012345678'},
+      {key: 'ifsc', label: 'IFSC code', kind: 'text', description: 'Printed on the cheque book or passbook'},
+      {key: 'accountNumber', label: 'Account number', kind: 'text'},
     ],
     detailsTitle: 'About the account',
-    details: [bank, {key: 'holders', label: 'Account holders', kind: 'text', placeholder: 'Mom, Dad (joint)'}, {key: 'nominee', label: 'Nominee', kind: 'text', placeholder: 'Rohan', isOptional: true}],
+    details: [bank, {key: 'holders', label: 'Account holders', kind: 'text'}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
     secretTitle: 'Net banking and the bank app (all optional)',
     secrets: [
       {key: 'Net banking password', label: 'Net banking password', kind: 'secret-password', isOptional: true},
@@ -138,7 +139,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
   },
   demat: {
     identityTitle: 'Which DEMAT account?',
-    identity: [{key: 'boId', label: 'BO ID (16 characters)', kind: 'text', placeholder: '1208160000123456', description: 'On the broker’s welcome letter or app profile'}],
+    identity: [{key: 'boId', label: 'BO ID (16 characters)', kind: 'text', description: 'On the broker’s welcome letter or app profile'}],
     detailsTitle: 'About the account',
     details: [{key: 'issuer', label: 'Broker', kind: 'choice', options: ['Zerodha', 'Groww', 'Upstox', 'ICICI Direct', 'HDFC Securities', 'Other'], otherLabel: 'Name of the broker'}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
     secretTitle: 'PINs and passwords for this account',
@@ -187,7 +188,7 @@ export const FORMS: Record<ItemType, TypeForm> = {
     identityTitle: 'Which document?',
     identity: [{key: 'docType', label: 'Document', kind: 'choice', options: ['Property papers', 'Will', 'Passport', 'Birth certificate', 'Marriage certificate', 'Share certificates', 'Other'], otherLabel: 'Name of the document'}],
     detailsTitle: 'Where is the original?',
-    details: [{key: 'place', label: 'Where it is kept', kind: 'text', placeholder: 'SBI locker 214, key in steel cupboard'}],
+    details: [{key: 'place', label: 'Where it is kept', kind: 'text'}],
     secretTitle: 'Nothing secret here',
     secrets: [],
     makeTitle: d => d.docType,
@@ -203,12 +204,13 @@ export function toDraft(type: ItemType, owner: string, d: Record<string, string>
     ifsc: d.ifsc,
     accountNumber: d.accountNumber,
     upiId: d.upiId,
+    upiApp: type === 'upi' ? d.app : undefined,
     site: d.site,
     username: d.username,
     boId: d.boId,
     policyNumber: d.policyNumber,
     docType: d.docType,
-    holder: type === 'document' ? owner : undefined,
+    holder: type === 'document' || type === 'upi' ? owner : undefined,
   };
 }
 

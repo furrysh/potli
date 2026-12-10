@@ -46,7 +46,7 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
     case 'item':
       return <ItemDetail id={route.id} />;
     case 'add':
-      return <AddFlow />;
+      return <AddFlow category={route.category} />;
     case 'register':
       return <Register />;
     case 'family':

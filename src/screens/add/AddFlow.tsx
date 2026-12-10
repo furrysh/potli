@@ -18,11 +18,11 @@ import {useToast} from '@astryxdesign/core/Toast';
 import {ChevronRightIcon, CheckCircleIcon, InformationCircleIcon, PlusIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Screen} from '../../components/Screen';
-import {useNav} from '../../app/nav';
+import {useNav, type Category} from '../../app/nav';
 import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
-import {ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
+import {CATEGORY_TYPES, ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
 import {FORMS, MONTHS, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
@@ -136,7 +136,6 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
     <TextInput
       label={field.label}
       description={field.description}
-      placeholder={field.placeholder}
       value={value}
       type={isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
@@ -168,15 +167,18 @@ interface AddDraft {
   opened: string[];
 }
 
-export function AddFlow() {
+/** `category`: started from a kind's page, so only that kind's things are offered (and one kind skips the question). */
+export function AddFlow({category}: {category?: Category} = {}) {
   const nav = useNav();
   const {items, addItem, restore, moveToBin, me: ME, members} = useStore();
   const showToast = useToast();
   // Unlocked again soon after locking mid-entry: carry on with what was typed.
   const draft = useDraft();
   const [kept] = useState(() => draft?.takeScreen<AddDraft>('add') ?? null);
-  const [step, setStep] = useState<Step>(kept?.step ?? 'type');
-  const [type, setType] = useState<ItemType>(kept?.type ?? 'card');
+  const choices = category ? TYPES.filter(t => CATEGORY_TYPES[category].includes(t)) : TYPES;
+  const only = choices.length === 1 ? choices[0] : null;
+  const [step, setStep] = useState<Step>(kept?.step ?? (only ? (members.some(m => m.caretakerId === ME) ? 'owner' : 'identity') : 'type'));
+  const [type, setType] = useState<ItemType>(kept?.type ?? only ?? 'card');
   const [owner, setOwner] = useState(kept?.owner ?? ME);
   const [typed, setD] = useState<Record<string, string>>(kept?.typed ?? {});
   const d = typed;
@@ -193,9 +195,10 @@ export function AddFlow() {
   const set = (k: string) => (v: string) => setD(x => ({...x, [k]: v}));
   // Only your own entries, or those of someone without a phone whom you look after (the rule every phone checks).
   const owners = members.filter(m => m.id === ME || m.caretakerId === ME);
-  const steps = owners.length > 1 ? STEPS : STEPS.filter(x => x !== 'owner');
+  // A kind with nothing more to ask after the first question (UPI) skips that page.
+  const steps = STEPS.filter(x => (x !== 'type' || !only) && (x !== 'owner' || owners.length > 1) && (x !== 'details' || form.details.length > 0));
   const next = () => setStep(steps[steps.indexOf(step) + 1]);
-  const prev = () => (step === 'type' ? nav.back() : setStep(steps[steps.indexOf(step) - 1]));
+  const prev = () => (step === steps[0] ? nav.back() : setStep(steps[steps.indexOf(step) - 1]));
   const duplicate = step === 'identity' ? findDuplicate(toDraft(type, owner, d), items) : null;
 
   const save = async () => {
@@ -239,7 +242,7 @@ export function AddFlow() {
           <Heading level={2}>What do you want to save?</Heading>
           <Card padding={3}>
           <List density="spacious">
-            {TYPES.map(t => (
+            {choices.map(t => (
               <ListItem
                 key={t}
                 itemKey={t}
@@ -336,7 +339,7 @@ export function AddFlow() {
           {extras.map((x, i) => (
             <Card key={i} padding={4}>
               <VStack gap={3}>
-                <TextInput label="What is it called?" placeholder="Cheque book PIN" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
+                <TextInput label="What is it called?" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
                 <SegmentedControl label="PIN or password" size="lg" layout="fill" value={x.kind} onChange={v => setExtra(i, {kind: v as ExtraSecret['kind'], value: ''})}>
                   <SegmentedControlItem value="pin" label="PIN (numbers)" />
                   <SegmentedControlItem value="password" label="Password" />
@@ -381,11 +384,11 @@ export function AddFlow() {
             Saved: {itemName(saved)}
           </Heading>
           <Button label="Open it" variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: saved.id})} />
-          <Button label="Add another" size="lg" width="100%" onClick={() => { setSaved(null); setStep('type'); }} />
+          <Button label="Add another" size="lg" width="100%" onClick={() => { setSaved(null); setStep(steps[0]); }} />
         </VStack>
       )}
 
-      {step !== 'done' && step !== 'type' && <Button label="Previous question" variant="ghost" size="lg" onClick={prev} />}
+      {step !== 'done' && step !== steps[0] && <Button label="Previous question" variant="ghost" size="lg" onClick={prev} />}
     </Screen>
   );
 }

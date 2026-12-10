@@ -39,6 +39,11 @@ describe('findDuplicate', () => {
   });
   it('catches UPI, DEMAT and insurance', () => {
     expect(findDuplicate({type: 'upi', upiId: 'DAD@okhdfc '}, existing)?.id).toBe('u1');
+    // New UPI entries have no UPI ID: same app and bank for the same person is the same one.
+    const gpay = [{...base, id: 'u2', title: 'Google Pay UPI', type: 'upi' as const, upiApp: 'Google Pay', issuer: 'SBI', holder: 'mom'}];
+    expect(findDuplicate({type: 'upi', upiApp: 'google pay', issuer: 'sbi', holder: 'mom'}, gpay)?.id).toBe('u2');
+    expect(findDuplicate({type: 'upi', upiApp: 'Google Pay', issuer: 'SBI', holder: 'dad'}, gpay)).toBeNull();
+    expect(findDuplicate({type: 'upi', upiApp: 'PhonePe', issuer: 'SBI', holder: 'mom'}, gpay)).toBeNull();
     expect(findDuplicate({type: 'demat', boId: '1208 1600 0012 3456'}, existing)?.id).toBe('d1');
     expect(findDuplicate({type: 'insurance', issuer: 'lic', policyNumber: '123456789'}, existing)?.id).toBe('i1');
   });

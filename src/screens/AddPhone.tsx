@@ -18,14 +18,23 @@ import {QrCode} from '../components/QrCode';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {DRIVE_FILES_KEY, ensureGoogle, googleMinutesLeft, useSync} from '../app/sync';
+import {useDraft} from '../app/draft';
+import {useHoldOpen} from '../app/lock';
 import type {DriveFiles} from '../google/drive';
 import {peekArrival} from '../google/auth';
 import {useVault} from '../app/vault';
-import {findJoinRequest, inviteCode, newInvite, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
+import {findJoinRequest, inviteCode, newInvite, readInviteCode, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
 import type {JoinRequest} from '../vault/vault';
 
 
 const TRIED_KEY = 'potli-addphone-google';
+/** The Google pass must last this long when the code is made; a longer wait renews it with one tap. */
+const GOOGLE_MINUTES = 40;
+
+/** What is kept if Potli locks (or goes to Google) while the code shows, so the same code carries on. */
+interface AddPhoneDraft {
+  code: string;
+}
 type Step = 'start' | 'code' | 'allow' | 'adding' | 'done' | 'refused';
 
 function newMemberId(): string {
@@ -48,13 +57,38 @@ export function AddPhone() {
   const v = useVault();
   const {me, members, devices, saveMembers, profile} = useStore();
   const sync = useSync();
-  const [step, setStep] = useState<Step>('start');
-  const [invite, setInvite] = useState<Invite | null>(null);
+  const draft = useDraft();
+  // Potli locked while the code was showing: carry on with the same code, so the
+  // new phone's request still matches (a fresh code would never match it).
+  const [kept] = useState(() => {
+    const d = draft?.takeScreen<AddPhoneDraft>('addPhone');
+    const inv = d?.code ? readInviteCode(d.code) : null;
+    return inv && inv.expires > Date.now() ? inv : null;
+  });
+  const [step, setStep] = useState<Step>(kept ? 'code' : 'start');
+  const [invite, setInvite] = useState<Invite | null>(kept);
+  const [now, setNow] = useState(() => Date.now());
+  const [needsGoogle, setNeedsGoogle] = useState(false);
   const [request, setRequest] = useState<JoinRequest | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const polling = useRef(false);
 
   const code = invite ? inviteCode(invite) : '';
+  const isWaiting = step === 'code' || step === 'allow' || step === 'adding';
+  const isExpired = !!invite && step === 'code' && now > invite.expires;
+  // Stays open, screen on, while the new phone takes its time.
+  useHoldOpen(isWaiting && invite && !isExpired ? invite.expires : null);
+  useEffect(() => {
+    draft?.putScreen('addPhone', isWaiting && invite && !isExpired ? ({code} satisfies AddPhoneDraft) : null);
+  }, [draft, isWaiting, invite, isExpired, code]);
+  useEffect(() => {
+    if (step !== 'code') return;
+    const t = setInterval(() => {
+      setNow(Date.now());
+      setNeedsGoogle(googleMinutesLeft() < 1);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [step]);
   const words = invite && request ? wordsFor(invite, request) : [];
   // The name the new phone gave: the family member with that name, or someone new.
   const match = useMemo(() => {
@@ -68,20 +102,22 @@ export function AddPhone() {
     // The whole job fits in one Google pass: get a fresh one now if it would run out
     // (once by itself; after that only when tapped, so a closed Google page never loops).
     const tried = Number(sessionStorage.getItem(TRIED_KEY) ?? 0);
-    if (googleMinutesLeft() < 25 && !tapped && Date.now() - tried < 60_000) return setProblem('Google sign-in did not finish.');
+    if (googleMinutesLeft() < GOOGLE_MINUTES && !tapped && Date.now() - tried < 60_000) return setProblem('Google sign-in did not finish.');
     sessionStorage.setItem(TRIED_KEY, String(Date.now()));
-    if (!ensureGoogle(25, {kind: 'addPhone'})) return;
+    if (!ensureGoogle(GOOGLE_MINUTES, {kind: 'addPhone'})) return;
     // Bring the family copy up to date first (older families move into one file here),
     // so the new phone picks just that one file: entries and documents are both inside.
     await sync.syncNow(false);
     const files = (await v.vault!.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? sync.files;
     if (!files?.main) return setProblem('Could not get the family copy ready in Google Drive. Please try again.');
     setInvite(newInvite(Date.now(), [files.main], v.session!.identity.deviceId, profile?.name ?? ''));
+    setNow(Date.now());
+    setNeedsGoogle(false);
     setStep('code');
   };
 
   // Straight to the code (after Google, if the pass needed renewing).
-  const started = useRef(false);
+  const started = useRef(!!kept);
   useEffect(() => {
     if (started.current || !sync.files) return;
     // Just back from Google: wait until Potli has taken the new pass.
@@ -91,7 +127,7 @@ export function AddPhone() {
   });
 
   useEffect(() => {
-    if (step !== 'code' || !invite) return;
+    if (step !== 'code' || !invite || isExpired) return;
     let alive = true;
     const tick = async () => {
       if (!alive || polling.current) return;
@@ -115,7 +151,7 @@ export function AddPhone() {
       alive = false;
       clearInterval(t);
     };
-  }, [step, invite, sync, devices]);
+  }, [step, invite, isExpired, sync, devices]);
 
   const approve = async () => {
     if (!request || !v.session) return;
@@ -159,7 +195,19 @@ export function AddPhone() {
           <WaitSteps at={0} steps={[{label: 'Getting the family copy ready', note: 'Checking Google Drive. A few seconds.'}, {label: 'Showing the code to scan'}]} />
         ))}
 
-      {step === 'code' && invite && (
+      {step === 'code' && invite && isExpired && (
+        <VStack gap={3}>
+          <Banner status="warning" title="This code ran out" description="A code works for an hour. Make a new one, then scan it again with the new phone." />
+          <Button label="Make a new code" variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
+        </VStack>
+      )}
+      {step === 'code' && invite && !isExpired && needsGoogle && (
+        <VStack gap={3}>
+          <Banner status="info" title="Google needs a quick check" description="Then Potli keeps waiting for the new phone, with the same code." />
+          <Button label="Continue with Google" variant="primary" size="lg" width="100%" onClick={() => void ensureGoogle(GOOGLE_MINUTES, {kind: 'addPhone'})} />
+        </VStack>
+      )}
+      {step === 'code' && invite && !isExpired && (
         <Card padding={4}>
           <VStack gap={4} hAlign="center">
             {profile && <FamilyBadge profile={profile} />}
@@ -169,18 +217,18 @@ export function AddPhone() {
               <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label="Invite code for the new phone" />
             </Center>
             <Text color="secondary" justify="center">
-              Keep this screen open. Potli will ask you to allow the phone. The code works for 15 minutes.
+              Keep this screen open. It stays on by itself. Take your time: the code works for an hour.
             </Text>
             <Button label="Copy the code instead" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(code)} />
           </VStack>
         </Card>
       )}
-      {step === 'code' && invite && (
+      {step === 'code' && invite && !isExpired && (
         <WaitSteps
           at={1}
           steps={[
             {label: 'Code ready'},
-            {label: 'Waiting for the new phone', note: 'It scans the code, picks the Potli file in Google, then shows up here by itself.'},
+            {label: 'Waiting for the new phone', note: 'It scans the code, signs in to Google, picks the Potli file, then shows up here by itself.'},
             {label: 'You tap Allow'},
           ]}
         />

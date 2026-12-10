@@ -48,8 +48,10 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | A group of related things | `Card padding={4}` (20 px corners, tinted surface) | Start the card with `Heading level={2}`. One topic per card |
 | A row that opens a page | `List` + `ListItem` (white cell) with a chevron, or `ClickableCard` | Label on top, short grey line under it |
 | Kind of entry | `KindChip` / `TypeChip` / `ItemBadge` from `itemMeta.tsx` | Colour comes from `CATEGORY_TONE`: pink PINs, blue logins, green money, orange insurance, purple documents. Always shown with an icon and a word |
-| Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
+| Highlight card | `Card variant="yellow"` (Family Potli) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
 | Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
+| Home | Greeting card with the search box, then exactly two big doors: "Add something new" (pink `ClickableCard`) and "Family Potli" (yellow), then Family and phones and Settings. **No kind buttons on Home**: typing a kind ("insurance", "bank", "pin") in search lists those things and offers that kind's Add button | Older members tapped kinds to add (Kshitij, 10 Dec) |
+| Adding from a list page | Every kind's page starts with its own primary Add button ("Add an insurance policy"), opening Add something with only that kind's choices; a grey line says where scans go | People look for Add where the things are (Kshitij, 10 Dec) |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
 | Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |
@@ -58,9 +60,12 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Undo after a delete | `useDeleteWithUndo` (toast with Undo) | |
 | Choices from a sheet | `BottomSheet` with full-width buttons, Cancel last as ghost | See `FamilyPhotoInput.tsx` |
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
-| Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
+| Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide shown as a `CountdownRing`: round, seconds in the middle, red for the last 5) | Never show a secret without a tap. Ring like authenticator apps (Kshitij, 10 Dec) |
 | Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
 | Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
+| Typing boxes | `TextInput` with a label and, when needed, a grey `description`. **No placeholder text or example numbers inside boxes** | Example numbers confused older members (Kshitij, 10 Dec) |
+| Choosing the Potli password (setup, joining) | `PasswordInput isAlwaysShown`: one box, words visible as typed, no Show button, no "Type it again" | Done at home with family helping (Kshitij, 10 Dec). The lock screen and saved secrets keep Show/Hide |
+| A screen that waits for another phone (Add a phone code) | `useHoldOpen(until)` from `app/lock.tsx`: stays unlocked and the screen stays on until then; keep its state in the draft so a lock resumes it | A code works for an hour |
 | A decision that must not be missed (allow a new phone) | `Dialog variant="fullscreen" purpose="required"`: icon, `Heading level={1}`, one primary button and a secondary Cancel at the bottom | Only for in-person approvals |
 | A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
 | Long lists that are not needed every visit (phones, Google accounts, history) | `Fold` (`src/components/Fold.tsx`): `Heading level={2}` trigger, a grey line under it, and a big raised round arrow button at the end | Starts closed. Not Astryx `Collapsible`: its small chevron was hard to press (Kshitij, 10 Dec) |
@@ -68,6 +73,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
 | Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
 | New version of Potli | No question: Check for updates installs it at once (button spins, "Updating Potli…"), toast after unlocking | Kshitij, 10 Dec |
+| Scanning a paper | `PaperScanner`: dark full screen, a page-shaped frame (white corners, green when well placed), ONE instruction at a time from `docs/guide.ts` with a big arrow over the camera, spoken aloud (speaker `IconButton` turns voice off, kept on this phone), a buzz when the photo is taken by itself | Directions for older hands (Kshitij, 10 Dec) |
 | Take a document out of Potli | "Share or save" button: phone share sheet, else downloads (`shareOrSave` in `docs/pages.ts`) | |
 
 ## 5. Type, spacing and shape (set in the theme, don't override)

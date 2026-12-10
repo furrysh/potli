@@ -28,7 +28,7 @@ import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
 import {BrandMark, LockFrame} from '../components/LockFrame';
-import {passwordProblem, cleanPassword} from '../crypto/password';
+import {passwordProblem} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
@@ -70,12 +70,10 @@ export function Setup() {
   const [model, setModel] = useState('phone');
   useEffect(() => void deviceModel().then(setModel), []);
   const [pw, setPw] = useState('');
-  const [pw2, setPw2] = useState('');
   const [isBusy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const pwProblem = pw ? passwordProblem(pw) : null;
-  const pwMismatch = pw2 !== '' && cleanPassword(pw) !== cleanPassword(pw2);
 
   const invite = readInviteCode(code);
   const [isScanning, setScanning] = useState(false);
@@ -89,7 +87,7 @@ export function Setup() {
 
   const checkInvite = (inv: Invite | null): string | null => {
     if (!inv || inv.files.length < 1 || inv.files.length > 2) return 'That code does not look right. Ask for a new one.';
-    if (Date.now() > inv.expires) return 'That code has run out. Ask for a new one.';
+    if (Date.now() > inv.expires) return 'That code ran out. On the family phone, open Add a phone again for a new code, then scan it.';
     if (!googleReady()) return 'Google sign-in for Potli is not set up yet.';
     return null;
   };
@@ -140,12 +138,28 @@ export function Setup() {
   }, []);
 
   const [slowApproval, setSlowApproval] = useState(false);
+  // The code ran out before the family phone allowed this one: say so, and scan a new one.
+  const [ranOut, setRanOut] = useState(false);
+  const scanNewCode = () => {
+    setRanOut(false);
+    setSlowApproval(false);
+    setJoin(null);
+    setCode('');
+    setProblem(null);
+    setStep('join');
+    setScanning(true);
+  };
   // Waits for the family phone to approve this one.
   useEffect(() => {
     if (step !== 'join-password' || !join || approved) return;
     let alive = true;
     const tick = async () => {
       try {
+        if (Date.now() > join.invite.expires) {
+          clearInterval(t);
+          if (alive) setRanOut(true);
+          return;
+        }
         const text = await join.remote.read('family');
         const fam = text ? (JSON.parse(text) as FamilyFile) : null;
         const sealed = fam?.sealedKeys[join.pending.request.deviceId];
@@ -170,11 +184,11 @@ export function Setup() {
 
   // The password can be typed while the family phone allows this one; finishing waits for both.
   const [wantsFinish, setWantsFinish] = useState(false);
-  const pwReady = !!pw && !passwordProblem(pw) && cleanPassword(pw) === cleanPassword(pw2);
+  const pwReady = !!pw && !passwordProblem(pw);
 
 
   const finishJoin = async () => {
-    if (!join || passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
+    if (!join || passwordProblem(pw)) return;
     if (!approved) return setWantsFinish(true);
     setBusy(true);
     try {
@@ -182,7 +196,6 @@ export function Setup() {
       await v.vault!.saveSetting(DRIVE_FILES_KEY, join.files);
       rememberGoogle(join.access);
       setPw('');
-      setPw2('');
       setStep('fingerprint');
     } catch {
       setProblem('Could not finish joining. Ask the family member to add this phone again.');
@@ -197,12 +210,11 @@ export function Setup() {
   }, [wantsFinish, approved]);
 
   const create = async () => {
-    if (passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
+    if (passwordProblem(pw)) return;
     setBusy(true);
     try {
       await v.createFamily({name, relation, deviceName: deviceName.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto}});
       setPw('');
-      setPw2('');
       setStep('fingerprint');
     } catch {
       setProblem('Potli could not set up on this phone. Please try again.');
@@ -266,13 +278,15 @@ export function Setup() {
     return (
       <SetupFrame
         title="Join your family's Potli"
+        step={[1, 3]}
+        stepNote="Scan the code, then Google"
         onBack={() => setStep('welcome')}
         footer={
           !isSafariLink && (
             <>
               <Button label="Continue with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
               <Text color="secondary" justify="center">
-                {invite && invite.files.length > 1 ? 'Google shows the Potli files: tick each one, then press Select.' : 'Google shows the Potli file: tick it, then press Select.'}
+                {invite && invite.files.length > 1 ? 'Google shows the Potli files: tick each one, then press Select.' : 'Google asks you to sign in, then shows the Potli file: tick it and press Select. Potli comes back here by itself.'}
               </Text>
             </>
           )
@@ -282,7 +296,7 @@ export function Setup() {
           <Card padding={4}>
             <VStack gap={4}>
               <InstallSteps level={2} />
-              <Text>Then copy the invite code and paste it in Potli on your Home Screen. The code works for 15 minutes.</Text>
+              <Text>Then copy the invite code and paste it in Potli on your Home Screen. The code works for an hour.</Text>
               <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
             </VStack>
           </Card>
@@ -318,7 +332,6 @@ export function Setup() {
               </Card>
             )}
             <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
-            <TextInput label="Name of this phone" description="So the family can tell your phones apart." placeholder={phoneName(name.trim() || 'Mom', model)} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
             {problem && <Banner status="error" title={problem} />}
           </>
         )}
@@ -330,6 +343,8 @@ export function Setup() {
     return (
       <SetupFrame
         title="Choose your password"
+        step={[2, 3]}
+        stepNote="Your lock password"
         footer={
           <Button
             label={isBusy ? 'Locking Potli…' : wantsFinish && !approved ? 'Waiting for the family phone…' : 'Next'}
@@ -337,11 +352,21 @@ export function Setup() {
             size="lg"
             width="100%"
             isLoading={isBusy || (wantsFinish && !approved)}
-            isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch}
+            isDisabled={!pw || !!pwProblem}
             onClick={finishJoin}
           />
         }
       >
+        {ranOut && !approved ? (
+          <VStack gap={3}>
+            <Banner
+              status="warning"
+              title="The code ran out before the family phone allowed this one"
+              description="On the family phone, open Add a phone again to show a new code. Then tap the button below and scan it."
+            />
+            <Button label="Scan the new code" variant="primary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={scanNewCode} />
+          </VStack>
+        ) : (
         <WaitSteps
           at={approved ? 3 : 1}
           steps={[
@@ -353,6 +378,7 @@ export function Setup() {
             {label: 'This phone joins the family'},
           ]}
         />
+        )}
         {SHOW_WORDS && join && !approved && (
           <HStack gap={2} wrap="wrap" hAlign="center">
             {wordsFor(join.invite, join.pending.request).map((w, i) => (
@@ -360,10 +386,8 @@ export function Setup() {
             ))}
           </HStack>
         )}
-        <PasswordInput label="Your password" description="Four simple words with spaces, written on paper." value={pw} onChange={setPw} hasAutoFocus />
+        <PasswordInput isAlwaysShown label="Your password" description="Four simple words with spaces, written on paper." value={pw} onChange={setPw} hasAutoFocus />
         {pwProblem && <Banner status="warning" title={pwProblem} />}
-        <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={finishJoin} />
-        {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>
     );
@@ -378,12 +402,11 @@ export function Setup() {
         footer={<Button label="Next" variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
       >
         <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
-        <TextInput label="You are the family's…" placeholder="Mother" value={relation} onChange={setRelation} size="lg" isOptional />
-        <TextInput label="Name of this phone" placeholder={phoneName(name.trim() || 'Mom', model)} description="So the family can tell your phones apart." value={deviceName} onChange={setDeviceName} size="lg" isOptional />
+        <TextInput label="You are the family's…" value={relation} onChange={setRelation} size="lg" isOptional />
         <Card padding={4}>
           <VStack gap={4}>
             <Heading level={2}>Your family</Heading>
-            <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." placeholder="Sharma family" value={familyName} onChange={setFamilyName} size="lg" isOptional />
+            <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." value={familyName} onChange={setFamilyName} size="lg" isOptional />
             <FamilyPhotoInput name={familyName} photo={familyPhoto} onChange={setFamilyPhoto} />
           </VStack>
         </Card>
@@ -406,16 +429,14 @@ export function Setup() {
             width="100%"
             endContent={<Icon icon={ArrowRightIcon} />}
             isLoading={isBusy}
-            isDisabled={!pw || !!pwProblem || !pw2 || pwMismatch}
+            isDisabled={!pw || !!pwProblem}
             onClick={create}
           />
         }
       >
         {pwHint}
-        <PasswordInput label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
+        <PasswordInput isAlwaysShown label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
         {pwProblem && <Banner status="warning" title={pwProblem} />}
-        <PasswordInput label="Type it again" value={pw2} onChange={setPw2} onEnter={create} />
-        {pwMismatch && <Banner status="warning" title="The two passwords are not the same yet." />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>
     );
