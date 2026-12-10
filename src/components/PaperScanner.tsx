@@ -2,7 +2,25 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ArrowPathIcon, CameraIcon, CheckIcon, LightBulbIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {IconButton} from '@astryxdesign/core/IconButton';
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowPathIcon,
+  ArrowRightIcon,
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
+  ArrowUpIcon,
+  CameraIcon,
+  CheckIcon,
+  DevicePhoneMobileIcon,
+  LightBulbIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline';
+import type {ComponentType, SVGProps} from 'react';
+import {guide, type Arrow, type Guide} from '../docs/guide';
 import type {Corners, ScannedPage} from '../docs/scan';
 import {blend, createSteadier, moved, STEADY} from '../docs/steady';
 
@@ -15,7 +33,36 @@ type Torch = 'none' | 'off' | 'on';
 const ink = '#FFF4E8';
 const hintStyle = {color: ink, fontSize: 20, lineHeight: 1.35, margin: 0, textAlign: 'center' as const, minHeight: 54};
 
-/** Average brightness (0-255) of a small picture. */
+/** The big picture shown over the camera for each direction. */
+const ARROW_ICON: Record<Exclude<Arrow, null>, ComponentType<SVGProps<SVGSVGElement>>> = {
+  left: ArrowLeftIcon,
+  right: ArrowRightIcon,
+  up: ArrowUpIcon,
+  down: ArrowDownIcon,
+  closer: ArrowsPointingOutIcon,
+  higher: ArrowsPointingInIcon,
+  flat: DevicePhoneMobileIcon,
+};
+
+const VOICE_KEY = 'potli-scan-voice';
+/** Spoken help waits this long between instructions, so it never chatters. */
+const SAY_GAP_MS = 3500;
+
+/** Speaks a short instruction (phone's own voice, Indian English where it has one). */
+function speak(text: string) {
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-IN';
+    u.rate = 0.9;
+    synth.speak(u);
+  } catch {
+    /* no voice on this phone: the words are on screen */
+  }
+}
+
 /** Seconds without a paper before Potli suggests just pressing Take photo. */
 const LOST_HINT_MS = 6000;
 
@@ -27,11 +74,25 @@ function share(c: Corners, w: number, h: number): number {
   return Math.abs(a) / 2 / (w * h);
 }
 
+/**
+ * How bright the brightest part of the picture is (0-255): the paper, not the
+ * table. A white page on a dark table (as Potli asks) is not a dark room.
+ */
 function brightness(c: HTMLCanvasElement): number {
   const d = c.getContext('2d', {willReadFrequently: true})!.getImageData(0, 0, c.width, c.height).data;
-  let s = 0;
-  for (let i = 0; i < d.length; i += 16) s += (d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19) >> 8;
-  return s / (d.length / 16);
+  const counts = new Uint32Array(256);
+  let n = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    counts[(d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19) >> 8]++;
+    n++;
+  }
+  // The level that the brightest few per cent of the picture reach (even a small paper).
+  let seen = 0;
+  for (let v = 255; v >= 0; v--) {
+    seen += counts[v];
+    if (seen >= n * 0.03) return v;
+  }
+  return 0;
 }
 
 /**
@@ -65,6 +126,10 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   const steadier = useRef<{w: number; h: number; s: ReturnType<typeof createSteadier>} | null>(null);
   const lastFound = useRef(0);
   const [isLost, setLost] = useState(false);
+  // Where to move the phone (docs/guide.ts), shown with a big arrow and spoken.
+  const [help, setHelp] = useState<Guide | null>(null);
+  const [hasVoice, setVoice] = useState(() => localStorage.getItem(VOICE_KEY) !== 'off');
+  const said = useRef({text: '', at: 0, seen: '', since: 0});
   // The outline glides to each new look instead of jumping (60 frames a second between looks).
   const [drawn, setDrawn] = useState<Corners | null>(null);
   useEffect(() => {
@@ -153,7 +218,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         small.width = Math.round(v.videoWidth * k);
         small.height = Math.round(v.videoHeight * k);
         small.getContext('2d', {willReadFrequently: true})!.drawImage(v, 0, 0, small.width, small.height);
-        const isDim = brightness(small) < 70;
+        const isDim = brightness(small) < 90;
         darkTicks = isDim ? darkTicks + 1 : 0;
         if (alive) setDim(isDim);
         if (darkTicks === 2 && !torchByHand.current && track.current && torch === 'off') void setLight(true);
@@ -167,7 +232,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         const W = v.videoWidth;
         const H = v.videoHeight;
         if (!steadier.current || steadier.current.w !== W || steadier.current.h !== H) steadier.current = {w: W, h: H, s: createSteadier(W, H)};
-        const look = steadier.current.s.look(full && share(full, W, H) > 0.12 ? full : null);
+        const look = steadier.current.s.look(full && share(full, W, H) > 0.04 ? full : null);
         seen.current = {c: look.shown, misses: 0};
         setCorners(look.shown);
         if (look.shown) lastFound.current = Date.now();
@@ -175,13 +240,16 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           armed.current = true;
           setWaitingNext(false);
         }
-        // Held still and big enough: count up, then take the photo by itself.
-        const still = !!look.shown && armed.current && share(look.shown, W, H) > 0.2 ? look.steady : 0;
+        const g = guide(look.shown, W, H, Date.now() - lastFound.current);
+        setHelp(g);
+        // Held still and well placed: count up, then take the photo by itself.
+        const still = !!look.shown && armed.current && g.isGood ? look.steady : 0;
         steadyLooks.current = still;
         if (still >= STEADY.looks) {
           steadyLooks.current = 0;
           armed.current = false;
           setWaitingNext(true);
+          navigator.vibrate?.(80);
           takeRef.current();
         }
         setSteady(steadyLooks.current);
@@ -220,6 +288,35 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     takeRef.current = () => void take();
   });
 
+  // Says the instruction once it has held for most of a second, and not more often than every few seconds.
+  const voiceText = !ready || problem || busy ? '' : review ? 'Photo taken. If the page is clear, press Keep this page.' : isWaitingNext ? '' : dim && torch === 'none' && !corners ? 'It is too dark. Move to a brighter place.' : (help?.say ?? '');
+  useEffect(() => {
+    if (!hasVoice || !voiceText) return;
+    const s = said.current;
+    const now = Date.now();
+    if (s.seen !== voiceText) {
+      s.seen = voiceText;
+      s.since = now;
+    }
+    const wait = Math.max(review ? 0 : 800 - (now - s.since), SAY_GAP_MS - (now - s.at), 0);
+    if (voiceText === s.text) return;
+    const t = setTimeout(() => {
+      if (said.current.seen !== voiceText || said.current.text === voiceText) return;
+      said.current.text = voiceText;
+      said.current.at = Date.now();
+      speak(voiceText);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [hasVoice, voiceText, review]);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  const toggleVoice = () => {
+    const next = !hasVoice;
+    setVoice(next);
+    localStorage.setItem(VOICE_KEY, next ? 'on' : 'off');
+    if (next) speak('Voice help is on.');
+    else window.speechSynthesis?.cancel();
+  };
+
   const keep = () => {
     if (!review) return;
     const page = review.showWhole ? review.whole : review.page;
@@ -242,17 +339,29 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           : 'Potli could not find the edges, so it kept the whole photo. Keep it, or take it again.'
         : !ready
           ? 'Opening the camera…'
-          : corners && steady > 0
+          : corners && steady > 0 && help?.isGood
             ? 'Hold still… taking the photo'
             : corners && isWaitingNext
               ? 'Show the next paper, or press Take photo.'
-          : corners
-            ? 'Paper found. Hold still: Potli takes the photo by itself.'
-            : dim && torch === 'none'
-              ? 'It is too dark. Move to a brighter place.'
-              : isLost
-                ? 'No edges found? Just press Take photo. Potli keeps the whole picture.'
-                : 'Fit the whole paper in the screen, on a dark table.';
+              : dim && torch === 'none' && !corners
+                ? 'It is too dark. Move to a brighter place.'
+                : isLost
+                  ? 'Lift the phone higher, so all four corners show. Or just press Take photo: Potli keeps the whole picture.'
+                  : (help?.say ?? 'Hold the phone above the paper.');
+  const arrow = !review && !busy && ready && !isWaitingNext && help?.arrow ? ARROW_ICON[help.arrow] : null;
+  const isGood = !review && !!help?.isGood && !!corners;
+  // The frame to line the paper up with: a page shape in the middle of the picture.
+  const frame = (() => {
+    if (!size.w) return null;
+    const ratio = 1 / 1.414;
+    let fh = size.h * 0.78;
+    let fw = fh * ratio;
+    if (fw > size.w * 0.84) {
+      fw = size.w * 0.84;
+      fh = fw / ratio;
+    }
+    return {x: (size.w - fw) / 2, y: (size.h - fh) / 2, w: fw, h: fh};
+  })();
 
   return createPortal(
     <div
@@ -273,6 +382,8 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
         <Button label="Close" size="lg" icon={<Icon icon={XMarkIcon} />} onClick={close} />
         <p style={{...hintStyle, minHeight: 0, fontWeight: 700}}>{count ? `Page ${count + (review ? 0 : 1)}` : 'Scan a paper'}</p>
+        <div style={{display: 'flex', gap: 8}}>
+        <IconButton label={hasVoice ? 'Voice help on. Press to turn it off' : 'Voice help off. Press to turn it on'} size="lg" icon={<Icon icon={hasVoice ? SpeakerWaveIcon : SpeakerXMarkIcon} />} onClick={toggleVoice} />
         {torch !== 'none' ? (
           <Button
             label={torch === 'on' ? 'Light off' : 'Light on'}
@@ -283,9 +394,8 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
               void setLight(torch !== 'on');
             }}
           />
-        ) : (
-          <span style={{width: 96}} />
-        )}
+        ) : null}
+        </div>
       </div>
 
       <div style={{position: 'relative', flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
@@ -296,10 +406,28 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           aria-label="Camera view"
           style={{width: '100%', height: '100%', objectFit: 'contain', display: review ? 'none' : 'block'}}
         />
-        {!review && size.w > 0 && drawn && (
+        {!review && size.w > 0 && frame && (
           <svg viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none'}} aria-hidden="true">
-            <polygon points={pts} fill={`rgba(242,106,6,${(0.18 + steady * 0.12).toFixed(2)})`} stroke="#FF7F00" strokeWidth={Math.max(size.w, size.h) / 160} strokeLinejoin="round" />
+            {/* Corner brackets of the page frame: green once the paper sits well. */}
+            {[
+              [frame.x, frame.y, 1, 1],
+              [frame.x + frame.w, frame.y, -1, 1],
+              [frame.x + frame.w, frame.y + frame.h, -1, -1],
+              [frame.x, frame.y + frame.h, 1, -1],
+            ].map(([x, y, dx, dy], i) => {
+              const l = Math.min(frame.w, frame.h) * 0.16;
+              return <path key={i} d={`M ${x} ${y + dy * l} L ${x} ${y} L ${x + dx * l} ${y}`} fill="none" stroke={isGood ? '#3DDC84' : '#FFFFFF'} strokeWidth={Math.max(size.w, size.h) / 90} strokeLinecap="round" strokeLinejoin="round" opacity={0.95} />;
+            })}
+            {drawn && <polygon points={pts} fill={`rgba(242,106,6,${(0.18 + steady * 0.12).toFixed(2)})`} stroke={isGood ? '#3DDC84' : '#FF7F00'} strokeWidth={Math.max(size.w, size.h) / 160} strokeLinejoin="round" />}
           </svg>
+        )}
+        {arrow && (
+          <div style={{position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 132, height: 132, borderRadius: '50%', background: 'rgba(11,11,12,0.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none'}} aria-hidden="true">
+            {(() => {
+              const A = arrow;
+              return <A width={96} height={96} color={ink} strokeWidth={2.2} />;
+            })()}
+          </div>
         )}
         {review && <img src={review.showWhole ? review.whole : review.page} alt="The scanned page" style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8, background: '#fff'}} />}
         {isLeaving && (
