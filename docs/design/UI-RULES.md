@@ -50,6 +50,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Kind of entry | `KindChip` / `TypeChip` / `ItemBadge` from `itemMeta.tsx` | Colour comes from `CATEGORY_TONE`: pink PINs, blue logins, green money, orange insurance, purple documents. Always shown with an icon and a word |
 | Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
 | Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
+| Adding from a list page | Every kind's page starts with its own primary Add button ("Add an insurance policy"), opening Add something with only that kind's choices; a grey line says where scans go | People look for Add where the things are (Kshitij, 10 Dec) |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
 | Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |

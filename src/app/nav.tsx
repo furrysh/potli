@@ -8,7 +8,7 @@ export type Route =
   | {name: 'home'}
   | {name: 'list'; category: Category}
   | {name: 'item'; id: string}
-  | {name: 'add'}
+  | {name: 'add'; category?: Category}
   | {name: 'register'}
   | {name: 'family'}
   | {name: 'addPhone'}
