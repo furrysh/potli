@@ -16,7 +16,9 @@ export interface DraftRecord {
   last4?: string;
   ifsc?: string;
   accountNumber?: string;
+  /** Older UPI entries; new ones are found by app, bank and whose they are. */
   upiId?: string;
+  upiApp?: string;
   site?: string;
   username?: string;
   boId?: string;

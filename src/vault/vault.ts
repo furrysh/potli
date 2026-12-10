@@ -362,6 +362,17 @@ export class Session {
     return log;
   }
 
+  /**
+   * The family key sealed for a phone on the list. Any family phone can do this
+   * for a phone the signed list already holds, so a new phone whose key went
+   * missing (two phones writing the family copy at once) still gets it.
+   */
+  sealedFor(deviceId: string): string | null {
+    this.live();
+    const d = this.devices.get(deviceId);
+    return d ? sealFamilyKeyFor(this.familyKey, fromB64(d.boxPublicKey)) : null;
+  }
+
   /** The family key sealed for this phone's own box key (for the family copy). */
   sealedForMe(): string {
     this.live();

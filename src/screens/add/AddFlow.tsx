@@ -136,7 +136,6 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
     <TextInput
       label={field.label}
       description={field.description}
-      placeholder={field.placeholder}
       value={value}
       type={isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
@@ -193,7 +192,8 @@ export function AddFlow() {
   const set = (k: string) => (v: string) => setD(x => ({...x, [k]: v}));
   // Only your own entries, or those of someone without a phone whom you look after (the rule every phone checks).
   const owners = members.filter(m => m.id === ME || m.caretakerId === ME);
-  const steps = owners.length > 1 ? STEPS : STEPS.filter(x => x !== 'owner');
+  // A kind with nothing more to ask after the first question (UPI) skips that page.
+  const steps = STEPS.filter(x => (x !== 'owner' || owners.length > 1) && (x !== 'details' || form.details.length > 0));
   const next = () => setStep(steps[steps.indexOf(step) + 1]);
   const prev = () => (step === 'type' ? nav.back() : setStep(steps[steps.indexOf(step) - 1]));
   const duplicate = step === 'identity' ? findDuplicate(toDraft(type, owner, d), items) : null;
@@ -336,7 +336,7 @@ export function AddFlow() {
           {extras.map((x, i) => (
             <Card key={i} padding={4}>
               <VStack gap={3}>
-                <TextInput label="What is it called?" placeholder="Cheque book PIN" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
+                <TextInput label="What is it called?" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
                 <SegmentedControl label="PIN or password" size="lg" layout="fill" value={x.kind} onChange={v => setExtra(i, {kind: v as ExtraSecret['kind'], value: ''})}>
                   <SegmentedControlItem value="pin" label="PIN (numbers)" />
                   <SegmentedControlItem value="password" label="Password" />

@@ -27,7 +27,11 @@ export interface Invite {
   member?: string;
 }
 
-export const INVITE_MINUTES = 15;
+/**
+ * How long a code works. An hour: an older member can take a long time over
+ * Google sign-in and the file pick on the new phone (Kshitij, 10 Dec).
+ */
+export const INVITE_MINUTES = 60;
 
 /** Six matching words on both phones before approving. Off: the family phone allows with one tap (the QR secret proves the phones met). */
 export const SHOW_WORDS = false;

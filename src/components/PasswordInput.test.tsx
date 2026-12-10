@@ -26,4 +26,9 @@ describe('PasswordInput', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Hide Login password'}));
     expect((screen.getByLabelText('Login password') as HTMLInputElement).type).toBe('password');
   });
+  it('always shown: the words show as typed, with no Show button', () => {
+    render(<PasswordInput isAlwaysShown label="Your password" value="lotus kettle rain mango" onChange={() => {}} />);
+    expect((screen.getByLabelText('Your password') as HTMLInputElement).type).toBe('text');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

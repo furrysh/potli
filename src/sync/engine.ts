@@ -126,6 +126,13 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
   for (const env of mine) index[env.id] = envelopeHash(env);
   const keys = {...sealedKeys, ...extraSealedKeys, [session.identity.deviceId]: sealedKeys[session.identity.deviceId] ?? session.sealedForMe()};
   for (const id of Object.keys(keys)) if (!session.devices.has(id)) delete keys[id];
+  // A phone on the list without its key (lost when two phones wrote at once) would
+  // wait for ever to join: every family phone puts it back.
+  for (const id of session.devices.keys()) {
+    if (keys[id]) continue;
+    const sealed = session.sealedFor(id);
+    if (sealed) keys[id] = sealed;
+  }
 
   const changed =
     !fam ||

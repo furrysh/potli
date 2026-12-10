@@ -16,7 +16,9 @@ export function identityKey(d: DraftRecord): string | null {
     case 'card':
       return join(t(d.issuer), n(d.last4));
     case 'upi':
-      return join(t(d.upiId));
+      // Older entries kept the UPI ID; new ones: the same app and bank for the same person.
+      if (d.upiId?.trim()) return join(t(d.upiId));
+      return join(t(d.upiApp), t(d.issuer), t(d.holder));
     case 'login':
       return join(d.site?.trim() ? normaliseSite(d.site) : null, t(d.username));
     case 'bank':

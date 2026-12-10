@@ -175,7 +175,7 @@ export function Family() {
             <Heading level={2}>Add someone without a phone</Heading>
             <Text color="secondary">For example a grandparent. You will look after their entries, and the whole family can see them.</Text>
             <TextInput label="Their name" value={name} onChange={setName} size="lg" hasAutoFocus />
-            <TextInput label="They are the family's…" placeholder="Grandfather" value={relation} onChange={setRelation} size="lg" isOptional />
+            <TextInput label="They are the family's…" value={relation} onChange={setRelation} size="lg" isOptional />
             <Button label="Add them" variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={addManaged} />
             <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => setAdding(false)} />
           </VStack>
@@ -230,7 +230,7 @@ function FamilyNameAndPhoto() {
   return (
     <VStack gap={3}>
       <FamilyPhotoInput name={profile?.name || name} photo={profile?.photo} onChange={setPhoto} />
-      <TextInput label="Family name" placeholder="Sharma family" value={name} onChange={v => { setName(v); setSaved(null); }} size="lg" />
+      <TextInput label="Family name" value={name} onChange={v => { setName(v); setSaved(null); }} size="lg" />
       {changed && (
         <Button
           label="Save family name"

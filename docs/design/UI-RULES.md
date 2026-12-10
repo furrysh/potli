@@ -61,6 +61,9 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
 | Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
 | Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
+| Typing boxes | `TextInput` with a label and, when needed, a grey `description`. **No placeholder text or example numbers inside boxes** | Example numbers confused older members (Kshitij, 10 Dec) |
+| Choosing the Potli password (setup, joining) | `PasswordInput isAlwaysShown`: one box, words visible as typed, no Show button, no "Type it again" | Done at home with family helping (Kshitij, 10 Dec). The lock screen and saved secrets keep Show/Hide |
+| A screen that waits for another phone (Add a phone code) | `useHoldOpen(until)` from `app/lock.tsx`: stays unlocked and the screen stays on until then; keep its state in the draft so a lock resumes it | A code works for an hour |
 | A decision that must not be missed (allow a new phone) | `Dialog variant="fullscreen" purpose="required"`: icon, `Heading level={1}`, one primary button and a secondary Cancel at the bottom | Only for in-person approvals |
 | A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
 | Long lists that are not needed every visit (phones, Google accounts, history) | `Fold` (`src/components/Fold.tsx`): `Heading level={2}` trigger, a grey line under it, and a big raised round arrow button at the end | Starts closed. Not Astryx `Collapsible`: its small chevron was hard to press (Kshitij, 10 Dec) |

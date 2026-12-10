@@ -239,4 +239,24 @@ describe('two phones writing at the same moment', () => {
     await syncOnce(mom, remote);
     expect((await mom.load()).items.find(i => i.id === 'd1')?.docs?.length).toBe(1);
   });
+
+  it('a new phone whose key was lost in a clash still gets it at the next update', async () => {
+    const remote = new MemoryRemote();
+    const momVault = await Vault.open(new MemoryKV(), fast);
+    const mom = await momVault.createFamily({name: 'Mom', relation: 'Mother', deviceName: "Mom's phone", password: 'lotus kettle rain mango'});
+    await syncOnce(mom, remote);
+    const inv = newInvite(Date.now(), ['famId123456'], mom.identity.deviceId);
+    const dadVault = await Vault.open(new MemoryKV(), fast);
+    const pending = dadVault.prepareJoin({memberName: 'Dad', deviceName: "Dad's phone"});
+    await sendJoinRequest(remote, inv, pending.request);
+    const req = (await findJoinRequest(remote, inv))!;
+    // The approval's write lost its race, and the next write carried the new phone
+    // on the list but not its key (before the fix the phone then waited for ever).
+    await mom.approveDevice(req, mom.memberId);
+    expect((await syncOnce(mom, remote)).ok).toBe(true);
+    const fam = JSON.parse(remote.files.get('family')!) as FamilyFile;
+    expect(fam.deviceLog.some(e => e.deviceId === req.deviceId)).toBe(true);
+    const dad = await dadVault.completeJoin(pending, {log: fam.deviceLog, sealedFamilyKey: fam.sealedKeys[req.deviceId], password: 'cotton meadow silver bridge', approver: inv.approver});
+    expect((await syncOnce(dad, remote)).ok).toBe(true);
+  });
 });

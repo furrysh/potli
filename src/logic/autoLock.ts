@@ -6,7 +6,19 @@
  * Timers may sleep while the phone is in the background, so the time away is
  * also checked when the app comes back.
  */
-export function createAutoLock(opts: {idleMs: number; graceMs?: number | (() => number); onLock: () => void; now?: () => number}) {
+export function createAutoLock(opts: {
+  idleMs: number;
+  graceMs?: number | (() => number);
+  onLock: () => void;
+  now?: () => number;
+  /**
+   * While this is in the future, Potli stays open without a touch, and a look
+   * away gets `heldGraceMs` instead of the usual grace (a phone showing the
+   * add-a-phone code waits while someone else signs in to Google).
+   */
+  heldUntil?: () => number;
+  heldGraceMs?: number;
+}) {
   const now = opts.now ?? (() => Date.now());
   const graceOf = () => (typeof opts.graceMs === 'function' ? opts.graceMs() : (opts.graceMs ?? 0));
   let grace = 0;
@@ -17,6 +29,7 @@ export function createAutoLock(opts: {idleMs: number; graceMs?: number | (() => 
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   };
+  const heldLeft = () => (opts.heldUntil ? opts.heldUntil() - now() : 0);
   const lock = () => {
     stop();
     if (locked) return;
@@ -27,15 +40,25 @@ export function createAutoLock(opts: {idleMs: number; graceMs?: number | (() => 
     stop();
     timer = setTimeout(lock, ms);
   };
-  arm(opts.idleMs);
+  // When the idle time is up during a hold, it waits for the hold to end, then locks.
+  const onIdle = () => {
+    const held = heldLeft();
+    if (held > 0) timer = setTimeout(onIdle, Math.min(held, 60_000));
+    else lock();
+  };
+  const armIdle = () => {
+    stop();
+    timer = setTimeout(onIdle, opts.idleMs);
+  };
+  armIdle();
   return {
     touch() {
-      if (hiddenAt === null && !locked) arm(opts.idleMs);
+      if (hiddenAt === null && !locked) armIdle();
     },
     hidden() {
       if (locked || hiddenAt !== null) return;
       hiddenAt = now();
-      grace = graceOf();
+      grace = heldLeft() > 0 ? Math.max(graceOf(), opts.heldGraceMs ?? 0) : graceOf();
       if (grace <= 0) lock();
       else arm(grace);
     },
@@ -44,7 +67,7 @@ export function createAutoLock(opts: {idleMs: number; graceMs?: number | (() => 
       const away = now() - hiddenAt;
       hiddenAt = null;
       if (away >= grace) lock();
-      else arm(opts.idleMs);
+      else armIdle();
     },
     dispose: stop,
   };
