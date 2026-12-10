@@ -181,7 +181,6 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         if (still >= STEADY.looks) {
           steadyLooks.current = 0;
           armed.current = false;
-          steadier.current.s.reset();
           setWaitingNext(true);
           takeRef.current();
         }
