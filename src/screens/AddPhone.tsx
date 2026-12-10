@@ -164,6 +164,8 @@ export function AddPhone() {
         if (!(await saveMembers([...members, {id, name: request.memberName.trim(), relation: ''}]))) throw new Error('members');
       }
       const {sealedFamilyKey} = await v.session.approveDevice(request, id);
+      // The same phone coming back (erased, or Potli deleted and installed again): its old entry goes.
+      for (const d of replaced) await v.session.removeDevice(d.deviceId).catch(() => undefined);
       const res = await sync.syncNow(false, {[request.deviceId]: sealedFamilyKey});
       if (!res?.ok) throw new Error('sync');
       setStep('done');
@@ -182,6 +184,8 @@ export function AddPhone() {
     );
 
   const who = request ? (match?.id === me ? 'you' : request.memberName.trim()) : '';
+  // Same person, same kind of phone, already on the list: it is this phone from before (erased, or Potli installed again).
+  const replaced = request && match ? devices.filter(d => d.memberId === match.id && d.deviceName === request.deviceName && d.deviceId !== request.deviceId && d.deviceId !== v.session?.identity.deviceId) : [];
   const allowTitle = `Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`;
   return (
     <Screen title="Add a phone">
@@ -246,6 +250,11 @@ export function AddPhone() {
               <Text color="secondary" justify="center">
                 {match ? `${match.name} is already in the family: this becomes their phone.` : `${request.memberName.trim()} will be added to the family.`}
               </Text>
+              {replaced.length > 0 && (
+                <Text color="secondary" justify="center">
+                  {`It replaces the old “${request.deviceName}” on the list, which no longer has Potli.`}
+                </Text>
+              )}
             </VStack>
             {SHOW_WORDS && (
               <HStack gap={2} wrap="wrap" hAlign="center">

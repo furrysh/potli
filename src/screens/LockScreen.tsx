@@ -180,7 +180,7 @@ export function ErasedScreen() {
           : `The password was wrong ${MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.`}
       </Text>
       <Banner status="info" title="Your family's copy is still safe" description="A family member can add this phone again from Family and phones, and everything comes back." />
-      <Button label="Start again" variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase()} />
+      <Button label="Start again" variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase().then(() => location.replace(location.pathname))} />
     </LockFrame>
   );
 }
