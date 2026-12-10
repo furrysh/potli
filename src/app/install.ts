@@ -1,4 +1,5 @@
 // Install to Home Screen and the offline copy (service worker).
+import {lookForUpdateQuietly} from './update';
 // iPhone keeps a Home Screen app's storage apart from Safari's, and Safari may clear
 // a website's storage after a week unused, so Potli asks to be installed first.
 
@@ -68,7 +69,14 @@ export function registerOfflineCopy(): void {
         },
       }).createScriptURL(SW_URL)
     : SW_URL;
-  navigator.serviceWorker.register(url as string, {scope: './', updateViaCache: 'none'}).catch(() => {
-    // No offline copy: Potli still works while online.
-  });
+  navigator.serviceWorker
+    .register(url as string, {scope: './', updateViaCache: 'none'})
+    .then(() => {
+      // Look for a new release on opening and each time Potli comes back to the front.
+      lookForUpdateQuietly();
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && lookForUpdateQuietly());
+    })
+    .catch(() => {
+      // No offline copy: Potli still works while online.
+    });
 }

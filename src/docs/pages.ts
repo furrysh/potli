@@ -65,3 +65,56 @@ export function toPage(c: HTMLCanvasElement): string {
 export function pageBytes(url: string): number {
   return Math.round(((url.length - url.indexOf(',') - 1) * 3) / 4);
 }
+
+/** Long side of a document's small picture in the list. */
+export const THUMB_LONG_SIDE = 160;
+const THUMB = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+
+/** A small picture of a page (about 5 KB), kept in the entry so every phone shows it without opening the document. */
+export async function thumbnail(page: string): Promise<string> {
+  const img = new Image();
+  img.src = page;
+  await img.decode();
+  return fit(img, THUMB_LONG_SIDE).toDataURL('image/jpeg', 0.6);
+}
+
+/** Only a small JPEG picture is ever shown from an entry. */
+export function safeThumb(t: unknown): string | null {
+  return typeof t === 'string' && t.length < 40_000 && THUMB.test(t) ? t : null;
+}
+
+/** A page as a picture file, to share or save outside Potli (no fetch: the page's rules allow no data: fetches). */
+export function pageFile(url: string, name: string): File {
+  const comma = url.indexOf(',');
+  const type = /^data:([^;,]+)/.exec(url)?.[1] ?? 'image/jpeg';
+  const bin = atob(url.slice(comma + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ext = type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg';
+  return new File([bytes], `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}.${ext}`, {type});
+}
+
+/**
+ * Shares the pages through the phone's own share sheet (WhatsApp, Gmail, Files…),
+ * or saves them as downloads where sharing files is not possible (most computers).
+ */
+export async function shareOrSave(pages: string[], name: string): Promise<'shared' | 'saved' | 'cancelled'> {
+  const files = pages.map((p, i) => pageFile(p, pages.length > 1 ? `${name} page ${i + 1}` : name));
+  if (navigator.canShare?.({files})) {
+    try {
+      await navigator.share({files, title: name});
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'cancelled';
+    }
+  }
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = f.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+  return 'saved';
+}

@@ -13,7 +13,6 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {Divider} from '@astryxdesign/core/Divider';
 import {ArrowPathIcon, ChevronRightIcon, CloudIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
@@ -25,6 +24,7 @@ import {exampleItems} from '../data/examples';
 import {passkeysAvailable} from '../crypto/passkey';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {APP_VERSION} from '../app/version';
+import {CheckForUpdates} from '../components/AppUpdate';
 
 declare const __BUILD_ID__: string;
 
@@ -76,6 +76,8 @@ export function Settings() {
         <BackupSection count={items.filter(i => !i.inBin).length} />
       </Card>
 
+      <SecondBackup />
+
       <Card padding={4}>
         <VStack gap={3}>
           <Heading level={2}>Try Potli with examples</Heading>
@@ -97,6 +99,7 @@ export function Settings() {
             </MetadataListItem>
           </MetadataList>
           <Text type="supporting" color="secondary">The fingerprint lets anyone check this copy of Potli is the published one.</Text>
+          <CheckForUpdates />
           <Button label="More about Potli" size="lg" width="100%" icon={<Icon icon={InformationCircleIcon} />} onClick={() => nav.go({name: 'about'})} />
         </VStack>
       </Card>
@@ -206,8 +209,6 @@ function BackupSection({count}: {count: number}) {
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
           {st.state !== 'working' && sync.waitingDocs > 0 && <Banner status="info" title={`${sync.waitingDocs} ${sync.waitingDocs === 1 ? 'document is' : 'documents are'} waiting to go to Google Drive`} description="Press Sync now. Other family phones see it once it is there." />}
           <Button label="Sync now" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
-          <SecondBackup />
-          <OldFiles />
         </>
       )}
     </VStack>
@@ -225,6 +226,7 @@ function SecondBackup() {
   const [isAsking, setAsking] = useState(false);
   const b = sync.backup;
   const ownsMain = !!sync.files?.folder;
+  const st = sync.status.state;
 
   const start = async () => {
     setBusy(true);
@@ -240,11 +242,12 @@ function SecondBackup() {
     );
   };
 
+  // Only once the first backup is there.
+  if (st !== 'idle' && st !== 'working' && st !== 'problem') return null;
   return (
-    <VStack gap={3}>
-      <Divider />
+    <Card padding={4}>
       <VStack gap={3}>
-        <Heading level={3}>Second backup</Heading>
+        <Heading level={2}>Second backup</Heading>
         {b ? (
           <Text>{`${sync.keepsBackup ? 'In your Google Drive, kept up to date from this phone' : `In ${b.by}’s Google Drive`}. Copied ${when(Date.parse(b.at))}. If the first Google account is ever lost, the family switches to it and nothing is lost.`}</Text>
         ) : ownsMain ? (
@@ -275,55 +278,10 @@ function SecondBackup() {
           }}
         />
       </VStack>
-    </VStack>
+    </Card>
   );
 }
 
-/** Potli folders left in Drive from earlier tries, moved to the Drive bin in one go. */
-function OldFiles() {
-  const sync = useSync();
-  const [isBusy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [done, setDone] = useState<boolean | null>(null);
-  const old = sync.oldFiles;
-  if (!sync.files?.main) return null;
-  return (
-    <VStack gap={2}>
-      {old === null ? (
-        <Button label="Look for old Potli files in Drive" variant="ghost" size="lg" width="100%" isLoading={isBusy} onClick={() => { setBusy(true); setDone(null); void sync.findOldFiles().finally(() => setBusy(false)); }} />
-      ) : old.length === 0 ? (
-        <Text color="secondary">{done ? 'Done. The old files are in the Drive bin; Google empties it after 30 days.' : 'Google Drive holds only the family file. Nothing else to tidy.'}</Text>
-      ) : (
-        <>
-          <Text color="secondary">
-            Found {old.length} old Potli {old.length === 1 ? 'item' : 'items'} from earlier tries: {old.slice(0, 4).map(o => o.name).join(', ')}
-            {old.length > 4 ? ', …' : ''}. The family file stays.
-          </Text>
-          {done === false && <Banner status="error" title="Some could not be moved. Try again." />}
-          <Button label={`Move ${old.length} old ${old.length === 1 ? 'item' : 'items'} to the Drive bin`} size="lg" width="100%" isLoading={isBusy} onClick={() => setAsking(true)} />
-        </>
-      )}
-      {asking && old && (
-        <AlertDialog
-          isOpen
-          onOpenChange={o => !o && setAsking(false)}
-          title="Move the old Potli files to the Drive bin?"
-          description={`${old.map(o => o.name).join(', ')}. Your family's file stays. Google keeps the bin for 30 days.`}
-          actionLabel="Move to bin"
-          cancelLabel="Keep them"
-          onAction={() => {
-            setAsking(false);
-            setBusy(true);
-            void sync
-              .clearOldFiles()
-              .then(setDone)
-              .finally(() => setBusy(false));
-          }}
-        />
-      )}
-    </VStack>
-  );
-}
 
 /** Erase: kept apart, in red, and asks the person to type ERASE so it never happens by a slip. */
 function EraseSection() {

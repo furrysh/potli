@@ -65,6 +65,10 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
 | Long lists that are not needed every visit (phones, Google accounts, history) | `Collapsible` with a `Heading level={2}` trigger and a grey line under it | Starts closed |
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
+| Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
+| Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
+| New version of Potli | No question: Check for updates installs it at once (button spins, "Updating Potli…"), toast after unlocking | Kshitij, 10 Dec |
+| Take a document out of Potli | "Share or save" button: phone share sheet, else downloads (`shareOrSave` in `docs/pages.ts`) | |
 
 ## 5. Type, spacing and shape (set in the theme, don't override)
 

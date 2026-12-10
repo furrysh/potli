@@ -10,9 +10,12 @@ import '@fontsource/outfit/700.css';
 import '@fontsource/spline-sans-mono/600.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
-import {wakeGoogle} from './google/auth';
+import {wakeGoogle, PENDING_KEY} from './google/auth';
+import {updateOnOpen} from './app/update';
 
-void wakeGoogle().then(leaving => {
+// A new release that came in the background takes over first (app/update.ts), then Google is renewed.
+const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && (await updateOnOpen())) || (await wakeGoogle());
+void leave().then(leaving => {
   if (leaving) return;
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

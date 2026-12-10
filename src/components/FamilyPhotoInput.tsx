@@ -2,16 +2,18 @@ import {useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Button} from '@astryxdesign/core/Button';
+import {IconButton} from '@astryxdesign/core/IconButton';
+import {Overlay} from '@astryxdesign/core/Overlay';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Icon} from '@astryxdesign/core/Icon';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
-import {CameraIcon, PhotoIcon, TrashIcon} from '@heroicons/react/24/outline';
+import {CameraIcon, PencilIcon, PhotoIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {shrinkPhoto} from '../app/photo';
 
 /**
  * The family photo, set the way a profile picture is set in WhatsApp: a big
- * round picture with one button under it, which offers Choose from gallery,
- * Take a photo, and Remove photo.
+ * round picture with a pencil in its corner (Kshitij, 10 Dec), which offers
+ * Choose from gallery, Take a photo, and Remove photo.
  */
 export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?: string; onChange(photo: string | undefined): void}) {
   const [problem, setProblem] = useState<string | null>(null);
@@ -43,8 +45,14 @@ export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?:
 
   return (
     <VStack gap={3} hAlign="center" width="100%">
-      <Avatar src={photo} name={name || 'Family'} size={128} tooltip={false} />
-      <Button label={photo ? 'Change photo' : 'Add a family photo'} size="lg" icon={<Icon icon={CameraIcon} />} isLoading={isBusy} onClick={() => setOpen(true)} />
+      <Overlay
+        scrim={false}
+        position="bottom"
+        align="end"
+        content={<IconButton label={photo ? 'Change family photo' : 'Add a family photo'} variant="primary" size="lg" elevation="med" icon={<Icon icon={PencilIcon} />} isLoading={isBusy} onClick={() => setOpen(true)} />}
+      >
+        <Avatar src={photo} name={name || 'Family'} size={180} tooltip={false} />
+      </Overlay>
       {problem && <Banner status="error" title={problem} />}
       <input ref={gallery} type="file" accept="image/*" hidden aria-label="Choose a photo from the gallery" onChange={e => void pick(e.target.files)} />
       <input ref={camera} type="file" accept="image/*" capture="user" hidden aria-label="Take a photo" onChange={e => void pick(e.target.files)} />
