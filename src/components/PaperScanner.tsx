@@ -4,6 +4,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ArrowPathIcon, CameraIcon, CheckIcon, LightBulbIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import type {Corners, ScannedPage} from '../docs/scan';
+import {blend, createSteadier, moved, STEADY} from '../docs/steady';
 
 export interface KeptPage {
   page: string;
@@ -15,8 +16,8 @@ const ink = '#FFF4E8';
 const hintStyle = {color: ink, fontSize: 20, lineHeight: 1.35, margin: 0, textAlign: 'center' as const, minHeight: 54};
 
 /** Average brightness (0-255) of a small picture. */
-/** Steady looks in a row (350 ms apart) before the photo is taken by itself: about a second and a half. */
-const STEADY_LOOKS = 4;
+/** Seconds without a paper before Potli suggests just pressing Take photo. */
+const LOST_HINT_MS = 6000;
 
 /** Area of the outline as a share of the picture: a tiny outline is not a paper held up to the camera. */
 function share(c: Corners, w: number, h: number): number {
@@ -24,12 +25,6 @@ function share(c: Corners, w: number, h: number): number {
   let a = 0;
   for (let i = 0; i < 4; i++) a += p[i].x * p[(i + 1) % 4].y - p[(i + 1) % 4].x * p[i].y;
   return Math.abs(a) / 2 / (w * h);
-}
-
-/** How far the outline moved since the last look, as a share of the picture's longer side. */
-function moved(a: Corners, b: Corners, w: number, h: number): number {
-  const keys = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const;
-  return Math.max(...keys.map(k => Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y))) / Math.max(w, h);
 }
 
 function brightness(c: HTMLCanvasElement): number {
@@ -67,6 +62,33 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   const steadyLooks = useRef(0);
   const [isWaitingNext, setWaitingNext] = useState(false);
   const takeRef = useRef<() => void>(() => {});
+  const steadier = useRef<{w: number; h: number; s: ReturnType<typeof createSteadier>} | null>(null);
+  const lastFound = useRef(0);
+  const [isLost, setLost] = useState(false);
+  // The outline glides to each new look instead of jumping (60 frames a second between looks).
+  const [drawn, setDrawn] = useState<Corners | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    if (!corners) {
+      frame = requestAnimationFrame(() => setDrawn(null));
+      return () => cancelAnimationFrame(frame);
+    }
+    const step = () => {
+      let done = false;
+      setDrawn(d => {
+        if (!d) {
+          done = true;
+          return corners;
+        }
+        const next = blend(d, corners, 0.25);
+        done = moved(next, corners, 1, 1) < 0.5;
+        return done ? corners : next;
+      });
+      if (!done) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [corners]);
 
   // Full screen: the page under it must not scroll.
   useEffect(() => {
@@ -120,6 +142,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     let alive = true;
     let working = false;
     let darkTicks = 0;
+    lastFound.current = Date.now();
     const small = document.createElement('canvas');
     const tick = async () => {
       const v = video.current;
@@ -139,32 +162,36 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         if (!alive) return;
         const back = (p: {x: number; y: number}) => ({x: p.x / k, y: p.y / k});
         const full = c ? {topLeft: back(c.topLeft), topRight: back(c.topRight), bottomRight: back(c.bottomRight), bottomLeft: back(c.bottomLeft)} : null;
-        // Keep the last outline through one missed look, so it does not flicker.
-        const before = seen.current.c;
-        if (full) seen.current = {c: full, misses: 0};
-        else if (++seen.current.misses > 1) seen.current = {c: null, misses: seen.current.misses};
-        setCorners(seen.current.c);
-        if (!seen.current.c && !armed.current) {
+        // Calm the detector's guesses: smoothed outline, single wild guesses ignored,
+        // short misses bridged, a shaky hand still counts as still (docs/steady.ts).
+        const W = v.videoWidth;
+        const H = v.videoHeight;
+        if (!steadier.current || steadier.current.w !== W || steadier.current.h !== H) steadier.current = {w: W, h: H, s: createSteadier(W, H)};
+        const look = steadier.current.s.look(full && share(full, W, H) > 0.12 ? full : null);
+        seen.current = {c: look.shown, misses: 0};
+        setCorners(look.shown);
+        if (look.shown) lastFound.current = Date.now();
+        if (!look.shown && !armed.current) {
           armed.current = true;
           setWaitingNext(false);
         }
-        // Still and big enough: count up, then take the photo by itself.
-        const W = v.videoWidth;
-        const H = v.videoHeight;
-        const still = !!full && !!before && armed.current && share(full, W, H) > 0.2 && moved(full, before, W, H) < 0.02;
-        steadyLooks.current = still ? steadyLooks.current + 1 : 0;
-        if (steadyLooks.current >= STEADY_LOOKS) {
+        // Held still and big enough: count up, then take the photo by itself.
+        const still = !!look.shown && armed.current && share(look.shown, W, H) > 0.2 ? look.steady : 0;
+        steadyLooks.current = still;
+        if (still >= STEADY.looks) {
           steadyLooks.current = 0;
           armed.current = false;
+          steadier.current.s.reset();
           setWaitingNext(true);
           takeRef.current();
         }
         setSteady(steadyLooks.current);
+        setLost(Date.now() - lastFound.current > LOST_HINT_MS);
       } finally {
         working = false;
       }
     };
-    const t = setInterval(() => void tick(), 350);
+    const t = setInterval(() => void tick(), 300);
     return () => {
       alive = false;
       clearInterval(t);
@@ -205,7 +232,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
 
   const close = () => (kept.length ? setLeaving(true) : onClose());
   const count = already + kept.length;
-  const pts = corners ? [corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft].map(p => `${p.x},${p.y}`).join(' ') : '';
+  const pts = drawn ? [drawn.topLeft, drawn.topRight, drawn.bottomRight, drawn.bottomLeft].map(p => `${p.x},${p.y}`).join(' ') : '';
   const hint = problem
     ? problem
     : busy
@@ -224,7 +251,9 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
             ? 'Paper found. Hold still: Potli takes the photo by itself.'
             : dim && torch === 'none'
               ? 'It is too dark. Move to a brighter place.'
-              : 'Fit the whole paper in the screen, on a dark table.';
+              : isLost
+                ? 'No edges found? Just press Take photo. Potli keeps the whole picture.'
+                : 'Fit the whole paper in the screen, on a dark table.';
 
   return createPortal(
     <div
@@ -268,7 +297,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           aria-label="Camera view"
           style={{width: '100%', height: '100%', objectFit: 'contain', display: review ? 'none' : 'block'}}
         />
-        {!review && size.w > 0 && corners && (
+        {!review && size.w > 0 && drawn && (
           <svg viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none'}} aria-hidden="true">
             <polygon points={pts} fill={`rgba(242,106,6,${(0.18 + steady * 0.12).toFixed(2)})`} stroke="#FF7F00" strokeWidth={Math.max(size.w, size.h) / 160} strokeLinejoin="round" />
           </svg>
