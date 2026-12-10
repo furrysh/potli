@@ -221,3 +221,22 @@ describe('removing a lost phone', () => {
     await expect(mom.removeDevice(dad.identity.deviceId)).rejects.toThrow();
   });
 });
+
+describe('two phones writing at the same moment', () => {
+  it('a change whose bundle was overwritten is written again, so it still reaches everyone', async () => {
+    const {remote, mom, dad, dadId} = await family();
+    await dad.saveItem(card('d1', dadId));
+    await syncOnce(dad, remote);
+    await syncOnce(mom, remote);
+    const oldBundle = remote.files.get('bundle-0')!;
+    // Dad adds a document to his card; while he writes, Mom's phone writes back its older bundle.
+    await dad.saveItem(card('d1', dadId, {docs: [{id: 'doc1', name: 'Scan', pages: 1, bytes: 1000, key: 'k'}]} as Partial<Item>));
+    await syncOnce(dad, remote);
+    remote.files.set('bundle-0', oldBundle);
+    // Before the fix, the index already listed Dad's change, so nobody ever wrote it again.
+    const r = await syncOnce(dad, remote);
+    expect(r.ok && r.wrote).toBe(true);
+    await syncOnce(mom, remote);
+    expect((await mom.load()).items.find(i => i.id === 'd1')?.docs?.length).toBe(1);
+  });
+});

@@ -15,6 +15,23 @@ const ink = '#FFF4E8';
 const hintStyle = {color: ink, fontSize: 20, lineHeight: 1.35, margin: 0, textAlign: 'center' as const, minHeight: 54};
 
 /** Average brightness (0-255) of a small picture. */
+/** Steady looks in a row (350 ms apart) before the photo is taken by itself: about a second and a half. */
+const STEADY_LOOKS = 4;
+
+/** Area of the outline as a share of the picture: a tiny outline is not a paper held up to the camera. */
+function share(c: Corners, w: number, h: number): number {
+  const p = [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft];
+  let a = 0;
+  for (let i = 0; i < 4; i++) a += p[i].x * p[(i + 1) % 4].y - p[(i + 1) % 4].x * p[i].y;
+  return Math.abs(a) / 2 / (w * h);
+}
+
+/** How far the outline moved since the last look, as a share of the picture's longer side. */
+function moved(a: Corners, b: Corners, w: number, h: number): number {
+  const keys = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const;
+  return Math.max(...keys.map(k => Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y))) / Math.max(w, h);
+}
+
 function brightness(c: HTMLCanvasElement): number {
   const d = c.getContext('2d', {willReadFrequently: true})!.getImageData(0, 0, c.width, c.height).data;
   let s = 0;
@@ -43,6 +60,13 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   const [busy, setBusy] = useState(false);
   const [kept, setKept] = useState<KeptPage[]>([]);
   const [isLeaving, setLeaving] = useState(false);
+  // Taking the photo by itself once the paper sits still. After a photo it waits
+  // for the paper to leave the picture (the next page), or for Retake.
+  const [steady, setSteady] = useState(0);
+  const armed = useRef(true);
+  const steadyLooks = useRef(0);
+  const [isWaitingNext, setWaitingNext] = useState(false);
+  const takeRef = useRef<() => void>(() => {});
 
   // Full screen: the page under it must not scroll.
   useEffect(() => {
@@ -116,9 +140,26 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         const back = (p: {x: number; y: number}) => ({x: p.x / k, y: p.y / k});
         const full = c ? {topLeft: back(c.topLeft), topRight: back(c.topRight), bottomRight: back(c.bottomRight), bottomLeft: back(c.bottomLeft)} : null;
         // Keep the last outline through one missed look, so it does not flicker.
+        const before = seen.current.c;
         if (full) seen.current = {c: full, misses: 0};
         else if (++seen.current.misses > 1) seen.current = {c: null, misses: seen.current.misses};
         setCorners(seen.current.c);
+        if (!seen.current.c && !armed.current) {
+          armed.current = true;
+          setWaitingNext(false);
+        }
+        // Still and big enough: count up, then take the photo by itself.
+        const W = v.videoWidth;
+        const H = v.videoHeight;
+        const still = !!full && !!before && armed.current && share(full, W, H) > 0.2 && moved(full, before, W, H) < 0.02;
+        steadyLooks.current = still ? steadyLooks.current + 1 : 0;
+        if (steadyLooks.current >= STEADY_LOOKS) {
+          steadyLooks.current = 0;
+          armed.current = false;
+          setWaitingNext(true);
+          takeRef.current();
+        }
+        setSteady(steadyLooks.current);
       } finally {
         working = false;
       }
@@ -149,6 +190,10 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     }
   };
 
+  useEffect(() => {
+    takeRef.current = () => void take();
+  });
+
   const keep = () => {
     if (!review) return;
     const page = review.showWhole ? review.whole : review.page;
@@ -171,8 +216,12 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           : 'Potli could not find the edges, so it kept the whole photo. Keep it, or take it again.'
         : !ready
           ? 'Opening the camera…'
+          : corners && steady > 0
+            ? 'Hold still… taking the photo'
+            : corners && isWaitingNext
+              ? 'Show the next paper, or press Take photo.'
           : corners
-            ? 'Paper found. Hold still and press Take photo.'
+            ? 'Paper found. Hold still: Potli takes the photo by itself.'
             : dim && torch === 'none'
               ? 'It is too dark. Move to a brighter place.'
               : 'Fit the whole paper in the screen, on a dark table.';
@@ -221,7 +270,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         />
         {!review && size.w > 0 && corners && (
           <svg viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none'}} aria-hidden="true">
-            <polygon points={pts} fill="rgba(242,106,6,0.18)" stroke="#FF7F00" strokeWidth={Math.max(size.w, size.h) / 160} strokeLinejoin="round" />
+            <polygon points={pts} fill={`rgba(242,106,6,${(0.18 + steady * 0.12).toFixed(2)})`} stroke="#FF7F00" strokeWidth={Math.max(size.w, size.h) / 160} strokeLinejoin="round" />
           </svg>
         )}
         {review && <img src={review.showWhole ? review.whole : review.page} alt="The scanned page" style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8, background: '#fff'}} />}
@@ -240,7 +289,17 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
           <Button label="Keep this page" variant="primary" size="lg" width="100%" icon={<Icon icon={CheckIcon} />} onClick={keep} />
           <div style={{display: 'flex', gap: 10}}>
-            <Button label="Retake" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => setReview(null)} />
+            <Button
+              label="Retake"
+              size="lg"
+              width="100%"
+              icon={<Icon icon={ArrowPathIcon} />}
+              onClick={() => {
+                armed.current = true;
+                setWaitingNext(false);
+                setReview(null);
+              }}
+            />
             {review.straightened && (
               <Button label={review.showWhole ? 'Just the paper' : 'Whole photo'} size="lg" width="100%" onClick={() => setReview(r => r && {...r, showWhole: !r.showWhole})} />
             )}

@@ -119,3 +119,12 @@ export async function findJoinRequest(remote: Remote, inv: Invite, now = Date.no
   }
   return null;
 }
+
+/**
+ * New phone: is its request still in the inbox? Another phone writing the
+ * family copy at the same moment can knock it out, and then the family phone
+ * would wait for ever, so the new phone checks and sends it again.
+ */
+export async function hasJoinRequest(remote: Remote, deviceId: string): Promise<boolean> {
+  return (await readInbox(remote)).requests.some(r => r.request.deviceId === deviceId);
+}

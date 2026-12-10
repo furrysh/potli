@@ -10,7 +10,9 @@ import {Card} from '@astryxdesign/core/Card';
 import {Center} from '@astryxdesign/core/Center';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
-import {CheckCircleIcon} from '@heroicons/react/24/outline';
+import {CheckCircleIcon, DevicePhoneMobileIcon} from '@heroicons/react/24/outline';
+import {Dialog} from '@astryxdesign/core/Dialog';
+import {WaitSteps} from '../components/WaitSteps';
 import {Screen} from '../components/Screen';
 import {QrCode} from '../components/QrCode';
 import {useNav} from '../app/nav';
@@ -144,16 +146,18 @@ export function AddPhone() {
     );
 
   const who = request ? (match?.id === me ? 'you' : request.memberName.trim()) : '';
+  const allowTitle = `Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`;
   return (
     <Screen title="Add a phone">
-      {step === 'start' && (
-        <Card padding={4}>
+      {step === 'start' &&
+        (problem ? (
           <VStack gap={3}>
-            {problem ? <Banner status="error" title={problem} /> : <Text>Getting the code ready…</Text>}
-            {problem && <Button label="Try again" variant="primary" size="lg" width="100%" onClick={() => void start(true)} />}
+            <Banner status="error" title={problem} />
+            <Button label="Try again" variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
           </VStack>
-        </Card>
-      )}
+        ) : (
+          <WaitSteps at={0} steps={[{label: 'Getting the family copy ready', note: 'Checking Google Drive. A few seconds.'}, {label: 'Showing the code to scan'}]} />
+        ))}
 
       {step === 'code' && invite && (
         <Card padding={4}>
@@ -171,28 +175,55 @@ export function AddPhone() {
           </VStack>
         </Card>
       )}
+      {step === 'code' && invite && (
+        <WaitSteps
+          at={1}
+          steps={[
+            {label: 'Code ready'},
+            {label: 'Waiting for the new phone', note: 'It scans the code, picks the Potli file in Google, then shows up here by itself.'},
+            {label: 'You tap Allow'},
+          ]}
+        />
+      )}
 
       {(step === 'allow' || step === 'adding') && request && (
-        <Card variant="orange" padding={4}>
-          <VStack gap={4}>
-            <Heading level={2}>{`Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`}</Heading>
-            <Text>{`“${request.deviceName}” scanned your code and wants to join${profile?.name ? ` ${profile.name}` : ' the family'}${who === 'you' ? '' : ` as ${who}`}.`}</Text>
-            <Text color="secondary">{match ? `${match.name} is already in the family: this becomes their phone.` : `${request.memberName.trim()} will be added to the family.`}</Text>
+        <Dialog isOpen variant="fullscreen" purpose="required" padding={5} onOpenChange={() => undefined} aria-label={allowTitle}>
+          <VStack gap={5} vAlign="between" minHeight="100%">
+            <VStack gap={3} hAlign="center">
+              <Icon icon={DevicePhoneMobileIcon} size="lg" color="accent" />
+              <Heading level={1} justify="center">
+                {allowTitle}
+              </Heading>
+              <Text justify="center">{`“${request.deviceName}” scanned your code and wants to join${profile?.name ? ` ${profile.name}` : ' the family'}.`}</Text>
+              <Text color="secondary" justify="center">
+                {match ? `${match.name} is already in the family: this becomes their phone.` : `${request.memberName.trim()} will be added to the family.`}
+              </Text>
+            </VStack>
             {SHOW_WORDS && (
-              <>
-                <Text color="secondary">Check these six words are the same on that phone:</Text>
-                <HStack gap={2} wrap="wrap">
-                  {words.map((w, i) => (
-                    <Badge key={i} variant="blue" label={`${i + 1}. ${w}`} />
-                  ))}
-                </HStack>
-              </>
+              <HStack gap={2} wrap="wrap" hAlign="center">
+                {words.map((w, i) => (
+                  <Badge key={i} variant="blue" label={`${i + 1}. ${w}`} />
+                ))}
+              </HStack>
+            )}
+            {step === 'adding' && (
+              <WaitSteps
+                at={1}
+                steps={[{label: 'Allowed'}, {label: 'Saving to the family copy in Google Drive', note: 'Takes a few seconds. Keep Potli open.'}, {label: 'The new phone opens'}]}
+              />
             )}
             {problem && <Banner status="error" title={problem} />}
-            <Button label="Allow" variant="primary" size="lg" width="100%" isLoading={step === 'adding'} onClick={() => void approve()} />
-            <Button label="This is not that phone" variant="destructive" size="lg" width="100%" isDisabled={step === 'adding'} onClick={() => setStep('refused')} />
+            {step === 'allow' && (
+              <VStack gap={3}>
+                <Button label="Allow" variant="primary" size="lg" width="100%" onClick={() => void approve()} />
+                <Button label="Cancel, don't add it" size="lg" width="100%" onClick={() => setStep('refused')} />
+                <Text color="secondary" justify="center">
+                  Only allow a phone you can see beside you.
+                </Text>
+              </VStack>
+            )}
           </VStack>
-        </Card>
+        </Dialog>
       )}
 
       {step === 'refused' && (

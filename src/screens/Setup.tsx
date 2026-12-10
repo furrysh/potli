@@ -5,12 +5,14 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {goToGoogle, takeArrival, type GoogleAccess} from '../google/auth';
 import {googleReady} from '../google/config';
 import {Drive, familyRemote, type DriveFiles} from '../google/drive';
-import {readInviteCode, sendJoinRequest, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
+import {hasJoinRequest, readInviteCode, sendJoinRequest, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
 import type {Remote} from '../sync/remote';
 import type {FamilyFile} from '../sync/engine';
 import type {PendingJoin} from '../vault/vault';
 import type {DeviceEntry} from '../logic/types';
 import {DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
+import {deviceModel, phoneName} from '../app/deviceModel';
+import {WaitSteps} from '../components/WaitSteps';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -20,7 +22,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, DevicePhoneMobileIcon, ArrowRightIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
@@ -30,14 +32,6 @@ import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
-
-/** What kind of device this is, for its name in the family's list ("Nikka's phone"). */
-function deviceKind(): string {
-  const ua = navigator.userAgent;
-  if (/iPad|Tablet/i.test(ua)) return 'tablet';
-  if (/Android|iPhone|Mobile/i.test(ua)) return 'phone';
-  return 'computer';
-}
 
 type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint';
 
@@ -71,6 +65,9 @@ export function Setup() {
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
   const [deviceName, setDeviceName] = useState('');
+  // The phone's model where the browser tells it, so the family can tell phones apart.
+  const [model, setModel] = useState('phone');
+  useEffect(() => void deviceModel().then(setModel), []);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [isBusy, setBusy] = useState(false);
@@ -113,7 +110,7 @@ export function Setup() {
       const docs = inv.files.slice(1).filter(id => access.picked.includes(id));
       const files: DriveFiles = {folder: '', main: inv.files[0], ...(docs.length ? {docs} : {})};
       const remote = familyRemote(new Drive(access.token), files)!;
-      const pending = v.vault!.prepareJoin({memberName: who, deviceName: phone || `${who}'s ${deviceKind()}`});
+      const pending = v.vault!.prepareJoin({memberName: who, deviceName: phone || phoneName(who, await deviceModel())});
       await sendJoinRequest(remote, inv, pending.request);
       setJoin({pending, invite: inv, remote, files, access});
       setStep('join-password');
@@ -141,6 +138,7 @@ export function Setup() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [slowApproval, setSlowApproval] = useState(false);
   // Waits for the family phone to approve this one.
   useEffect(() => {
     if (step !== 'join-password' || !join || approved) return;
@@ -152,15 +150,20 @@ export function Setup() {
         const sealed = fam?.sealedKeys[join.pending.request.deviceId];
         if (alive && fam && sealed && fam.deviceLog.some(e => e.deviceId === join.pending.request.deviceId)) {
           setApproved({log: fam.deviceLog, sealedFamilyKey: sealed});
+          return;
         }
+        // Another phone writing at the same moment can knock the request out: send it again.
+        if (alive && !(await hasJoinRequest(join.remote, join.pending.request.deviceId))) await sendJoinRequest(join.remote, join.invite, join.pending.request);
       } catch {
         /* try again on the next tick */
       }
     };
     const t = setInterval(tick, 2500);
+    const slow = setTimeout(() => alive && setSlowApproval(true), 60_000);
     return () => {
       alive = false;
       clearInterval(t);
+      clearTimeout(slow);
     };
   }, [step, join, approved]);
 
@@ -196,7 +199,7 @@ export function Setup() {
     if (passwordProblem(pw) || cleanPassword(pw) !== cleanPassword(pw2)) return;
     setBusy(true);
     try {
-      await v.createFamily({name, relation, deviceName: deviceName.trim() || `${name.trim()}'s phone`, password: pw, family: {name: familyName, photo: familyPhoto}});
+      await v.createFamily({name, relation, deviceName: deviceName.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto}});
       setPw('');
       setPw2('');
       setStep('fingerprint');
@@ -307,6 +310,7 @@ export function Setup() {
               />
             )}
             <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
+            <TextInput label="Name of this phone" description="So the family can tell your phones apart." placeholder={phoneName(name.trim() || 'Mom', model)} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
             {problem && <Banner status="error" title={problem} />}
           </>
         )}
@@ -330,11 +334,17 @@ export function Setup() {
           />
         }
       >
-        {approved ? (
-          <Banner status="success" title="This phone was added to the family." />
-        ) : (
-          <Banner status="warning" icon={<Icon icon={DevicePhoneMobileIcon} />} title="Now press Allow on the family phone" description="While they press Allow, pick four simple words with spaces for your own phone." />
-        )}
+        <WaitSteps
+          at={approved ? 3 : 1}
+          steps={[
+            {label: 'Request sent to the family phone'},
+            {
+              label: 'Family phone presses Allow',
+              note: slowApproval ? 'Still waiting? Check the family phone still shows the code, then tap Allow there.' : 'This moves on by itself. Choose your password meanwhile.',
+            },
+            {label: 'This phone joins the family'},
+          ]}
+        />
         {SHOW_WORDS && join && !approved && (
           <HStack gap={2} wrap="wrap" hAlign="center">
             {wordsFor(join.invite, join.pending.request).map((w, i) => (
@@ -361,7 +371,7 @@ export function Setup() {
       >
         <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
         <TextInput label="You are the family's…" placeholder="Mother" value={relation} onChange={setRelation} size="lg" isOptional />
-        <TextInput label="Name of this phone" placeholder={name.trim() ? `${name.trim()}'s phone` : 'Mom’s phone'} value={deviceName} onChange={setDeviceName} size="lg" isOptional />
+        <TextInput label="Name of this phone" placeholder={phoneName(name.trim() || 'Mom', model)} description="So the family can tell your phones apart." value={deviceName} onChange={setDeviceName} size="lg" isOptional />
         <Card padding={4}>
           <VStack gap={4}>
             <Heading level={2}>Your family</Heading>

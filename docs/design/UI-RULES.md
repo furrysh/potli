@@ -21,7 +21,9 @@ big text, big buttons, plain words, one obvious next step, nothing hidden behind
 1. **No text under 18 px.** This is Kshitij's rule and it holds everywhere, including badges, captions and helper text.
 2. **WCAG AA contrast** in light and dark. Every screen is checked in both.
 3. **Touch targets at least 48 px**, and 52–56 px for main buttons. Every action is a visible, labelled
-   button. Swipes are only shortcuts that duplicate a button.
+   button. Swipes are only shortcuts that duplicate a button. One exception, Kshitij's call (9 Dec): removing another
+   family phone starts with a swipe right, so it is not tapped by mistake; a grey line under the phones says how. The swipe only
+   asks: a dialog over the dimmed page (`RemovePhoneDialog` in `Family.tsx`) holds the visible Remove and Keep it buttons.
 4. **Back is always top-left and Lock is always top-right**, on every inner screen. `Screen` does this for you.
 5. **Plain words.** Write "Move to the Bin", not "Delete record". Write "Family copy in Google Drive", not "sync".
    Buttons say what happens. Never put real PINs or passwords in examples or tests.
@@ -58,6 +60,10 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
 | Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
 | Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
+| Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
+| A decision that must not be missed (allow a new phone) | `Dialog variant="fullscreen" purpose="required"`: icon, `Heading level={1}`, one primary button and a secondary Cancel at the bottom | Only for in-person approvals |
+| A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
+| Long lists that are not needed every visit (phones, Google accounts, history) | `Collapsible` with a `Heading level={2}` trigger and a grey line under it | Starts closed |
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
 
 ## 5. Type, spacing and shape (set in the theme, don't override)

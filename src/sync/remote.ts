@@ -6,6 +6,8 @@
 export interface Remote {
   read(name: FileName): Promise<string | null>;
   write(name: FileName, text: string): Promise<void>;
+  /** Several parts in one write, so no other phone's write can land between them. */
+  writeMany?(parts: Partial<Record<FileName, string>>): Promise<void>;
 }
 
 /** One entries part. */
@@ -37,8 +39,8 @@ export interface OneFile {
  * `seen` (when each phone last updated; shown in Family and phones) and `backups`
  * (the day's first copy number, for backup numbers). Neither holds secrets.
  */
-export type PartName = FileName | 'docs' | 'seen' | 'backups';
-const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups'];
+export type PartName = FileName | 'docs' | 'seen' | 'backups' | 'mirror';
+const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups', 'mirror'];
 
 export interface PackedFile {
   format: 'potli-copy/2';
@@ -105,12 +107,17 @@ export class PackedRemote implements Remote {
     return (await this.load(false)).parts[name] ?? null;
   }
   async write(name: PartName, text: string) {
+    await this.writeMany({[name]: text});
+  }
+  /** Reads the file, puts in these parts together, writes it, and reads again to be sure they all landed. */
+  async writeMany(parts: Partial<Record<PartName, string>>) {
+    const names = Object.keys(parts) as PartName[];
     for (let attempt = 0; attempt < 3; attempt++) {
       const p = await this.load(true);
-      p.parts[name] = text;
+      for (const n of names) p.parts[n] = parts[n];
       await this.file.write(JSON.stringify(p));
       const check = await this.load(true);
-      if (check.parts[name] === text) return;
+      if (names.every(n => check.parts[n] === parts[n])) return;
     }
     throw new Error('The family copy keeps changing');
   }

@@ -13,6 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {Divider} from '@astryxdesign/core/Divider';
 import {ArrowPathIcon, ChevronRightIcon, CloudIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
@@ -203,10 +204,77 @@ function BackupSection({count}: {count: number}) {
           {st.state !== 'working' && sync.backupNo && <Text size="lg">Backup no. {sync.backupNo}</Text>}
           {st.state !== 'working' && <Text color="secondary">{'lastSync' in st && st.lastSync ? `Last updated ${when(st.lastSync)}` : 'Not updated yet on this phone'}</Text>}
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
+          {st.state !== 'working' && sync.waitingDocs > 0 && <Banner status="info" title={`${sync.waitingDocs} ${sync.waitingDocs === 1 ? 'document is' : 'documents are'} waiting to go to Google Drive`} description="Press Sync now. Other family phones see it once it is there." />}
           <Button label="Sync now" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
+          <SecondBackup />
           <OldFiles />
         </>
       )}
+    </VStack>
+  );
+}
+
+/**
+ * A second copy of the family file in another member's Google Drive, so the
+ * family loses nothing if the first Google account is lost (Kshitij, 9 Dec).
+ */
+function SecondBackup() {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ok: boolean; text: string} | null>(null);
+  const [isAsking, setAsking] = useState(false);
+  const b = sync.backup;
+  const ownsMain = !!sync.files?.folder;
+
+  const start = async () => {
+    setBusy(true);
+    setMessage(null);
+    const r = await sync.keepBackup();
+    setBusy(false);
+    setMessage(
+      r === 'ok'
+        ? null
+        : r === 'same-account'
+          ? {ok: false, text: 'This Google account already holds the family copy. The second backup must be in another member’s Google account.'}
+          : {ok: false, text: 'Could not make the second backup. Check the internet and try again.'},
+    );
+  };
+
+  return (
+    <VStack gap={3}>
+      <Divider />
+      <VStack gap={3}>
+        <Heading level={3}>Second backup</Heading>
+        {b ? (
+          <Text>{`${sync.keepsBackup ? 'In your Google Drive, kept up to date from this phone' : `In ${b.by}’s Google Drive`}. Copied ${when(Date.parse(b.at))}. If the first Google account is ever lost, the family switches to it and nothing is lost.`}</Text>
+        ) : ownsMain ? (
+          <Text>The family copy is in your Google Drive. Ask another family member to open Settings on their phone and tap “Keep a second backup”, so losing one Google account loses nothing.</Text>
+        ) : (
+          <>
+            <Text>The family copy is in one Google account. Keep a second copy in your Google Drive, so losing one account loses nothing. It is locked the same way.</Text>
+            <Button label="Keep a second backup" size="lg" width="100%" icon={<Icon icon={CloudIcon} />} isLoading={isBusy} onClick={() => void start()} />
+          </>
+        )}
+        {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
+        {sync.mainLost && b && (
+          <>
+            <Banner status="error" title="The family copy in Google Drive cannot be reached." description={`If its Google account is lost or closed, switch to the second backup in ${sync.keepsBackup ? 'your' : `${b.by}’s`} Google Drive.`} />
+            <Button label="Switch to the second backup" variant="primary" size="lg" width="100%" onClick={() => setAsking(true)} />
+          </>
+        )}
+        <AlertDialog
+          isOpen={isAsking}
+          onOpenChange={setAsking}
+          title="Switch to the second backup?"
+          description="Only do this if the Google account with the family copy is lost or closed. Every family phone needs to switch too: Potli shows them the same button."
+          actionLabel="Switch"
+          cancelLabel="Not now"
+          onAction={() => {
+            setAsking(false);
+            void sync.switchToBackup().then(ok => ok && setMessage({ok: true, text: 'Switched. The second backup is now the family copy.'}));
+          }}
+        />
+      </VStack>
     </VStack>
   );
 }

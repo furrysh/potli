@@ -46,6 +46,30 @@ export async function sendDocs(store: ShelfStore, shelves: string[], session: Se
   return sent;
 }
 
+/**
+ * Documents this phone keeps that the family file lacks (another phone's write
+ * landed over them at the same moment) go back on the list to send.
+ */
+export async function resendMissing(store: ShelfStore, shelves: string[], session: Session): Promise<number> {
+  if (!shelves.length) return 0;
+  const gone = new Set(await session.droppedDocs());
+  const ids = (await session.keptDocIds()).filter(id => !gone.has(id));
+  if (!ids.length) return 0;
+  const files = new Map<number, ShelfFile>();
+  let again = 0;
+  for (const id of ids) {
+    const s = shelfOf(id, shelves.length);
+    if (!files.has(s)) files.set(s, readShelf(await store.read(shelves[s])));
+    if (files.get(s)!.docs[id]) continue;
+    const sealed = await session.keptDoc(id);
+    if (sealed) {
+      await session.keepDoc(id, sealed, true);
+      again++;
+    }
+  }
+  return again;
+}
+
 /** Fetches one document's locked pages from its file. */
 export async function fetchDoc(store: ShelfStore, shelves: string[], id: string): Promise<Sealed | null> {
   if (!shelves.length) return null;

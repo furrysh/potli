@@ -2,6 +2,8 @@ import {PackedRemote, type FileName, type Remote} from '../sync/remote';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+/** Bigger writes use a resumable upload (Google's simple upload stops at 5 MB). */
+export const SIMPLE_UPLOAD_MAX = 4_500_000;
 
 export class DriveError extends Error {
   status: number;
@@ -63,14 +65,40 @@ export class Drive {
     }
   }
 
-  /** Writes the file; returns Drive's new version number for it (when Drive says). */
+  /**
+   * Writes the file; returns Drive's new version number for it (when Drive says).
+   * Google takes at most 5 MB in one simple upload, and the family file grows with
+   * its documents, so a bigger file goes up as a resumable upload (two requests).
+   */
   async update(fileId: string, text: string): Promise<string> {
-    const res = await this.call(`${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    const id = encodeURIComponent(fileId);
+    let res: Response;
+    if (new Blob([text]).size <= SIMPLE_UPLOAD_MAX) {
+      res = await this.call(`${UPLOAD}/files/${id}?uploadType=media&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    } else {
+      const start = await this.call(`${UPLOAD}/files/${id}?uploadType=resumable&fields=id,version`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream'}, body: '{}'});
+      const session = start.headers.get('Location');
+      if (!session || !session.startsWith(`${UPLOAD}/files/`)) throw new DriveError(0, 'Google Drive gave no upload address');
+      res = await this.call(session, {method: 'PUT', headers: {'Content-Type': 'application/octet-stream'}, body: text});
+    }
     try {
       return String(((await res.json()) as {version?: string | number}).version ?? '');
     } catch {
       return '';
     }
+  }
+
+  /**
+   * Drive keeps old versions of a file (up to 100, for 30 days) and they count
+   * against the owner's storage. The family file is rewritten often and carries
+   * the documents, so Potli deletes all but the newest `keep` versions.
+   */
+  async pruneVersions(fileId: string, keep = 2): Promise<number> {
+    const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}/revisions?fields=revisions(id)&pageSize=200`);
+    const all = ((await res.json()) as {revisions?: {id: string}[]}).revisions ?? [];
+    const old = all.slice(0, Math.max(0, all.length - keep));
+    for (const r of old) await this.call(`${API}/files/${encodeURIComponent(fileId)}/revisions/${encodeURIComponent(r.id)}`, {method: 'DELETE'}).catch(() => undefined);
+    return old.length;
   }
 
   /** Drive's version number for a file: goes up on every change (a tiny call, no download). */
@@ -283,6 +311,8 @@ export function oneFile(drive: Drive, id: string): PackedRemote {
       const kept = copies.get(id);
       if (version && kept?.version === version) return kept.text;
       const text = await drive.read(id);
+      // The family file is made with empty text, so missing means gone (deleted, or its Google account closed).
+      if (text === null) throw new DriveError(404, 'The family file is gone');
       if (version) copies.set(id, {version, text});
       return text;
     },
@@ -322,6 +352,11 @@ export function docStore(drive: Drive, ids: DriveFiles) {
 export function folderName(family?: string): string {
   const n = (family ?? '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(0, 40);
   return n ? `Potli – ${n} (locked)` : 'Potli family copy (locked)';
+}
+
+/** The second backup's folder, in another member's Drive. */
+export function backupFolderName(family?: string): string {
+  return folderName(family).replace(/ \(locked\)$/, ' (second backup, locked)');
 }
 
 export async function createFamilyFiles(drive: Drive, family?: string): Promise<DriveFiles> {
