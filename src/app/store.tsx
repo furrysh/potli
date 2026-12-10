@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {canChange} from '../logic/permissions';
+import {hasTwin} from '../logic/duplicates';
 import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {Session} from '../vault/vault';
@@ -13,6 +14,8 @@ import {clearFamily, setFamily} from './family';
 interface Store {
   me: string;
   members: Member[];
+  /** Everyone ever in the family, including people who left (for names on old entries). */
+  allMembers: Member[];
   /** The family's name and photo, if someone has set them. */
   profile: FamilyProfile | null;
   items: Item[];
@@ -27,6 +30,7 @@ interface Store {
   addItem(item: Item): Promise<boolean>;
   moveToBin(id: string): void;
   restore(id: string): void;
+  /** Saves who is in the family (people who left are kept, see Member.leftAt). */
   saveMembers(members: Member[]): Promise<boolean>;
   saveProfile(p: FamilyProfile): Promise<boolean>;
   dismissNotice(n: string): void;
@@ -38,7 +42,9 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({session, children}: {session: Session; children: ReactNode}) {
   const [items, setItems] = useState<Item[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
+  // Everyone ever in the family (names for old entries); `members` below is who is in it now.
+  const [allMembers, setAllMembers] = useState<Member[]>([]);
+  const members = useMemo(() => allMembers.filter(m => !m.leftAt), [allMembers]);
   const [profile, setProfile] = useState<FamilyProfile | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [isLoaded, setLoaded] = useState(false);
@@ -48,7 +54,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
   const reload = useCallback(async () => {
     const r = await session.load();
     setFamily(me, r.members);
-    setMembers(r.members);
+    setAllMembers(r.members);
     setProfile(r.profile);
     setItems(r.items);
     setLoaded(true);
@@ -82,24 +88,26 @@ export function StoreProvider({session, children}: {session: Session; children: 
     (id: string, inBin: boolean) => {
       const item = itemsNow.current.find(x => x.id === id);
       // Only the owner (or a caretaker) may delete or bring back: the screens hide the button, and the vault refuses too.
-      if (item && canChange(item, me)) void saveItem({...item, inBin});
+      if (item && (canChange(item, me) || (inBin && hasTwin(item, itemsNow.current)))) void saveItem({...item, inBin});
     },
     [me, saveItem],
   );
 
   const saveMembers = useCallback(
-    async (ms: Member[]) => {
+    async (given: Member[]) => {
+      // People who left stay in the saved list (names for their entries) unless given back.
+      const ms = [...given, ...allMembers.filter(m => m.leftAt && !given.some(g => g.id === m.id))];
       try {
         await session.saveMembers(ms);
         setFamily(me, ms);
-        setMembers(ms);
+        setAllMembers(ms);
         return true;
       } catch {
         note('Potli could not save the family list. Please try again.');
         return false;
       }
     },
-    [session, me, note],
+    [session, me, note, allMembers],
   );
 
   const saveProfile = useCallback(
@@ -120,6 +128,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
     () => ({
       me,
       members,
+      allMembers,
       profile,
       items,
       devices: [...session.devices.values()],
@@ -136,7 +145,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
       dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
       reload,
     }),
-    [me, members, profile, items, session, notices, saveItem, setBin, saveMembers, saveProfile, reload],
+    [me, members, allMembers, profile, items, session, notices, saveItem, setBin, saveMembers, saveProfile, reload],
   );
   // Render nothing until the family list is known, so names are never wrong.
   return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;

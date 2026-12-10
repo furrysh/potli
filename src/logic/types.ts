@@ -102,4 +102,9 @@ export interface Member {
   relation: string;
   /** Managed profile: no phone and no password; a caretaker looks after it. */
   caretakerId?: string;
+  /**
+   * Taken off the family list (all their phones removed). Kept so their entries
+   * still show their name; the same name joining again brings them back.
+   */
+  leftAt?: string;
 }

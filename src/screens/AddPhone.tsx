@@ -1,3 +1,5 @@
+import {nearName, sameName} from '../logic/names';
+import type {Member} from '../logic/types';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {FamilyBadge} from '../components/FamilyBadge';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -55,7 +57,7 @@ export function joinLink(code: string): string {
 export function AddPhone() {
   const nav = useNav();
   const v = useVault();
-  const {me, members, devices, saveMembers, profile} = useStore();
+  const {me, members, allMembers, devices, saveMembers, profile} = useStore();
   const sync = useSync();
   const draft = useDraft();
   // Potli locked while the code was showing: carry on with the same code, so the
@@ -90,11 +92,12 @@ export function AddPhone() {
     return () => clearInterval(t);
   }, [step]);
   const words = invite && request ? wordsFor(invite, request) : [];
-  // The name the new phone gave: the family member with that name, or someone new.
-  const match = useMemo(() => {
-    const n = request?.memberName.trim().toLowerCase();
-    return n ? (members.find(m => m.name.trim().toLowerCase() === n) ?? null) : null;
-  }, [request, members]);
+  // The name the new phone gave: the family member with that name (someone who left
+  // included: they come back with their entries), a likely typo of a name, or someone new.
+  const exact = useMemo(() => (request ? sameName(request.memberName, allMembers) : null), [request, allMembers]);
+  const near = useMemo(() => (request && !exact ? nearName(request.memberName, allMembers) : null), [request, exact, allMembers]);
+  const [isNearThem, setNearThem] = useState(true);
+  const match = exact ?? (near && isNearThem ? near : null);
 
   const start = async (tapped = false) => {
     setProblem(null);
@@ -153,17 +156,23 @@ export function AddPhone() {
     };
   }, [step, invite, isExpired, sync, devices]);
 
-  const approve = async () => {
+  const approve = async (person: Member | null = match) => {
     if (!request || !v.session) return;
     setStep('adding');
     setProblem(null);
     try {
-      let id = match?.id ?? null;
+      let id = person?.id ?? null;
       if (!id) {
         id = newMemberId();
         if (!(await saveMembers([...members, {id, name: request.memberName.trim(), relation: ''}]))) throw new Error('members');
+      } else if (person?.leftAt) {
+        // Back in the family, with their entries.
+        const {leftAt: _gone, ...back} = person;
+        if (!(await saveMembers([...members, back]))) throw new Error('members');
       }
       const {sealedFamilyKey} = await v.session.approveDevice(request, id);
+      // The same phone coming back (erased, or Potli deleted and installed again): its old entry goes.
+      for (const d of replacedFor(person)) await v.session.removeDevice(d.deviceId).catch(() => undefined);
       const res = await sync.syncNow(false, {[request.deviceId]: sealedFamilyKey});
       if (!res?.ok) throw new Error('sync');
       setStep('done');
@@ -181,8 +190,12 @@ export function AddPhone() {
       </Screen>
     );
 
-  const who = request ? (match?.id === me ? 'you' : request.memberName.trim()) : '';
-  const allowTitle = `Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`;
+  const who = request ? (match?.id === me ? 'you' : (match?.name ?? request.memberName.trim())) : '';
+  // Same person, same kind of phone, already on the list: it is this phone from before (erased, or Potli installed again).
+  const replacedFor = (person: Member | null) =>
+    request && person ? devices.filter(d => d.memberId === person.id && d.deviceName === request.deviceName && d.deviceId !== request.deviceId && d.deviceId !== v.session?.identity.deviceId) : [];
+  const replaced = replacedFor(match);
+  const allowTitle = near && !exact ? 'Allow this phone?' : `Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`;
   return (
     <Screen title="Add a phone">
       {step === 'start' &&
@@ -243,9 +256,24 @@ export function AddPhone() {
                 {allowTitle}
               </Heading>
               <Text justify="center">{`“${request.deviceName}” scanned your code and wants to join${profile?.name ? ` ${profile.name}` : ' the family'}.`}</Text>
-              <Text color="secondary" justify="center">
-                {match ? `${match.name} is already in the family: this becomes their phone.` : `${request.memberName.trim()} will be added to the family.`}
-              </Text>
+              {near && step === 'allow' ? (
+                <Text color="secondary" justify="center">
+                  {`The name typed was “${request.memberName.trim()}”. Is this ${near.name}${near.leftAt ? ', who was in the family before' : ''}?`}
+                </Text>
+              ) : (
+                <Text color="secondary" justify="center">
+                  {match
+                    ? match.leftAt
+                      ? `${match.name} was in the family before: they come back, with their entries.`
+                      : `${match.name} is already in the family: this becomes their phone.`
+                    : `${request.memberName.trim()} will be added to the family.`}
+                </Text>
+              )}
+              {replaced.length > 0 && (
+                <Text color="secondary" justify="center">
+                  {`It replaces the old “${request.deviceName}” on the list, which no longer has Potli.`}
+                </Text>
+              )}
             </VStack>
             {SHOW_WORDS && (
               <HStack gap={2} wrap="wrap" hAlign="center">
@@ -263,7 +291,14 @@ export function AddPhone() {
             {problem && <Banner status="error" title={problem} />}
             {step === 'allow' && (
               <VStack gap={3}>
-                <Button label="Allow" variant="primary" size="lg" width="100%" onClick={() => void approve()} />
+                {near ? (
+                  <>
+                    <Button label={`Allow, it is ${near.name}`} variant="primary" size="lg" width="100%" onClick={() => { setNearThem(true); void approve(near); }} />
+                    <Button label={`Allow as someone new: ${request.memberName.trim()}`} size="lg" width="100%" onClick={() => { setNearThem(false); void approve(null); }} />
+                  </>
+                ) : (
+                  <Button label="Allow" variant="primary" size="lg" width="100%" onClick={() => void approve()} />
+                )}
                 <Button label="Cancel, don't add it" size="lg" width="100%" onClick={() => setStep('refused')} />
                 <Text color="secondary" justify="center">
                   Only allow a phone you can see beside you.

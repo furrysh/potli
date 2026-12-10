@@ -69,6 +69,21 @@ export function Setup() {
   // The phone's model where the browser tells it, so the family can tell phones apart.
   const [model, setModel] = useState('phone');
   useEffect(() => void deviceModel().then(setModel), []);
+  // The phone's name, filled in as "Rashmi's iPhone" until the person changes it (Kshitij, 10 Dec: wanted back).
+  const [isPhoneNamed, setPhoneNamed] = useState(false);
+  const phone = isPhoneNamed ? deviceName : phoneName(name, model);
+  const phoneInput = (
+    <TextInput
+      label="Name of this phone"
+      description="So the family can tell your phones apart. Change it if you like."
+      value={phone}
+      onChange={v => {
+        setPhoneNamed(true);
+        setDeviceName(v);
+      }}
+      size="lg"
+    />
+  );
   const [pw, setPw] = useState('');
   const [isBusy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -98,7 +113,7 @@ export function Setup() {
     const bad = checkInvite(invite);
     if (bad) return setProblem(bad);
     setBusy(true);
-    goToGoogle({kind: 'join', code: code.trim(), name: name.trim(), deviceName: deviceName.trim()}, invite!.files);
+    goToGoogle({kind: 'join', code: code.trim(), name: name.trim(), deviceName: phone.trim()}, invite!.files);
   };
 
   const continueJoin = async (inv: Invite, access: GoogleAccess, who: string, phone: string) => {
@@ -130,7 +145,10 @@ export function Setup() {
     setName(who);
     setDeviceName(phone);
     const inv = readInviteCode(c);
-    if ('failed' in a.result) return setProblem(a.result.failed === 'cancelled' ? 'Google sign-in was closed. Try again.' : 'Google sign-in did not work. Try again.');
+    if ('failed' in a.result) {
+      const iphone = platform() === 'iphone' ? ' On iPhone, first do the setting below.' : '';
+      return setProblem(a.result.failed === 'cancelled' ? `Google sign-in was closed. Try again.${iphone}` : `Google sign-in did not work. Try again.${iphone}`);
+    }
     const bad = checkInvite(inv);
     if (bad) return setProblem(bad);
     void continueJoin(inv!, a.result, who, phone);
@@ -213,7 +231,7 @@ export function Setup() {
     if (passwordProblem(pw)) return;
     setBusy(true);
     try {
-      await v.createFamily({name, relation, deviceName: deviceName.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto}});
+      await v.createFamily({name, relation, deviceName: phone.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto}});
       setPw('');
       setStep('fingerprint');
     } catch {
@@ -332,6 +350,8 @@ export function Setup() {
               </Card>
             )}
             <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
+            {phoneInput}
+            {invite && platform() === 'iphone' && <IphonePickerSetting />}
             {problem && <Banner status="error" title={problem} />}
           </>
         )}
@@ -402,6 +422,7 @@ export function Setup() {
         footer={<Button label="Next" variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
       >
         <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
+        {phoneInput}
         <TextInput label="You are the family's…" value={relation} onChange={setRelation} size="lg" isOptional />
         <Card padding={4}>
           <VStack gap={4}>
@@ -462,5 +483,27 @@ export function Setup() {
       </VStack>
       {problem && <Banner status="info" title={problem} />}
     </SetupFrame>
+  );
+}
+
+/**
+ * Google's file picker needs cookies from Google inside Potli's page, which an
+ * iPhone blocks by default (Safari "Prevent Cross-Site Tracking"). Without them
+ * the picker stops and asks to allow cookies (Kshitij's mother, 10 Dec). The
+ * picker is used once, when joining; syncing afterwards does not need it.
+ */
+function IphonePickerSetting() {
+  return (
+    <Card padding={4}>
+      <VStack gap={3}>
+        <Heading level={2}>On iPhone: one setting first</Heading>
+        <Text>Google needs it to show the family file. It is needed for joining only.</Text>
+        <Text>1. Open the Settings app.</Text>
+        <Text>2. Tap Apps, then Safari. (On older iPhones, tap Safari.)</Text>
+        <Text>3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.</Text>
+        <Text>4. Come back here and press Continue with Google.</Text>
+        <Text color="secondary">Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.</Text>
+      </VStack>
+    </Card>
   );
 }

@@ -52,6 +52,12 @@ export class IndexedKV implements KV {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     const db = await req(r);
+    // Potli erased in another window (a browser tab beside the installed app): let go at once,
+    // so the erase is not held up, and start again from what is left.
+    db.onversionchange = () => {
+      db.close();
+      if (typeof location !== 'undefined') location.reload();
+    };
     // Ask the browser not to clear Potli's storage when space runs low.
     void navigator.storage?.persist?.().catch(() => undefined);
     return new IndexedKV(db);
@@ -74,7 +80,17 @@ export class IndexedKV implements KV {
     return all.filter(k => typeof k === 'string' && k.startsWith(prefix));
   }
   async destroy() {
+    // Empty it first: if another window holds the database open, the delete waits, but nothing is left in it.
+    try {
+      await req(this.store('readwrite').clear());
+    } catch {
+      /* already closed (erased once before) */
+    }
     this.db.close();
-    await req(indexedDB.deleteDatabase(DB)).catch(() => undefined);
+    await new Promise<void>(done => {
+      const d = indexedDB.deleteDatabase(DB);
+      d.onsuccess = d.onerror = () => done();
+      d.onblocked = () => setTimeout(done, 1500);
+    });
   }
 }

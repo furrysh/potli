@@ -286,6 +286,16 @@ function SecondBackup() {
 /** Erase: kept apart, in red, and asks the person to type ERASE so it never happens by a slip. */
 function EraseSection() {
   const v = useVault();
+  const sync = useSync();
+  const [isErasing, setErasing] = useState(false);
+  // First a signed note so the other phones take this one off the family's list, then erase.
+  const eraseNow = async () => {
+    setErasing(true);
+    // Send anything not yet in the family copy (a delete just made, say), then leave.
+    await Promise.race([sync.syncNow(false).catch(() => null), new Promise(r => setTimeout(r, 15_000))]);
+    await sync.leave().catch(() => undefined);
+    await v.erase();
+  };
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const ready = typed.trim().toUpperCase() === 'ERASE';
@@ -293,13 +303,13 @@ function EraseSection() {
     <Card padding={4}>
       <VStack gap={3}>
         <Heading level={2}>Erase Potli from this phone</Heading>
-        <Text color="secondary">Removes everything Potli keeps on this phone, for good. The family's backup in Google Drive stays, and a family member can add this phone again.</Text>
+        <Text color="secondary">Removes everything Potli keeps on this phone, for good, and takes this phone off the family's list. The family's backup in Google Drive stays, and a family member can add this phone again.</Text>
         {!open ? (
           <Button label="Erase Potli from this phone…" variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
         ) : (
           <>
             <TextInput label="To be sure, type ERASE" value={typed} onChange={setTyped} size="lg" hasAutoFocus />
-            <Button label="Erase everything now" variant="destructive" size="lg" width="100%" isDisabled={!ready} onClick={() => void v.erase()} />
+            <Button label="Erase everything now" variant="destructive" size="lg" width="100%" isDisabled={!ready} isLoading={isErasing} onClick={() => void eraseNow()} />
             <Button label="Cancel, keep Potli" size="lg" width="100%" onClick={() => { setOpen(false); setTyped(''); }} />
           </>
         )}

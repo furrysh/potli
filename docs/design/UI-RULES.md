@@ -54,7 +54,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Adding from a list page | Every kind's page starts with its own primary Add button ("Add an insurance policy"), opening Add something with only that kind's choices; a grey line says where scans go | People look for Add where the things are (Kshitij, 10 Dec) |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
 | Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
-| Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |
+| Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE; Erase leaves a signed note so the other phones take this phone off the list (src/sync/leaving.ts), and a phone that joins again replaces its old entry on Allow |
 | Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
 | Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
 | Undo after a delete | `useDeleteWithUndo` (toast with Undo) | |

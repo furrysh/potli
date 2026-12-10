@@ -16,9 +16,20 @@ export const canChange = canDelete;
  * someone else) must be made by the owner or caretaker of the version before.
  */
 export function changeAllowed(
-  before: {ownerId: string; caretakerId?: string} | undefined,
-  after: {ownerId: string; caretakerId?: string},
+  before: {ownerId: string; caretakerId?: string; inBin?: boolean} | undefined,
+  after: {ownerId: string; caretakerId?: string; inBin?: boolean},
   authorMember: string,
+  hasTwin = false,
 ): boolean {
-  return before ? canChange(before, authorMember) : canChange(after, authorMember);
+  if (before ? canChange(before, authorMember) : canChange(after, authorMember)) return true;
+  // An entry saved twice (Kshitij, 10 Dec: his mother's UPI twice, her phone since erased):
+  // any family member may move the extra copy to the bin, and only that, while the
+  // other copy stays. `hasTwin` says an identical entry of the same owner is still out.
+  return !!before && hasTwin && !before.inBin && after.inBin === true && sameButBin(before, after);
+}
+
+/** The two versions differ only in being in the bin. */
+function sameButBin(a: object, b: object): boolean {
+  const plain = (o: object) => JSON.stringify(Object.entries({...o, inBin: undefined}).filter(e => e[1] !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return plain(a) === plain(b);
 }

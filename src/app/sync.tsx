@@ -12,6 +12,7 @@ import {moveToOneFile} from '../sync/move';
 import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
 import type {Session, Vault} from '../vault/vault';
+import {readLeaving, leaveNote, leaveNoteValid, type LeaveNote} from '../sync/leaving';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
 const LAST_SYNC_KEY = 'lastSync';
@@ -166,6 +167,8 @@ interface SyncApi {
   seen: Record<string, string>;
   /** Takes a phone out of the family and updates the family copy. */
   removePhone(deviceId: string): Promise<boolean>;
+  /** Erase from Settings: leaves a signed note so the other phones take this one off the list. */
+  leave(): Promise<void>;
   /** The family's second backup in another member's Google Drive, if someone keeps one. */
   backup: MirrorInfo | null;
   /** This phone's Google account keeps the second backup. */
@@ -246,15 +249,38 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
    * so Family and phones can show a phone that went quiet. Once every phone of the
    * family uses the one file, the phone that made the folder clears out the old files.
    */
+  const syncNowRef = useRef<((interactive: boolean) => Promise<unknown>) | null>(null);
   const noteSeen = useCallback(
     async (drive: Drive, f: DriveFiles, at: number) => {
       const file = oneFile(drive, f.main!);
-      const map = readSeen(await file.read('seen'));
+      const text = await file.read('seen');
+      const map = readSeen(text);
+      let leaving = readLeaving(text);
+      // A phone erased from its own Settings left a signed note: take it off the list for it.
+      let removed = false;
+      for (const n of leaving) {
+        const d = session.devices.get(n.deviceId);
+        if (d && n.deviceId !== session.identity.deviceId && leaveNoteValid(n, d.signPublicKey)) {
+          await session.removeDevice(n.deviceId).catch(() => undefined);
+          removed = true;
+          // Their last phone: their name leaves the list too (kept for their entries' names).
+          const {members} = await session.load();
+          const who = members.find(m => m.id === d.memberId);
+          if (who && !who.leftAt && !who.caretakerId && who.id !== session.memberId && ![...session.devices.values()].some(x => x.memberId === who.id))
+            await session.saveMembers(members.map(m => (m.id === who.id ? {...m, leftAt: new Date().toISOString()} : m.caretakerId === who.id ? {...m, caretakerId: session.memberId} : m))).catch(() => undefined);
+        }
+      }
+      const before = leaving.length;
+      leaving = leaving.filter(n => session.devices.has(n.deviceId));
       for (const id of Object.keys(map)) if (!session.devices.has(id)) delete map[id];
       const mine = map[session.identity.deviceId];
-      if (!mine || at - Date.parse(mine) > SEEN_EVERY_MS) {
+      if (!mine || at - Date.parse(mine) > SEEN_EVERY_MS || leaving.length !== before) {
         map[session.identity.deviceId] = new Date(at).toISOString();
-        await file.write('seen', JSON.stringify(map));
+        await file.write('seen', JSON.stringify(leaving.length ? {...map, leaving} : map));
+      }
+      if (removed) {
+        onChanged();
+        setTimeout(() => void syncNowRef.current?.(false), 500);
       }
       setSeen(map);
       // Tidy Drive once an hour, so nothing needs a button: old files in the family folder once
@@ -273,7 +299,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         }
       }
     },
-    [session, vault],
+    [session, vault, onChanged],
   );
 
   const myName = useCallback(async () => (await session.load()).members.find(m => m.id === session.memberId)?.name ?? session.deviceName, [session]);
@@ -424,6 +450,22 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     },
     [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror],
   );
+  useEffect(() => {
+    syncNowRef.current = syncNow;
+  }, [syncNow]);
+
+  const leave = useCallback(async () => {
+    if (!files?.main || !tokenValid()) return;
+    const file = oneFile(new Drive(access!.token), files.main);
+    const work = (async () => {
+      const text = await file.read('seen');
+      const note: LeaveNote = leaveNote(session.identity.deviceId, Date.now(), b => session.signAsDevice(b));
+      const others = readLeaving(text).filter(n => n.deviceId !== note.deviceId);
+      await file.write('seen', JSON.stringify({...readSeen(text), leaving: [...others, note]}));
+    })();
+    // Never hold up Erase for long: with no signal, the phone is taken off when it joins again.
+    await Promise.race([work.catch(() => undefined), new Promise(r => setTimeout(r, 12_000))]);
+  }, [files, session]);
 
   const connect = useCallback(async () => {
     const token = await driveToken(true, {kind: 'connect'});
@@ -677,7 +719,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [files, backup, kept, vault, saveFiles]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

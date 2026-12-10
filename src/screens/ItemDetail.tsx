@@ -20,7 +20,7 @@ import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {Documents} from '../components/Documents';
 import type {ItemType} from '../logic/types';
-import {isSame} from '../logic/duplicates';
+import {hasTwin, isSame} from '../logic/duplicates';
 
 /** Papers belong with accounts, policies, deposits, loans and documents, not with PINs or passwords. */
 const DOC_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
@@ -35,6 +35,8 @@ export function ItemDetail({id}: {id: string}) {
   const name = itemName(item);
   // The same thing saved again: point to the other copy, so one can be deleted.
   const other = item.inBin ? undefined : items.find(i => i.id !== item.id && !i.inBin && isSame(item, i));
+  // Anyone may delete a copy saved twice; the other one stays (Kshitij, 10 Dec).
+  const mayDelete = canDelete(item, ME) || hasTwin(item, items);
   const noNominee = item.facts.some(([k, v]) => k === 'Nominee' && v === 'Not added');
 
   return (
@@ -47,7 +49,7 @@ export function ItemDetail({id}: {id: string}) {
         <Banner
           status="warning"
           title="This is saved twice"
-          description={canDelete(item, ME) ? 'Check which one is right, then delete the other one with Delete below.' : `Only ${memberName(item.ownerId)} can delete the extra one.`}
+          description={canDelete(item, ME) ? 'Check which one is right, then delete the other one with Delete below.' : hasTwin(item, items) ? 'Anyone in the family can delete a copy saved twice. Delete this one with Delete below, and the other one stays.' : `Only ${memberName(item.ownerId)} can delete the extra one.`}
           endContent={<Button label="Open the other one" onClick={() => nav.replace({name: 'item', id: other.id})} />}
         />
       )}
@@ -115,7 +117,7 @@ export function ItemDetail({id}: {id: string}) {
             Only {item.caretakerId ? `${memberName(item.ownerId)} or ${memberName(item.caretakerId)}` : memberName(item.ownerId)} can change or delete this.
           </Text>
         )}
-        {!item.inBin && canDelete(item, ME) && (
+        {!item.inBin && mayDelete && (
           <Button label="Delete" variant="destructive" size="lg" width="100%" icon={<Icon icon={TrashIcon} />} onClick={() => setConfirming(true)} />
         )}
       </VStack>

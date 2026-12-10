@@ -81,3 +81,12 @@ export function duplicateGroups(items: Item[]): Item[][] {
   }
   return groups;
 }
+
+/**
+ * Anyone in the family may move an entry to the bin when its owner saved the same
+ * thing twice and the other copy stays out (Kshitij, 10 Dec). The vault applies
+ * the same rule to every signed change (permissions.changeAllowed, hasTwin).
+ */
+export function hasTwin(item: Item, items: Item[]): boolean {
+  return !item.inBin && items.some(i => i.id !== item.id && !i.inBin && i.ownerId === item.ownerId && isSame(i, item));
+}
