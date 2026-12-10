@@ -13,6 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {Dialog} from '@astryxdesign/core/Dialog';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, TrashIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
@@ -66,16 +67,22 @@ export function Family() {
 
   // Swipe a phone's row to the right to remove it: the only way, kept out of sight on purpose (Kshitij, 9 Dec).
   // This phone's own row never gets the swipe.
+  // A new id closes a row left open after the question is answered.
+  const [swipeRound, setSwipeRound] = useState(0);
   const swipe = useMemo(
     () =>
       createSwipe({
-        leading: [{id: 'remove', label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.deviceId === itemKey) ?? null)}],
+        leading: [{id: `remove-${swipeRound}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.deviceId === itemKey) ?? null)}],
       }),
-    [devices],
+    [devices, swipeRound],
   );
+  const closeRemove = () => {
+    setRemoving(null);
+    setSwipeRound(n => n + 1);
+  };
 
   const removePhone = async (d: ActiveDevice) => {
-    setRemoving(null);
+    closeRemove();
     const ok = await sync.removePhone(d.deviceId);
     const left = devices.filter(x => x.memberId === d.memberId && x.deviceId !== d.deviceId).length;
     setRemoved(
@@ -207,17 +214,7 @@ export function Family() {
         </Collapsible>
       </Card>
 
-      {removing && (
-        <AlertDialog
-          isOpen
-          onOpenChange={o => !o && setRemoving(null)}
-          title={`Remove ${removing.deviceName}?`}
-          description="Use this if the phone is lost, sold, or Potli was deleted from it. It stops getting family updates, and if Potli is ever opened on it again, Potli erases itself there. To use Potli on it again, add it afresh."
-          actionLabel="Remove the phone"
-          cancelLabel="Keep it"
-          onAction={() => void removePhone(removing)}
-        />
-      )}
+      {removing && <RemovePhoneDialog phone={removing} owner={memberName(removing.memberId)} onRemove={() => void removePhone(removing)} onKeep={closeRemove} />}
     </Screen>
   );
 }
@@ -389,5 +386,31 @@ function GoogleAccounts() {
       )}
     </VStack>
     </Collapsible>
+  );
+}
+
+/**
+ * The conscious step after a swipe (Kshitij, 10 Dec): the swipe only asks, this
+ * screen decides. Astryx's Dialog dims the whole page behind it and moves in
+ * with the theme's dialog motion; it cannot be closed by a stray tap outside.
+ */
+function RemovePhoneDialog({phone, owner, onRemove, onKeep}: {phone: ActiveDevice; owner: string; onRemove(): void; onKeep(): void}) {
+  return (
+    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={`Remove ${phone.deviceName}?`}>
+      <VStack gap={4}>
+        <VStack gap={3} hAlign="center">
+          <Icon icon={TrashIcon} size="lg" color="error" />
+          <Heading level={2} justify="center">{`Remove ${phone.deviceName}?`}</Heading>
+          <Text justify="center">{`${owner}'s phone leaves the family. If Potli is opened on it again, it erases itself there.`}</Text>
+          <Text color="secondary" justify="center">
+            Use this if the phone is lost, sold, or Potli was deleted from it. To use Potli on it again, add it afresh.
+          </Text>
+        </VStack>
+        <VStack gap={3}>
+          <Button label="Remove the phone" variant="destructive" size="lg" width="100%" onClick={onRemove} />
+          <Button label="Keep it" size="lg" width="100%" onClick={onKeep} />
+        </VStack>
+      </VStack>
+    </Dialog>
   );
 }
