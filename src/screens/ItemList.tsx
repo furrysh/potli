@@ -8,7 +8,7 @@ import {Screen} from '../components/Screen';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav, type Category} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_ICON, CATEGORY_TITLE, CATEGORY_TONE, CATEGORY_TYPES, ItemRow, KindChip} from '../components/itemMeta';
+import {ADD_LABEL, CATEGORY_ICON, CATEGORY_TITLE, CATEGORY_TONE, CATEGORY_TYPES, ItemRow, KindChip} from '../components/itemMeta';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
@@ -16,13 +16,6 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {VStack} from '@astryxdesign/core/VStack';
 import {PlusCircleIcon} from '@heroicons/react/24/outline';
 
-/** The Add button on each kind's page: people look for Add where the things are (Kshitij, 10 Dec). */
-const ADD_LABEL: Record<Category, string> = {
-  pins: 'Add a card or UPI PIN',
-  logins: 'Add a website or app password',
-  money: 'Add a bank account, deposit or loan',
-  insurance: 'Add an insurance policy',
-};
 /** Where scanned papers go, said where people look for them. */
 const DOCS_HINT: Partial<Record<Category, string>> = {
   money: 'To keep a passbook, FD receipt or other paper: open it here, then tap Scan a paper.',

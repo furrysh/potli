@@ -55,7 +55,7 @@ export function Register() {
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
 
   return (
-    <Screen title="Family register" loadingKey="register">
+    <Screen title="Family Potli" loadingKey="register">
       <Text color="secondary">Everything each person has, in one list, including people without a phone. PINs and passwords stay hidden here.</Text>
       {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
 

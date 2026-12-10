@@ -13,13 +13,9 @@ import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Button} from '@astryxdesign/core/Button';
 import {Banner} from '@astryxdesign/core/Banner';
-import {List, ListItem} from '@astryxdesign/core/List';
+import {List} from '@astryxdesign/core/List';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {
-  BuildingLibraryIcon,
-  CreditCardIcon,
-  KeyIcon,
-  ShieldCheckIcon,
   BookOpenIcon,
   PlusCircleIcon,
   MagnifyingGlassIcon,
@@ -27,23 +23,15 @@ import {
   Cog6ToothIcon,
   ChevronRightIcon,
 } from '@heroicons/react/24/outline';
-import type {ComponentType, SVGProps} from 'react';
 import {Screen} from '../components/Screen';
 import {HomeSkeleton} from '../components/Loading';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
-import {useNav, type Category} from '../app/nav';
+import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
-import {CATEGORY_TITLE, CATEGORY_TONE, ItemRow, KindChip, categoryOf, searchItems} from '../components/itemMeta';
+import {ADD_LABEL, ItemRow, kindFor, searchItems} from '../components/itemMeta';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {Badge} from '@astryxdesign/core/Badge';
 import {Card} from '@astryxdesign/core/Card';
 
-const TILES: Array<{category: Category; icon: ComponentType<SVGProps<SVGSVGElement>>}> = [
-  {category: 'pins', icon: CreditCardIcon},
-  {category: 'logins', icon: KeyIcon},
-  {category: 'money', icon: BuildingLibraryIcon},
-  {category: 'insurance', icon: ShieldCheckIcon},
-];
 
 export function Home() {
   const nav = useNav();
@@ -54,7 +42,9 @@ export function Home() {
   const myName = memberName(ME);
   const [query, setQuery] = useState('');
   const results = searchItems(items, query);
-  const counts = Object.fromEntries(TILES.map(t => [t.category, items.filter(i => !i.inBin && categoryOf(i.type) === t.category).length])) as Record<Category, number>;
+  const total = items.filter(i => !i.inBin).length;
+  // Searching a kind ("insurance", "bank") also offers to add one of that kind.
+  const kind = kindFor(query);
 
   return (
     <Screen title="Potli" loadingKey="home" skeleton={<HomeSkeleton />}>
@@ -80,11 +70,9 @@ export function Home() {
               </VStack>
             </StackItem>
           </HStack>
-          <Text color="secondary">Everything the family keeps, tied up in one potli. Works without internet.</Text>
           <TextInput
-            label="Find a PIN or password"
-            isLabelHidden
-            placeholder="Find a PIN or password"
+            label="Find anything"
+            description="A name, a bank, or a kind like PIN or insurance"
             value={query}
             onChange={setQuery}
             startIcon={MagnifyingGlassIcon}
@@ -96,53 +84,48 @@ export function Home() {
       </Card>
       {query.trim() ? (
         results.length ? (
+          <VStack gap={3}>
           <List density="spacious" header={<Heading level={2}>{results.length} found</Heading>}>
             {results.map(i => (
               <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
             ))}
           </List>
+          {kind && <Button label={ADD_LABEL[kind]} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => nav.go({name: 'add', category: kind})} />}
+          </VStack>
         ) : (
           <EmptyState
             title={`Nothing called "${query.trim()}" yet`}
             description="Check the spelling, or add it now."
-            actions={<Button label="Add something" variant="primary" size="lg" onClick={() => nav.go({name: 'add'})} />}
+            actions={<Button label={kind ? ADD_LABEL[kind] : 'Add something new'} variant="primary" size="lg" onClick={() => nav.go(kind ? {name: 'add', category: kind} : {name: 'add'})} />}
           />
         )
       ) : (
-        <VStack gap={5}>
-          <Button label="Add something" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => nav.go({name: 'add'})} />
-          <ClickableCard label="Family register" variant="yellow" onClick={() => nav.go({name: 'register'})} padding={4}>
-            <HStack gap={3} vAlign="center">
-              <NavIcon icon={<Icon icon={BookOpenIcon} size="lg" />} />
+        <VStack gap={4}>
+          {/* Two big doors and nothing else (Kshitij, 10 Dec): add something, or see everything. Finding is the search above. */}
+          <ClickableCard label="Add something new" variant="pink" onClick={() => nav.go({name: 'add'})} padding={5}>
+            <HStack gap={4} vAlign="center">
+              <NavIcon icon={<Icon icon={PlusCircleIcon} size="lg" />} />
               <StackItem size="fill">
-                <VStack gap={0.5}>
-                  <Heading level={3}>Family register</Heading>
-                  <Text color="secondary">What everyone owns, nominees, where papers are kept</Text>
+                <VStack gap={1}>
+                  <Heading level={2}>Add something new</Heading>
+                  <Text>A PIN, password, bank account, policy or a paper</Text>
                 </VStack>
               </StackItem>
               <Icon icon={ChevronRightIcon} color="secondary" />
             </HStack>
           </ClickableCard>
-          <VStack gap={2}>
-            <Heading level={2}>Look through by kind</Heading>
-            <List density="spacious">
-              {TILES.map(t => (
-                <ListItem
-                  key={t.category}
-                  itemKey={t.category}
-                  startContent={<KindChip icon={t.icon} tone={CATEGORY_TONE[t.category]} />}
-                  label={<Text size="lg" weight="semibold">{CATEGORY_TITLE[t.category]}</Text>}
-                  endContent={
-                    <HStack gap={2} vAlign="center">
-                      <Badge variant="neutral" label={String(counts[t.category])} />
-                      <Icon icon={ChevronRightIcon} color="secondary" />
-                    </HStack>
-                  }
-                  onClick={() => nav.go({name: 'list', category: t.category})}
-                />
-              ))}
-            </List>
-          </VStack>
+          <ClickableCard label="Family Potli" variant="yellow" onClick={() => nav.go({name: 'register'})} padding={5}>
+            <HStack gap={4} vAlign="center">
+              <NavIcon icon={<Icon icon={BookOpenIcon} size="lg" />} />
+              <StackItem size="fill">
+                <VStack gap={1}>
+                  <Heading level={2}>Family Potli</Heading>
+                  <Text color="secondary">{total > 1 ? `All ${total} things the family keeps, person by person` : 'Everything the family keeps, person by person'}</Text>
+                </VStack>
+              </StackItem>
+              <Icon icon={ChevronRightIcon} color="secondary" />
+            </HStack>
+          </ClickableCard>
           <VStack gap={3}>
             {[
               {label: 'Family and phones', icon: UsersIcon, to: {name: 'family'} as const},

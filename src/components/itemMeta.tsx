@@ -146,12 +146,38 @@ export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => voi
   );
 }
 
+/** Words people type when they look for a kind of thing (the kinds are no longer on Home). */
+const KIND_WORDS: Record<Category, string[]> = {
+  pins: ['pin', 'card', 'atm', 'debit', 'credit', 'upi', 'gpay', 'phonepe', 'paytm'],
+  logins: ['password', 'login', 'website', 'email', 'gmail'],
+  money: ['bank', 'account', 'deposit', 'fd', 'ppf', 'nps', 'loan', 'demat', 'shares', 'mutual'],
+  insurance: ['insurance', 'policy', 'lic', 'mediclaim', 'health'],
+};
+
+/** The kind a search is about ("insurance", "bank pin" → the first word that names one), if any. */
+export function kindFor(query: string): Category | null {
+  for (const w of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const word = w.replace(/s$/, '');
+    for (const c of Object.keys(KIND_WORDS) as Category[]) if (KIND_WORDS[c].some(k => k === word || k === w)) return c;
+  }
+  return null;
+}
+
+/** The Add button for one kind, on its page and when a search names it. */
+export const ADD_LABEL: Record<Category, string> = {
+  pins: 'Add a card or UPI PIN',
+  logins: 'Add a website or app password',
+  money: 'Add a bank account, deposit or loan',
+  insurance: 'Add an insurance policy',
+};
+
 export function searchItems(items: Item[], query: string): Item[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return items.filter(i => {
     if (i.inBin) return false;
-    const hay = [itemName(i), i.title, i.issuer, i.site, TYPE_LABEL[i.type], i.type, ...i.facts.map(f => f[1])]
+    const cat = categoryOf(i.type);
+    const hay = [itemName(i), i.title, i.issuer, i.site, TYPE_LABEL[i.type], i.type, cat ? CATEGORY_TITLE[cat] : '', cat ? KIND_WORDS[cat].join(' ') : '', i.docs?.length ? 'document documents paper papers scan' : '', ...i.facts.map(f => f[1])]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();

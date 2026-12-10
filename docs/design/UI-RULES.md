@@ -48,8 +48,9 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | A group of related things | `Card padding={4}` (20 px corners, tinted surface) | Start the card with `Heading level={2}`. One topic per card |
 | A row that opens a page | `List` + `ListItem` (white cell) with a chevron, or `ClickableCard` | Label on top, short grey line under it |
 | Kind of entry | `KindChip` / `TypeChip` / `ItemBadge` from `itemMeta.tsx` | Colour comes from `CATEGORY_TONE`: pink PINs, blue logins, green money, orange insurance, purple documents. Always shown with an icon and a word |
-| Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
+| Highlight card | `Card variant="yellow"` (Family Potli) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
 | Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
+| Home | Greeting card with the search box, then exactly two big doors: "Add something new" (pink `ClickableCard`) and "Family Potli" (yellow), then Family and phones and Settings. **No kind buttons on Home**: typing a kind ("insurance", "bank", "pin") in search lists those things and offers that kind's Add button | Older members tapped kinds to add (Kshitij, 10 Dec) |
 | Adding from a list page | Every kind's page starts with its own primary Add button ("Add an insurance policy"), opening Add something with only that kind's choices; a grey line says where scans go | People look for Add where the things are (Kshitij, 10 Dec) |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
 | Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
