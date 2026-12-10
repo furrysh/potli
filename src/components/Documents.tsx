@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -11,7 +12,7 @@ import {FileInput} from '@astryxdesign/core/FileInput';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {ArrowUpTrayIcon, CameraIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {ArrowUpTrayIcon, CameraIcon, TrashIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {useSync} from '../app/sync';
 import {PaperScanner, type KeptPage} from './PaperScanner';
@@ -33,7 +34,7 @@ type Draft = {source: 'scan' | 'pdf'; name: string; pages: Array<{page: string}>
 export function Documents({item}: {item: Item}) {
   const sync = useSync();
   const {me, saveItem} = useStore();
-  const docs = item.docs ?? [];
+  const docs = useMemo(() => item.docs ?? [], [item.docs]);
   const mayChange = canChange(item, me) && !item.inBin;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -107,8 +108,20 @@ export function Documents({item}: {item: Item}) {
     } else setFetchProblem({ref, why: r});
   };
 
-  const remove = async (ref: DocRef) => {
+  // Every delete in Potli is a swipe to the left (Kshitij, 10 Dec); the dialog then asks.
+  // A new id closes a row left open after the question is answered.
+  const [swipeRound, setSwipeRound] = useState(0);
+  const swipe = useMemo(
+    () => createSwipe({trailing: [{id: `remove-${swipeRound}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(docs.find(d => d.id === itemKey) ?? null)}]}),
+    [docs, swipeRound],
+  );
+  const stopRemoving = () => {
     setRemoving(null);
+    setSwipeRound(n => n + 1);
+  };
+
+  const remove = async (ref: DocRef) => {
+    stopRemoving();
     if (await saveItem({...item, docs: docs.filter(d => d.id !== ref.id)})) await sync.dropDoc(ref.id);
   };
 
@@ -153,22 +166,15 @@ export function Documents({item}: {item: Item}) {
               <ListItem
                 key={d.id}
                 itemKey={d.id}
-                startContent={<DocThumb doc={d} />}
+                swipe={mayChange ? swipe : undefined}
                 label={<Text size="lg" weight="semibold">{d.name}</Text>}
-                description={
-                  <VStack gap={2} hAlign="start">
-                    <Text type="supporting" color="secondary">
-                      {d.pages} {d.pages === 1 ? 'page' : 'pages'} · {mb(d.bytes)}
-                    </Text>
-                    <HStack gap={2}>
-                      <Button label="Open" size="lg" isLoading={busy === 'Opening…'} onClick={() => void open(d)} />
-                      {mayChange && <Button label="Remove" variant="ghost" size="lg" onClick={() => setRemoving(d)} />}
-                    </HStack>
-                  </VStack>
-                }
+                description={`${d.pages} ${d.pages === 1 ? 'page' : 'pages'} · ${mb(d.bytes)}`}
+                endContent={<DocThumb doc={d} />}
+                onClick={() => void open(d)}
               />
             ))}
           </List>
+          <Text type="supporting" color="secondary">{mayChange ? 'Tap a document to open it. Swipe it to the left to remove it.' : 'Tap a document to open it.'}</Text>
         </Card>
       )}
       {fetchProblem?.why === 'needs-google' && (
@@ -182,7 +188,7 @@ export function Documents({item}: {item: Item}) {
       {fetchProblem?.why === 'missing' && <Banner status="warning" title="This document has not reached Google Drive yet" description="The phone that added it sends it at its next update. Try again later." />}
       {isCamera && <PaperScanner already={draft?.source === 'scan' ? draft.pages.length : 0} max={MAX_PAGES} onDone={addScans} onClose={() => setCamera(false)} />}
       {problem && <Banner status="error" title={problem} />}
-      {busy && busy !== 'Opening…' && <Text color="secondary">{busy}</Text>}
+      {busy && <Text color="secondary">{busy}</Text>}
 
       {mayChange && draft && (
         <Card padding={3}>
@@ -233,7 +239,7 @@ export function Documents({item}: {item: Item}) {
       {removing && (
         <AlertDialog
           isOpen
-          onOpenChange={o => !o && setRemoving(null)}
+          onOpenChange={o => !o && stopRemoving()}
           title={`Remove ${removing.name}?`}
           description="It is removed from every family phone and from Google Drive."
           actionLabel="Remove"

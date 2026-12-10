@@ -51,7 +51,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
 | Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
-| Remove one row or thing | `Button variant="danger-soft"` (soft red pill) | |
+| Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |
 | Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
 | Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
@@ -63,7 +63,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
 | A decision that must not be missed (allow a new phone) | `Dialog variant="fullscreen" purpose="required"`: icon, `Heading level={1}`, one primary button and a secondary Cancel at the bottom | Only for in-person approvals |
 | A sub-topic inside a card | `Divider`, then `Heading level={3}` | Never a card inside a card |
-| Long lists that are not needed every visit (phones, Google accounts, history) | `Collapsible` with a `Heading level={2}` trigger and a grey line under it | Starts closed |
+| Long lists that are not needed every visit (phones, Google accounts, history) | `Fold` (`src/components/Fold.tsx`): `Heading level={2}` trigger, a grey line under it, and a big raised round arrow button at the end | Starts closed. Not Astryx `Collapsible`: its small chevron was hard to press (Kshitij, 10 Dec) |
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
 | Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
 | Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
