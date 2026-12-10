@@ -70,10 +70,10 @@ const WOKE = 'potli-google-woke';
  * to Google in the middle of something. Skipped when offline, right after
  * coming back from Google, or if tried in the last few minutes.
  */
-export async function wakeGoogle(): Promise<boolean> {
+export async function wakeGoogle(gapMs = 5 * 60_000): Promise<boolean> {
   try {
     if (!googleAccount() || arrival || sessionStorage.getItem(PENDING_KEY) || location.hash.includes('join=')) return false;
-    if (Date.now() - Number(sessionStorage.getItem(WOKE) ?? 0) < 5 * 60_000) return false;
+    if (Date.now() - Number(sessionStorage.getItem(WOKE) ?? 0) < gapMs) return false;
     if (!navigator.onLine) return false;
     // Only leave the app when Google can be reached right now.
     const ctl = new AbortController();

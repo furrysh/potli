@@ -53,6 +53,8 @@ export interface DocRef {
   /** base64url XChaCha20 key for this document's pages. */
   key: string;
   addedAt: string;
+  /** A small JPEG of the first page for the list (docs/pages.ts thumbnail); older documents have none. */
+  thumb?: string;
 }
 
 export interface DeviceEntry {

@@ -11,14 +11,17 @@ import {FileInput} from '@astryxdesign/core/FileInput';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {CameraIcon, DocumentTextIcon} from '@heroicons/react/24/outline';
+import {ArrowUpTrayIcon, CameraIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {Dialog} from '@astryxdesign/core/Dialog';
 import {useSync} from '../app/sync';
 import {PaperScanner, type KeptPage} from './PaperScanner';
 import {useStore} from '../app/store';
 import {canChange} from '../logic/permissions';
 import type {DocRef, Item} from '../logic/types';
 import {MAX_PAGES} from '../docs/lock';
-import {pageBytes} from '../docs/pages';
+import {pageBytes, safeThumb, shareOrSave, thumbnail} from '../docs/pages';
+import {useToast} from '@astryxdesign/core/Toast';
+import {Skeleton} from '@astryxdesign/core/Skeleton';
 
 const one = (f: File | File[] | null) => (Array.isArray(f) ? f[0] : f) ?? null;
 const mb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -36,6 +39,7 @@ export function Documents({item}: {item: Item}) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ref: DocRef; pages: string[]} | null>(null);
+  const showToast = useToast();
   const [removing, setRemoving] = useState<DocRef | null>(null);
   const [fetchProblem, setFetchProblem] = useState<{ref: DocRef; why: 'needs-google' | 'missing'} | null>(null);
 
@@ -71,7 +75,9 @@ export function Documents({item}: {item: Item}) {
     setBusy('Locking the document…');
     try {
       const pages = draft.pages.map(p => p.page);
-      const ref = await sync.lockPages(draft.name, pages);
+      const thumb = await thumbnail(pages[0]).catch(() => '');
+      const locked = await sync.lockPages(draft.name, pages);
+      const ref = thumb ? {...locked, thumb} : locked;
       if (await saveItem({...item, docs: [...docs, ref]})) {
         setDraft(null);
         void sync.syncNow(false);
@@ -88,8 +94,17 @@ export function Documents({item}: {item: Item}) {
     setBusy('Opening…');
     const r = await sync.openDoc(ref, item.id, interactive);
     setBusy(null);
-    if (Array.isArray(r)) setViewing({ref, pages: r});
-    else setFetchProblem({ref, why: r});
+    if (Array.isArray(r)) {
+      setViewing({ref, pages: r});
+      // Older documents get their small picture the first time they are opened; the owner's phone keeps it in the entry.
+      if (!safeThumb(ref.thumb) && !madeThumbs.has(ref.id)) {
+        const thumb = await thumbnail(r[0]).catch(() => '');
+        if (thumb) {
+          madeThumbs.set(ref.id, thumb);
+          if (mayChange) void saveItem({...item, docs: docs.map(d => (d.id === ref.id ? {...d, thumb} : d))});
+        }
+      }
+    } else setFetchProblem({ref, why: r});
   };
 
   const remove = async (ref: DocRef) => {
@@ -97,24 +112,38 @@ export function Documents({item}: {item: Item}) {
     if (await saveItem({...item, docs: docs.filter(d => d.id !== ref.id)})) await sync.dropDoc(ref.id);
   };
 
-  if (viewing)
-    return (
-      <Card padding={3}>
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center" hAlign="between">
-            <Heading level={3}>{viewing.ref.name}</Heading>
-            <Button label="Close" size="lg" onClick={() => setViewing(null)} />
-          </HStack>
-          {viewing.pages.map((p, i) => (
-            <img key={i} src={p} alt={`Page ${i + 1} of ${viewing.pages.length}`} width="100%" style={{borderRadius: 'var(--radius-inner)', background: 'var(--color-background-surface)'}} />
-          ))}
-          <Button label="Close" size="lg" width="100%" onClick={() => setViewing(null)} />
-        </VStack>
-      </Card>
-    );
+  // A document opens on a screen of its own, with one Close where Back always is.
+  const viewer = viewing && (
+    <Dialog isOpen variant="fullscreen" purpose="info" padding={5} onOpenChange={o => !o && setViewing(null)} aria-label={viewing.ref.name}>
+      <VStack gap={4}>
+        <HStack gap={3} vAlign="center">
+          <Button label="Close" size="lg" icon={<Icon icon={XMarkIcon} />} onClick={() => setViewing(null)} />
+          <VStack gap={0}>
+            <Heading level={2}>{viewing.ref.name}</Heading>
+            {viewing.pages.length > 1 && <Text color="secondary">{`${viewing.pages.length} pages`}</Text>}
+          </VStack>
+        </HStack>
+        <Button
+          label="Share or save"
+          size="lg"
+          width="100%"
+          icon={<Icon icon={ArrowUpTrayIcon} />}
+          onClick={() =>
+            void shareOrSave(viewing.pages, viewing.ref.name).then(r => {
+              if (r === 'saved') showToast({body: `${viewing.ref.name} is saved in Downloads. That copy is not locked: keep it safe.`});
+            })
+          }
+        />
+        {viewing.pages.map((p, i) => (
+          <img key={i} src={p} alt={`Page ${i + 1} of ${viewing.pages.length}`} width="100%" style={{borderRadius: 'var(--radius-inner)', background: 'var(--color-background-surface)'}} />
+        ))}
+      </VStack>
+    </Dialog>
+  );
 
   return (
     <VStack gap={3}>
+      {viewer}
       <Heading level={3}>Papers and documents</Heading>
       {sync.docs === 'needs-pick' && <Banner status="info" title="Documents need one more step on this phone" description="Press Allow on the Home screen, then select the Potli file once." />}
       {docs.length > 0 && (
@@ -124,7 +153,7 @@ export function Documents({item}: {item: Item}) {
               <ListItem
                 key={d.id}
                 itemKey={d.id}
-                startContent={<Icon icon={DocumentTextIcon} />}
+                startContent={<DocThumb doc={d} />}
                 label={<Text size="lg" weight="semibold">{d.name}</Text>}
                 description={
                   <VStack gap={2} hAlign="start">
@@ -213,5 +242,22 @@ export function Documents({item}: {item: Item}) {
         />
       )}
     </VStack>
+  );
+}
+
+/** Pictures of older documents made on this phone this session, once opened. */
+const madeThumbs = new Map<string, string>();
+
+/**
+ * The first page, small, so a document is recognised at a glance. Older
+ * documents have no picture until they are opened once: a page-shaped
+ * placeholder stands in.
+ */
+function DocThumb({doc}: {doc: DocRef}) {
+  const src = safeThumb(doc.thumb) ?? madeThumbs.get(doc.id) ?? null;
+  return src ? (
+    <img src={src} alt="" width={56} height={72} style={{objectFit: 'cover', borderRadius: 'var(--radius-inner)', border: '1px solid var(--color-border)', background: 'var(--color-background-surface)'}} />
+  ) : (
+    <Skeleton width={56} height={72} radius={2} />
   );
 }

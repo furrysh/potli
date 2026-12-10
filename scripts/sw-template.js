@@ -3,11 +3,19 @@
 // internet and the code that runs is the code that was installed (review F1).
 // It never stores family data: that stays encrypted in IndexedDB.
 const VERSION = '__VERSION__';
+// The version people see (src/app/version.ts); Settings reads it to say what an update brings.
+const APP_VERSION = '__APP_VERSION__';
 const FILES = __FILES__;
 const CACHE = 'potli-' + VERSION;
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))));
+});
+
+// A new release waits until Potli says it may take over (src/app/update.ts): while
+// Potli is locked or opening, or when the person taps Update now in Settings.
+self.addEventListener('message', event => {
+  if (event.data === 'potli-update' && APP_VERSION) self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {

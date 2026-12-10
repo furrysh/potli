@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createFamilyFiles, Drive, familyRemote, leftovers, listAccess, removeAccess, type DriveItem} from './drive';
+import {createFamilyFiles, Drive, familyRemote, leftovers, listAccess, quietSince, removeAccess, type DriveItem} from './drive';
 
 function fakeFetch() {
   const calls: Array<{url: string; method: string; auth: string; body: string}> = [];
@@ -137,5 +137,25 @@ describe('big family files', () => {
     expect(calls.map(c => c.method)).toEqual(['PATCH', 'PUT']);
     expect(calls[1].url).toContain('upload_id=abc');
     expect(calls[1].size).toBe(6_000_000);
+  });
+});
+
+describe('quietSince', () => {
+  const now = Date.parse('2026-12-20T00:00:00Z');
+  const F = 'application/vnd.google-apps.folder';
+  const all: DriveItem[] = [
+    {id: 'oldfold', name: 'Potli – test', mimeType: F, modifiedTime: '2026-12-01T00:00:00Z'},
+    {id: 'oldfile', name: 'potli-copy', mimeType: 'text/plain', parents: ['oldfold'], modifiedTime: '2026-12-02T00:00:00Z'},
+    {id: 'livefold', name: 'Potli – in-laws', mimeType: F, modifiedTime: '2026-12-01T00:00:00Z'},
+    {id: 'livefile', name: 'potli-copy', mimeType: 'text/plain', parents: ['livefold'], modifiedTime: '2026-12-19T23:00:00Z'},
+    {id: 'newfold', name: 'Potli – new', mimeType: F, modifiedTime: '2026-12-18T00:00:00Z'},
+  ];
+  it('takes only folders nothing changed in for a week', () => {
+    const elsewhere = all.filter(f => !f.parents);
+    expect(quietSince(elsewhere, all, now).map(f => f.id)).toEqual(['oldfold']);
+  });
+  it('keeps what leftovers is told to keep (the second backup)', () => {
+    const r = leftovers(all, {folder: 'fam', main: 'main'}, true, ['oldfile', 'oldfold']);
+    expect(r.elsewhere.map(f => f.id)).toEqual(['livefold', 'newfold']);
   });
 });

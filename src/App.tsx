@@ -6,7 +6,7 @@ import {LockProvider} from './app/lock';
 import {NavProvider, useNav} from './app/nav';
 import {DraftProvider} from './app/draft';
 import {StoreProvider, useStore} from './app/store';
-import {SyncProvider, useSync} from './app/sync';
+import {RenewWhileLocked, SyncProvider, useSync} from './app/sync';
 import type {ReactNode} from 'react';
 import type {Vault} from './vault/vault';
 import {VaultProvider, useVault} from './app/vault';
@@ -25,6 +25,7 @@ import {Settings} from './screens/Settings';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
 import {ScreenMotion} from './components/Motion';
+import {UpdatedNote} from './components/AppUpdate';
 
 /** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
@@ -97,12 +98,16 @@ function Gate({isSplash}: {isSplash: boolean}) {
     <LockProvider isLocked={isLocked} onLock={v.lock}>
       {/* Locking unmounts every open screen and the decrypted store, so nothing revealed survives it. */}
       {isLocked || !v.session ? (
-        <LockScreen />
+        <>
+          <LockScreen />
+          <RenewWhileLocked />
+        </>
       ) : (
         <StoreProvider key={v.session.identity.deviceId} session={v.session}>
           <WithSync vault={v.vault!}>
             <DraftProvider session={v.session}>
               <NavProvider>
+                <UpdatedNote />
                 <CurrentScreen />
               </NavProvider>
             </DraftProvider>

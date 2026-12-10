@@ -22,6 +22,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
+import {Avatar} from '@astryxdesign/core/Avatar';
 import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
@@ -302,12 +303,19 @@ export function Setup() {
               </Card>
             )}
             {invite && (
-              <Banner
-                status="success"
-                title={invite.family ? `Invite to join: ${invite.family}` : 'Invite code received.'}
-                description={invite.family ? 'Check this is your family.' : undefined}
-                endContent={!linkCode ? <Button label="Use a different code" onClick={() => setCode('')} /> : undefined}
-              />
+              <Card padding={4}>
+                <VStack gap={3}>
+                  <HStack gap={3} vAlign="center">
+                    <Avatar name={invite.family || 'Family'} size={64} tooltip={false} />
+                    <VStack gap={0}>
+                      <Text color="secondary">{invite.family ? 'Invite to join' : 'Invite code received'}</Text>
+                      {invite.family && <Heading level={2}>{invite.family}</Heading>}
+                    </VStack>
+                  </HStack>
+                  {invite.family && <Text>Check this is your family. Its photo appears once you are in.</Text>}
+                  {!linkCode && <Button label="Use a different code" size="lg" width="100%" onClick={() => setCode('')} />}
+                </VStack>
+              </Card>
             )}
             <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
             <TextInput label="Name of this phone" description="So the family can tell your phones apart." placeholder={phoneName(name.trim() || 'Mom', model)} value={deviceName} onChange={setDeviceName} size="lg" isOptional />

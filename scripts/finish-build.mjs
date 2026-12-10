@@ -35,7 +35,8 @@ const version = createHash('sha256')
 
 const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
 const list = ['./', ...precache.filter(f => f !== 'index.html').map(f => './' + f)];
-writeFileSync(join(dist, 'sw.js'), template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(list, null, 2)));
+const appVersion = /APP_VERSION = '([^']+)'/.exec(readFileSync(new URL('../src/app/version.ts', import.meta.url), 'utf8'))?.[1] ?? '';
+writeFileSync(join(dist, 'sw.js'), template.replace('__VERSION__', version).replace('__APP_VERSION__', appVersion).replace('__FILES__', JSON.stringify(list, null, 2)));
 
 const published = [...files, 'sw.js'].sort();
 writeFileSync(join(dist, 'release-hashes.txt'), published.map(f => `${sha256(f)}  ${f}`).join('\n') + '\n');

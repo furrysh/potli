@@ -1,7 +1,8 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import {goToGoogle, rememberGoogleAccount, takeArrival, type GoogleAccess, type GooglePurpose} from '../google/auth';
+import {applyUpdate, updateWaiting} from './update';
+import {goToGoogle, rememberGoogleAccount, takeArrival, wakeGoogle, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, leftovers, listAccess, oneFile, removeAccess, type DriveAccess, type DriveFiles, type DriveItem} from '../google/drive';
+import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, leftovers, listAccess, quietSince, oneFile, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
 import {syncOnce, type SyncResult} from '../sync/engine';
 import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
@@ -67,6 +68,44 @@ export function googleMinutesLeft(): number {
   return access ? Math.max(0, (access.expiresAt - Date.now()) / 60_000) : 0;
 }
 
+/** Renew when a locked Potli has less than this much Google pass left. */
+export const RENEW_WHEN_LOCKED_MINUTES = 40;
+
+/**
+ * Going to Google means leaving the page and coming back to the lock screen, which
+ * looked like a restart when it happened on a tap of Sync now an hour after opening.
+ * So the pass is renewed while Potli is locked and out of sight anyway (screen off,
+ * another app), quietly, when less than 40 minutes are left. The next unlock then
+ * has a fresh hour. A new release of Potli that came in the background takes over
+ * at the same moment (app/update.ts). Mounted only while locked.
+ */
+export function RenewWhileLocked(): null {
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      if (t) clearTimeout(t);
+      t = undefined;
+      if (document.visibilityState !== 'hidden') return;
+      // A moment later, so the open page and typing are saved first (app/draft.tsx).
+      t = setTimeout(() => {
+        if (document.visibilityState !== 'hidden') return;
+        // A new release of Potli takes over now (opening again also renews Google).
+        void updateWaiting().then(waiting => {
+          if (waiting) void applyUpdate();
+          else if (navigator.onLine && googleMinutesLeft() < RENEW_WHEN_LOCKED_MINUTES) void wakeGoogle(60_000);
+        });
+      }, 1500);
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      if (t) clearTimeout(t);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  return null;
+}
+
 function tokenValid(): boolean {
   return !!access && access.expiresAt > Date.now();
 }
@@ -127,11 +166,6 @@ interface SyncApi {
   seen: Record<string, string>;
   /** Takes a phone out of the family and updates the family copy. */
   removePhone(deviceId: string): Promise<boolean>;
-  /** Potli folders and files this Google account made while trying Potli out (not the family's own). */
-  oldFiles: DriveItem[] | null;
-  findOldFiles(): Promise<void>;
-  /** Moves them to the Drive bin. */
-  clearOldFiles(): Promise<boolean>;
   /** The family's second backup in another member's Google Drive, if someone keeps one. */
   backup: MirrorInfo | null;
   /** This phone's Google account keeps the second backup. */
@@ -166,9 +200,12 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const [seen, setSeen] = useState<Record<string, string>>({});
   const [backupNo, setBackupNo] = useState<string | null>(null);
   const [waitingDocs, setWaitingDocs] = useState(0);
-  const [oldFiles, setOldFiles] = useState<DriveItem[] | null>(null);
   const [backup, setBackup] = useState<MirrorInfo | null>(null);
   const [kept, setKept] = useState<MirrorKept | null>(null);
+  const keptRef = useRef(kept);
+  useEffect(() => {
+    keptRef.current = kept;
+  }, [kept]);
   const [mainLost, setMainLost] = useState(false);
 
   useEffect(() => {
@@ -220,10 +257,15 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         await file.write('seen', JSON.stringify(map));
       }
       setSeen(map);
-      if (f.folder && Date.now() - tidiedAt > 60 * 60_000 && [...session.devices.keys()].every(id => map[id])) {
+      // Tidy Drive once an hour, so nothing needs a button: old files in the family folder once
+      // every phone has moved on, and Potli folders from earlier tries that have sat unchanged for a week.
+      if (f.folder && Date.now() - tidiedAt > 60 * 60_000) {
         tidiedAt = Date.now();
-        const {inFolder} = leftovers(await drive.ownPotliFiles(), f, true);
-        for (const x of inFolder) await drive.trash(x.id).catch(() => undefined);
+        const allSeen = [...session.devices.keys()].every(id => map[id]);
+        const k = keptRef.current;
+        const all = await drive.ownPotliFiles();
+        const {inFolder, elsewhere} = leftovers(all, f, allSeen, k ? [k.file, k.folder] : []);
+        for (const x of [...inFolder, ...quietSince(elsewhere, all, Date.now())]) await drive.trash(x.id).catch(() => undefined);
         if (inFolder.length && (f.files || f.docs?.length)) {
           const tidy: DriveFiles = {folder: f.folder, main: f.main};
           await vault.saveSetting(DRIVE_FILES_KEY, tidy);
@@ -634,26 +676,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     return true;
   }, [files, backup, kept, vault, saveFiles]);
 
-  const findOldFiles = useCallback(async () => {
-    if (!files?.main) return;
-    const token = await driveToken(true, {kind: 'access'});
-    if (!token) return;
-    try {
-      setOldFiles(leftovers(await new Drive(token).ownPotliFiles(), files, false).elsewhere);
-    } catch {
-      setOldFiles(null);
-    }
-  }, [files]);
-  const clearOldFiles = useCallback(async () => {
-    if (!oldFiles || !tokenValid()) return false;
-    const drive = new Drive(access!.token);
-    let ok = true;
-    for (const x of oldFiles) await drive.trash(x.id).catch(() => (ok = false));
-    if (files?.main) setOldFiles(leftovers(await drive.ownPotliFiles().catch(() => []), files, false).elsewhere);
-    return ok;
-  }, [oldFiles, files]);
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, oldFiles, findOldFiles, clearOldFiles, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

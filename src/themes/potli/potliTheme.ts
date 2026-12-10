@@ -434,6 +434,13 @@ export const potliTheme = defineTheme({
         '--color-on-accent': 'light-dark(#3E001E, #FFFFFF)',
       },
     },
+    /* Its close button: the toast's own light text colour, with a full 48 px touch area. */
+    'toast-close': {
+      base: {color: 'var(--potli-inverse-on-surface)', '--color-text-accent': 'var(--potli-inverse-on-surface)', '--color-icon-primary': 'var(--potli-inverse-on-surface)', '--color-icon-secondary': 'var(--potli-inverse-on-surface)', minWidth: '48px', minHeight: '48px'},
+    },
+    /* Overlay (only the family photo's pencil): the pencil may sit past the round photo's edge. */
+    overlay: {base: {overflow: 'visible', borderRadius: '0'}},
+    'overlay-scrim': {base: {overflow: 'visible', borderRadius: '0', padding: '0'}},
     'banner-frame': {
       base: {borderRadius: '16px', boxShadow: 'none'},
     },

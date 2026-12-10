@@ -797,6 +797,29 @@ export const potliTheme = {
         "--color-on-accent": "light-dark(#3E001E, #FFFFFF)"
       }
     },
+    "toast-close": {
+      "base": {
+        "color": "var(--potli-inverse-on-surface)",
+        "--color-text-accent": "var(--potli-inverse-on-surface)",
+        "--color-icon-primary": "var(--potli-inverse-on-surface)",
+        "--color-icon-secondary": "var(--potli-inverse-on-surface)",
+        "minWidth": "48px",
+        "minHeight": "48px"
+      }
+    },
+    "overlay": {
+      "base": {
+        "overflow": "visible",
+        "borderRadius": "0"
+      }
+    },
+    "overlay-scrim": {
+      "base": {
+        "overflow": "visible",
+        "borderRadius": "0",
+        "padding": "0"
+      }
+    },
     "banner-frame": {
       "base": {
         "borderRadius": "16px",

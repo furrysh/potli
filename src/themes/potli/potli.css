@@ -1622,6 +1622,26 @@
     --color-on-accent: light-dark(#3E001E, #FFFFFF);
   }
 
+  .astryx-toast-close {
+    color: var(--potli-inverse-on-surface);
+    --color-text-accent: var(--potli-inverse-on-surface);
+    --color-icon-primary: var(--potli-inverse-on-surface);
+    --color-icon-secondary: var(--potli-inverse-on-surface);
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .astryx-overlay {
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .astryx-overlay-scrim {
+    overflow: visible;
+    border-radius: 0;
+    padding: 0;
+  }
+
   .astryx-banner-frame {
     border-radius: 16px;
     box-shadow: none;
