@@ -291,6 +291,8 @@ function EraseSection() {
   // First a signed note so the other phones take this one off the family's list, then erase.
   const eraseNow = async () => {
     setErasing(true);
+    // Send anything not yet in the family copy (a delete just made, say), then leave.
+    await Promise.race([sync.syncNow(false).catch(() => null), new Promise(r => setTimeout(r, 15_000))]);
     await sync.leave().catch(() => undefined);
     await v.erase();
   };

@@ -6,6 +6,7 @@ import {b64, fromB64, fromUtf8, random, utf8, wipe} from '../crypto/sodium';
 import {MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
+import {isSame} from '../logic/duplicates';
 import {cleanProfile, type DeviceEntry, type FamilyProfile, type Item, type Member} from '../logic/types';
 import {isNewer, openRecord, sealRecord, type Envelope} from './records';
 import type {KV} from './storage';
@@ -419,12 +420,23 @@ export class Session {
     return r.ok ? {env, body: r.body, authorMember: r.authorMember} : null;
   }
 
+  /** Another entry of the same owner, not in the bin, that is the same thing (logic/duplicates isSame). */
+  private async hasTwin(item: Item): Promise<boolean> {
+    for (const key of await this.kv.keys(K.rec)) {
+      const env = await this.kv.get<Envelope>(key);
+      if (!env || env.kind !== 'item' || env.id === item.id) continue;
+      const r = openRecord<Item>(env, this.keys.recordKey, this.signers);
+      if (r.ok && !r.body.inBin && r.body.ownerId === item.ownerId && isSame(r.body, item)) return true;
+    }
+    return false;
+  }
+
   /** Saves a new or changed entry. Refuses if this member may not change it. */
   async saveItem(item: Item): Promise<void> {
     this.live();
     const prev = await this.current(item.id);
     const before = prev ? (prev.body as Item) : undefined;
-    if (!changeAllowed(before, item, this.memberId)) throw new Error('Only the owner or caretaker can change this entry.');
+    if (!changeAllowed(before, item, this.memberId, !!before && (await this.hasTwin(before)))) throw new Error('Only the owner or caretaker can change this entry.');
     const env = sealRecord({kind: 'item', id: item.id, version: (prev?.env.version ?? 0) + 1, body: item, ...this.keys, device: this.identity});
     await this.kv.set(K.rec + item.id, env);
   }
@@ -554,7 +566,8 @@ export class Session {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';
       const before = mine ? openRecord<Item>(mine, this.keys.recordKey, this.signers) : null;
-      if (!changeAllowed(before?.ok ? before.body : undefined, item, r.authorMember)) return 'refused';
+      const was = before?.ok ? before.body : undefined;
+      if (!changeAllowed(was, item, r.authorMember, !!was && (await this.hasTwin(was)))) return 'refused';
     }
     await this.kv.set(K.rec + env.id, env);
     return 'accepted';

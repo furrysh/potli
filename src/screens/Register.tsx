@@ -50,7 +50,7 @@ function fact(i: Item, key: string) {
 /** The family register: what exists, the nominee, and where papers are kept. */
 export function Register() {
   const nav = useNav();
-  const {items, members} = useStore();
+  const {items, allMembers: members} = useStore();
   const showToast = useToast();
   const shown = items.filter(i => !i.inBin && REGISTER_TYPES.includes(i.type));
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
@@ -66,7 +66,7 @@ export function Register() {
           key={g[0].id}
           status="warning"
           title={`${itemName(g[0])} is saved ${g.length === 2 ? 'twice' : `${g.length} times`}`}
-          description={`Open the extra one below (marked “Saved twice”) and delete it. Only ${memberName(g[0].ownerId)} can.`}
+          description={g.every(i => i.ownerId === g[0].ownerId) ? 'Open one of the copies below (marked “Saved twice”) and delete it. Anyone in the family can; the other one stays.' : `Open the extra one below (marked “Saved twice”) and delete it. Only its owner can.`}
         />
       ))}
       {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
@@ -86,6 +86,7 @@ export function Register() {
                 <Text type="supporting" color="secondary">
                   {summary(mine)}
                   {m.caretakerId ? ` · looked after by ${memberName(m.caretakerId)}` : ''}
+                  {m.leftAt ? ' · no longer on the family list' : ''}
                 </Text>
               </VStack>
             </HStack>

@@ -263,6 +263,11 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         if (d && n.deviceId !== session.identity.deviceId && leaveNoteValid(n, d.signPublicKey)) {
           await session.removeDevice(n.deviceId).catch(() => undefined);
           removed = true;
+          // Their last phone: their name leaves the list too (kept for their entries' names).
+          const {members} = await session.load();
+          const who = members.find(m => m.id === d.memberId);
+          if (who && !who.leftAt && !who.caretakerId && who.id !== session.memberId && ![...session.devices.values()].some(x => x.memberId === who.id))
+            await session.saveMembers(members.map(m => (m.id === who.id ? {...m, leftAt: new Date().toISOString()} : m.caretakerId === who.id ? {...m, caretakerId: session.memberId} : m))).catch(() => undefined);
         }
       }
       const before = leaving.length;

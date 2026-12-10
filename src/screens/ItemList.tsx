@@ -3,6 +3,7 @@ import {Avatar} from '@astryxdesign/core/Avatar';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
 import {canDelete} from '../logic/permissions';
+import {hasTwin} from '../logic/duplicates';
 import {List} from '@astryxdesign/core/List';
 import {Screen} from '../components/Screen';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
@@ -25,7 +26,7 @@ const DOCS_HINT: Partial<Record<Category, string>> = {
 export function ItemList({category}: {category: Category}) {
   const nav = useNav();
   const del = useDeleteWithUndo();
-  const {items, me: ME, members} = useStore();
+  const {items, me: ME, allMembers: members} = useStore();
   const shown = items.filter(i => !i.inBin && CATEGORY_TYPES[category].includes(i.type));
   return (
     <Screen
@@ -55,7 +56,7 @@ export function ItemList({category}: {category: Category}) {
             </HStack>
           }>
             {mine.map(i => (
-              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
+              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) || hasTwin(i, items) ? () => del(i) : undefined} />
             ))}
           </List>
           </Card>

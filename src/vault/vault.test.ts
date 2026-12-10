@@ -104,6 +104,17 @@ describe('Vault', () => {
     await expect(s.saveItem(card(s.memberId))).rejects.toThrow();
   });
 
+  it('lets anyone bin a copy saved twice, but not the last one', async () => {
+    const s = await newFamily();
+    // Dad's card saved twice by Dad (handed over by the owner, so this phone may not change it).
+    await s.saveItem(card(s.memberId));
+    await s.saveItem(card('dad'));
+    await s.saveItem(card(s.memberId, {id: 'c2'}));
+    await s.saveItem(card('dad', {id: 'c2'}));
+    await s.saveItem(card('dad', {id: 'c2', inBin: true}));
+    await expect(s.saveItem(card('dad', {inBin: true}))).rejects.toThrow(/owner or caretaker/);
+  });
+
   it('caretakers can look after a managed member’s entries', async () => {
     const s = await newFamily();
     await s.saveItem(card('grandpa', {caretakerId: s.memberId}));

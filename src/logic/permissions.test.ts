@@ -37,3 +37,17 @@ describe('changeAllowed (checked on every phone)', () => {
     expect(changeAllowed(grandpas, grandpas, 'daughter')).toBe(false);
   });
 });
+
+describe('a copy saved twice', () => {
+  const upi = {ownerId: 'mom', type: 'upi', title: 'Google Pay UPI (SBI)', facts: [] as Array<[string, string]>};
+  it('may be moved to the bin by anyone while its twin stays', () => {
+    expect(changeAllowed(upi, {...upi, inBin: true}, 'dad', true)).toBe(true);
+  });
+  it('needs a twin, and allows nothing but the bin', () => {
+    expect(changeAllowed(upi, {...upi, inBin: true}, 'dad', false)).toBe(false);
+    const renamed = {...upi, inBin: true, title: 'Mine now'};
+    expect(changeAllowed(upi, renamed, 'dad', true)).toBe(false);
+    expect(changeAllowed(upi, {...upi, ownerId: 'dad', inBin: true}, 'dad', true)).toBe(false);
+    expect(changeAllowed({...upi, inBin: true}, upi, 'dad', true)).toBe(false);
+  });
+});

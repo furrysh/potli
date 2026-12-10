@@ -1,6 +1,7 @@
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
 import {canDelete} from '../logic/permissions';
+import {hasTwin} from '../logic/duplicates';
 import {useState} from 'react';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
@@ -87,7 +88,7 @@ export function Home() {
           <VStack gap={3}>
           <List density="spacious" header={<Heading level={2}>{results.length} found</Heading>}>
             {results.map(i => (
-              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) ? () => del(i) : undefined} />
+              <ItemRow key={i.id} item={i} onOpen={() => nav.go({name: 'item', id: i.id})} onDelete={canDelete(i, ME) || hasTwin(i, items) ? () => del(i) : undefined} />
             ))}
           </List>
           {kind && <Button label={ADD_LABEL[kind]} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => nav.go({name: 'add', category: kind})} />}

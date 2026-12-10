@@ -24,6 +24,7 @@ import {useSync} from '../app/sync';
 import {memberName} from '../app/family';
 import type {DriveAccess} from '../google/drive';
 import type {ActiveDevice} from '../logic/deviceLog';
+import type {Member} from '../logic/types';
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -47,7 +48,7 @@ function inTouch(seen: string | undefined): {text: string; quiet: boolean} {
 }
 
 export function Family() {
-  const {members, devices, deviceLog, logProblem, me, thisDeviceId, saveMembers} = useStore();
+  const {members, items, devices, deviceLog, logProblem, me, thisDeviceId, saveMembers, reload} = useStore();
   const sync = useSync();
   const [isAdding, setAdding] = useState(false);
   const nav = useNav();
@@ -81,15 +82,54 @@ export function Family() {
     setSwipeRound(n => n + 1);
   };
 
+  /**
+   * Takes a person off the family list (Kshitij, 10 Dec: a typo made a second person).
+   * They stay in the saved list as someone who left, so their entries keep their name,
+   * and the same name joining again brings them back. Anyone they looked after moves to you.
+   */
+  const leave = async (who: string) => {
+    const ok = await saveMembers(members.map(m => (m.id === who ? {...m, leftAt: new Date().toISOString()} : m.caretakerId === who ? {...m, caretakerId: me} : m)));
+    // Removing the phones re-reads the family in the background; read again so the list is current.
+    await reload();
+    return ok;
+  };
+
   const removePhone = async (d: ActiveDevice) => {
     closeRemove();
     const ok = await sync.removePhone(d.deviceId);
     const left = devices.filter(x => x.memberId === d.memberId && x.deviceId !== d.deviceId).length;
+    // Their last phone gone: their name goes from the list too (Kshitij, 10 Dec). Not someone without a phone, never you.
+    const person = members.find(m => m.id === d.memberId);
+    const goes = ok && !left && !!person && person.id !== me && !person.caretakerId;
+    if (goes) await leave(person.id);
     setRemoved(
       ok
-        ? {ok: true, text: `${d.deviceName} is out of the family.${left ? '' : ` If ${memberName(d.memberId)} should no longer open the backup at all, remove their Google account below.`}`}
+        ? {ok: true, text: goes ? `${d.deviceName} is out of the family, and so is ${person.name}, who has no other phone. If ${person.name} should no longer open the backup at all, remove their Google account below.` : `${d.deviceName} is out of the family.`}
         : {ok: false, text: `Could not remove ${d.deviceName}. Try again.`},
     );
+  };
+
+  // Swipe a person's name to the left to take them off the list, with all their phones.
+  const [leaving, setLeaving] = useState<Member | null>(null);
+  const [personRound, setPersonRound] = useState(0);
+  const personSwipe = useMemo(
+    () =>
+      createSwipe({
+        trailing: [{id: `remove-person-${personRound}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setLeaving(members.find(m => m.id === itemKey) ?? null)}],
+      }),
+    [members, personRound],
+  );
+  const closeLeaving = () => {
+    setLeaving(null);
+    setPersonRound(n => n + 1);
+  };
+  const removePerson = async (m: Member) => {
+    closeLeaving();
+    const theirs = devices.filter(d => d.memberId === m.id);
+    let ok = true;
+    for (const d of theirs) ok = (await sync.removePhone(d.deviceId)) && ok;
+    ok = ok && (await leave(m.id));
+    setRemoved(ok ? {ok: true, text: `${m.name} is off the family list${theirs.length ? `, with ${theirs.length === 1 ? 'their phone' : `their ${theirs.length} phones`}` : ''}.`} : {ok: false, text: `Could not remove ${m.name}. Try again.`});
   };
 
   return (
@@ -117,15 +157,19 @@ export function Family() {
         return (
           <Card key={m.id} padding={4}>
             <VStack gap={2}>
-              <HStack gap={3} vAlign="center">
-                <Avatar name={m.name} size="lg" tooltip={false} />
-                <VStack gap={0}>
-                  <Heading level={2}>{m.id === me ? `${m.name} (you)` : m.name}</Heading>
-                  <Text type="supporting" color="secondary">
-                    {m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation || 'Family member'}
-                  </Text>
-                </VStack>
-              </HStack>
+              <List density="spacious">
+                <ListItem
+                  itemKey={m.id}
+                  swipe={m.id === me ? undefined : personSwipe}
+                  startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
+                  label={<Heading level={2}>{m.id === me ? `${m.name} (you)` : m.name}</Heading>}
+                  description={
+                    <Text type="supporting" color="secondary">
+                      {m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation || 'Family member'}
+                    </Text>
+                  }
+                />
+              </List>
               {mine.length > 0 && (
                 <Fold
                   label={`${m.name}’s phones`}
@@ -214,6 +258,16 @@ export function Family() {
         </Fold>
       </Card>
 
+      {members.length > 1 && <Text color="secondary">Someone added twice, or no longer in the family? Swipe their name to the left to remove them.</Text>}
+      {leaving && (
+        <RemovePersonDialog
+          person={leaving}
+          phones={devices.filter(d => d.memberId === leaving.id).length}
+          entries={items.filter(i => i.ownerId === leaving.id && !i.inBin).length}
+          onRemove={() => void removePerson(leaving)}
+          onKeep={closeLeaving}
+        />
+      )}
       {removing && <RemovePhoneDialog phone={removing} owner={memberName(removing.memberId)} onRemove={() => void removePhone(removing)} onKeep={closeRemove} />}
     </Screen>
   );
@@ -410,6 +464,34 @@ function RemovePhoneDialog({phone, owner, onRemove, onKeep}: {phone: ActiveDevic
         <VStack gap={3}>
           <Button label="Remove the phone" variant="destructive" size="lg" width="100%" onClick={onRemove} />
           <Button label="Keep it" size="lg" width="100%" onClick={onKeep} />
+        </VStack>
+      </VStack>
+    </Dialog>
+  );
+}
+
+/** Taking a person off the list: what happens to their phones and entries, in plain words. */
+function RemovePersonDialog({person, phones, entries, onRemove, onKeep}: {person: Member; phones: number; entries: number; onRemove(): void; onKeep(): void}) {
+  return (
+    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={`Remove ${person.name}?`}>
+      <VStack gap={4}>
+        <VStack gap={3} hAlign="center">
+          <Icon icon={TrashIcon} size="lg" color="error" />
+          <Heading level={2} justify="center">{`Remove ${person.name}?`}</Heading>
+          <Text justify="center">
+            {phones
+              ? `${person.name} leaves the family list, and ${phones === 1 ? 'their phone leaves' : `their ${phones} phones leave`} the family too.`
+              : `${person.name} leaves the family list.`}
+          </Text>
+          {entries > 0 && (
+            <Text color="secondary" justify="center">
+              {`${entries === 1 ? 'Their 1 entry stays' : `Their ${entries} entries stay`} in the Family Potli under their name. If they join again with the same name, the entries are theirs again.`}
+            </Text>
+          )}
+        </VStack>
+        <VStack gap={3}>
+          <Button label={`Remove ${person.name}`} variant="destructive" size="lg" width="100%" onClick={onRemove} />
+          <Button label="Keep them" size="lg" width="100%" onClick={onKeep} />
         </VStack>
       </VStack>
     </Dialog>
