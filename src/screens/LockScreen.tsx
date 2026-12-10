@@ -48,35 +48,71 @@ export function LockScreen() {
     setChecking(true);
     setProblem(null);
     const r = await v.unlockWithPasskey();
-    if (!r.ok) {
-      setChecking(false);
-      // An automatic ask that the phone refused or the person closed stays quiet:
-      // the button is still there.
-      if ('passkey' in r && !isAutomatic) {
-        setProblem(PASSKEY_PROBLEM[r.passkey]);
-        setUsePassword(true);
-      }
+    if (r.ok) return true;
+    setChecking(false);
+    // An automatic ask that the phone refused or the person closed stays quiet:
+    // the button is still there.
+    if ('passkey' in r && !isAutomatic) {
+      setProblem(PASSKEY_PROBLEM[r.passkey]);
+      setUsePassword(true);
     }
+    return false;
   };
 
   // Ask for the fingerprint or face straight away when Potli opens or comes back to the
   // front, so there is nothing to tap first. The phone's own prompt shows where its sensor is.
-  // Some phones (often iPhone) only allow the ask after a tap; then the button below does it.
+  // iPhone refuses the ask while the page is not yet focused (it is shown before it gets
+  // focus when the app comes back), so wait for focus; the button below stays as a fallback.
   const asked = useRef(false);
   useEffect(() => {
     if (!v.hasPasskey) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    let retried = false;
     const ask = () => {
       if (asked.current || document.visibilityState !== 'visible') return;
+      if (!document.hasFocus()) {
+        // Focus usually follows within a moment; ask then (or after a short wait anyway).
+        if (wait === undefined) wait = setTimeout(() => ((wait = undefined), go()), 1200);
+        return;
+      }
+      go();
+    };
+    const go = () => {
+      if (wait !== undefined) clearTimeout(wait);
+      wait = undefined;
+      if (asked.current || document.visibilityState !== 'visible') return;
       asked.current = true;
-      void tryFingerprint(true);
+      const at = Date.now();
+      void tryFingerprint(true).then(ok => {
+        // Refused at once (not by the person: no prompt showed): try once more when focused.
+        if (ok || retried || Date.now() - at > 600) return;
+        retried = true;
+        asked.current = false;
+        if (document.hasFocus()) go();
+      });
     };
     const onVisible = () => {
       if (document.visibilityState === 'hidden') asked.current = false;
       else ask();
     };
+    const onFocus = () => {
+      if (!asked.current && document.visibilityState === 'visible') go();
+    };
+    const onShow = (e: PageTransitionEvent) => {
+      // Back from the phone's page cache: a fresh ask.
+      if (e.persisted) asked.current = false;
+      ask();
+    };
     ask();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      if (wait !== undefined) clearTimeout(wait);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onShow);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.hasPasskey]);
 

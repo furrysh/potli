@@ -58,7 +58,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Undo after a delete | `useDeleteWithUndo` (toast with Undo) | |
 | Choices from a sheet | `BottomSheet` with full-width buttons, Cancel last as ghost | See `FamilyPhotoInput.tsx` |
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
-| Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide) | Never show a secret without a tap |
+| Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide shown as a `CountdownRing`: round, seconds in the middle, red for the last 5) | Never show a secret without a tap. Ring like authenticator apps (Kshitij, 10 Dec) |
 | Loading | `HomeSkeleton` / `RowsSkeleton`, through `Screen`'s `skeleton` prop | No spinners on whole pages |
 | Waiting on another phone or on Google | `WaitSteps` (`src/components/WaitSteps.tsx`): ticks for done steps, a spinner on the running one, a grey note under it | Joining and Add a phone |
 | Typing boxes | `TextInput` with a label and, when needed, a grey `description`. **No placeholder text or example numbers inside boxes** | Example numbers confused older members (Kshitij, 10 Dec) |

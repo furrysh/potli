@@ -4,7 +4,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
-import {ProgressBar} from '@astryxdesign/core/ProgressBar';
+import {CountdownRing} from './CountdownRing';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Card} from '@astryxdesign/core/Card';
 import {RiseIn} from './Motion';
@@ -73,8 +73,8 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
               {isPin ? spaced(secret.value) : secret.value}
             </Text>
           </RiseIn>
-          <ProgressBar label={`Hides in ${secondsLeft} seconds`} value={secondsLeft} max={REVEAL_SECONDS} />
-          <HStack gap={2} wrap="wrap">
+          <HStack gap={3} wrap="wrap" vAlign="center">
+            <CountdownRing secondsLeft={secondsLeft} total={REVEAL_SECONDS} label={`Hides in ${secondsLeft} seconds`} />
             <Button label="Hide now" size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
             {canCopy && (
               <Button
