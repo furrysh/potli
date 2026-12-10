@@ -20,7 +20,11 @@ function walk(dir) {
 const sha256 = file => createHash('sha256').update(readFileSync(join(dist, file))).digest('hex');
 
 const files = walk(dist).filter(f => f !== 'sw.js' && f !== 'release-hashes.txt').sort();
-const offline = files.filter(f => !NOT_OFFLINE.has(f));
+// The scanner's paper-finding model (3.4 MB) is kept on the phone in its own store, named by its
+// fingerprint: downloaded once with the first install, and again only when the model itself changes.
+const mlFiles = files.filter(f => f.startsWith('scanic-ml/'));
+const mlVersion = createHash('sha256').update(mlFiles.map(f => `${f} ${sha256(f)}`).join('\n')).digest('hex').slice(0, 16);
+const offline = files.filter(f => !NOT_OFFLINE.has(f) && !f.startsWith('scanic-ml/'));
 // google.html loads its own script chunk; keep only the main page's files offline.
 const google = readFileSync(join(dist, 'google.html'), 'utf8');
 const googleOnly = new Set([...google.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1]));
@@ -36,8 +40,8 @@ const version = createHash('sha256')
 const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
 const list = ['./', ...precache.filter(f => f !== 'index.html').map(f => './' + f)];
 const appVersion = /APP_VERSION = '([^']+)'/.exec(readFileSync(new URL('../src/app/version.ts', import.meta.url), 'utf8'))?.[1] ?? '';
-writeFileSync(join(dist, 'sw.js'), template.replace('__VERSION__', version).replace('__APP_VERSION__', appVersion).replace('__FILES__', JSON.stringify(list, null, 2)));
+writeFileSync(join(dist, 'sw.js'), template.replace('__VERSION__', version).replace('__APP_VERSION__', appVersion).replace('__FILES__', JSON.stringify(list, null, 2)).replace('__ML_VERSION__', mlVersion).replace('__ML_FILES__', JSON.stringify(mlFiles.map(f => './' + f))));
 
 const published = [...files, 'sw.js'].sort();
 writeFileSync(join(dist, 'release-hashes.txt'), published.map(f => `${sha256(f)}  ${f}`).join('\n') + '\n');
-console.log(`Offline copy ${version}: ${list.length} files. Fingerprints for ${published.length} files in release-hashes.txt.`);
+console.log(`Offline copy ${version}: ${list.length} files, scanner model ${mlVersion}: ${mlFiles.length} files. Fingerprints for ${published.length} files in release-hashes.txt.`);

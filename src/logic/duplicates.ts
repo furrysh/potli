@@ -15,10 +15,11 @@ export function identityKey(d: DraftRecord): string | null {
   switch (d.type) {
     case 'card':
       return join(t(d.issuer), n(d.last4));
-    case 'upi':
-      // Older entries kept the UPI ID; new ones: the same app and bank for the same person.
-      if (d.upiId?.trim()) return join(t(d.upiId));
-      return join(t(d.upiApp), t(d.issuer), t(d.holder));
+    case 'upi': {
+      // Same app, same bank, same person (older entries also had a UPI ID; it is not needed).
+      const u = upiParts(d);
+      return join(u.app, u.bank, u.holder);
+    }
     case 'login':
       return join(d.site?.trim() ? normaliseSite(d.site) : null, t(d.username));
     case 'bank':
@@ -34,9 +35,49 @@ export function identityKey(d: DraftRecord): string | null {
   }
 }
 
+type Known = DraftRecord & {ownerId?: string; title?: string; facts?: Array<[string, string]>};
+
+/** A UPI entry's app, bank and person, from today's fields or from an older entry's saved facts. */
+function upiParts(d: Known): {app: string | null; bank: string | null; holder: string | null} {
+  const fact = (...labels: string[]) => d.facts?.find(f => labels.includes(f[0]))?.[1];
+  const t = (v?: string) => (v && v.trim() ? normaliseText(v) : null);
+  return {
+    app: t(d.upiApp ?? fact('App', 'Which app') ?? d.title?.replace(/\s*UPI\b.*$/i, '')),
+    bank: t(d.issuer ?? fact('Bank', 'Linked bank')),
+    holder: t(d.holder ?? d.ownerId),
+  };
+}
+
+/** Are these the same thing? Same identity; for UPI, an unknown bank on an older entry still matches. */
+export function isSame(a: Known, b: Known): boolean {
+  if (a.type !== b.type) return false;
+  if (a.type === 'upi') {
+    const x = upiParts(a);
+    const y = upiParts(b);
+    if (a.upiId?.trim() && b.upiId?.trim() && normaliseText(a.upiId) === normaliseText(b.upiId)) return true;
+    return !!x.app && x.app === y.app && !!x.holder && x.holder === y.holder && (!x.bank || !y.bank || x.bank === y.bank);
+  }
+  const key = identityKey(a);
+  return !!key && key === identityKey(b);
+}
+
 /** Finds an existing record (bin included) with the same identity. */
-export function findDuplicate(draft: DraftRecord, existing: Item[]): Item | null {
-  const key = identityKey(draft);
-  if (!key) return null;
-  return existing.find(i => identityKey(i) === key) ?? null;
+export function findDuplicate(draft: Known, existing: Item[]): Item | null {
+  if (draft.type === 'upi' ? !upiParts(draft).app && !draft.upiId?.trim() : !identityKey(draft)) return null;
+  return existing.find(i => isSame(draft, i)) ?? null;
+}
+
+/** Things saved more than once (outside the Bin), so the family can delete the extra copy. */
+export function duplicateGroups(items: Item[]): Item[][] {
+  const live = items.filter(i => !i.inBin);
+  const groups: Item[][] = [];
+  const used = new Set<string>();
+  for (const a of live) {
+    if (used.has(a.id)) continue;
+    const same = live.filter(b => b.id !== a.id && !used.has(b.id) && isSame(a, b));
+    if (!same.length) continue;
+    for (const x of [a, ...same]) used.add(x.id);
+    groups.push([a, ...same]);
+  }
+  return groups;
 }

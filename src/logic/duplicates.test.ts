@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {findDuplicate, identityKey} from './duplicates';
+import {duplicateGroups, findDuplicate, identityKey} from './duplicates';
 import type {Item} from './types';
 
 const base = {facts: [], secrets: [], ownerId: 'dad'};
@@ -53,4 +53,22 @@ describe('findDuplicate', () => {
   it('does not match across types', () => {
     expect(findDuplicate({type: 'card', issuer: 'LIC', last4: '6789'}, existing)).toBeNull();
   });
+
+describe('UPI saved twice (Kshitij, 10 Dec)', () => {
+  const old: Item = {facts: [['UPI ID', 'rashmi@oksbi'], ['Which app', 'Google Pay'], ['Linked bank', 'SBI']], secrets: [], ownerId: 'rashmi', id: 'o1', title: 'Google Pay UPI', type: 'upi', upiId: 'rashmi@oksbi'};
+  it('a new entry matches an older one that had a UPI ID', () => {
+    expect(findDuplicate({type: 'upi', upiApp: 'Google Pay', issuer: 'SBI', holder: 'rashmi'}, [old])?.id).toBe('o1');
+  });
+  it('an older entry with no bank still matches the same app for the same person', () => {
+    const noBank: Item = {...old, id: 'o2', facts: [['Which app', 'Google Pay']], upiId: undefined};
+    expect(findDuplicate({type: 'upi', upiApp: 'Google Pay', issuer: 'HDFC', holder: 'rashmi'}, [noBank])?.id).toBe('o2');
+  });
+  it('the same app on another bank is a different entry', () => {
+    expect(findDuplicate({type: 'upi', upiApp: 'Google Pay', issuer: 'HDFC', holder: 'rashmi'}, [old])).toBeNull();
+  });
+  it('lists copies already saved, so one can be deleted', () => {
+    const copy: Item = {...old, id: 'o3', upiId: undefined, upiApp: 'Google Pay', issuer: 'SBI', facts: [['App', 'Google Pay'], ['Bank', 'SBI']]};
+    expect(duplicateGroups([old, copy, {...old, id: 'o4', inBin: true}]).map(g => g.map(i => i.id))).toEqual([['o1', 'o3']]);
+  });
+});
 });

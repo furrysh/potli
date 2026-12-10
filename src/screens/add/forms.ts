@@ -102,7 +102,8 @@ export const FORMS: Record<ItemType, TypeForm> = {
       {key: 'UPI PIN', label: 'UPI PIN', kind: 'secret-pin', length: 6},
       {key: 'App lock PIN', label: 'App lock PIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],
-    makeTitle: d => `${d.app} UPI`,
+    // The bank is in the name: the same app on two banks must not look like a copy.
+    makeTitle: d => (d.issuer ? `${d.app} UPI (${d.issuer})` : `${d.app} UPI`),
   },
   login: {
     identityTitle: 'Which website or app?',

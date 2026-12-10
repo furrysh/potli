@@ -7,9 +7,21 @@ const VERSION = '__VERSION__';
 const APP_VERSION = '__APP_VERSION__';
 const FILES = __FILES__;
 const CACHE = 'potli-' + VERSION;
+// The scanner's paper finder (3.4 MB) has its own store, kept from one release to the next
+// while the model is the same, so an update does not download it again. Works offline.
+const ML_FILES = __ML_FILES__;
+const ML_CACHE = 'scanml-__ML_VERSION__';
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))));
+  event.waitUntil(
+    caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() =>
+      caches.open(ML_CACHE).then(ml =>
+        Promise.all(ML_FILES.map(f => ml.match(f).then(hit => hit || ml.add(new Request(f, {cache: 'reload'}))))).catch(() => {
+          // No room or no signal now: the scanner fetches and keeps the files on its first use.
+        }),
+      ),
+    ),
+  );
 });
 
 // A new release waits until Potli says it may take over (src/app/update.ts): while
@@ -20,7 +32,7 @@ self.addEventListener('message', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('potli-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('potli-') && k !== CACHE) || (k.startsWith('scanml-') && k !== ML_CACHE)).map(k => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -35,6 +47,15 @@ self.addEventListener('fetch', event => {
   if (path === null) return;
   // The Google sign-in page always comes fresh from the website.
   if (path === 'google.html') return;
+  if (path.startsWith('scanic-ml/')) {
+    const k = './' + path;
+    event.respondWith(
+      caches.open(ML_CACHE).then(ml =>
+        ml.match(k).then(hit => hit || fetch(request).then(res => (res.ok && ML_FILES.includes(k) ? ml.put(k, res.clone()).then(() => res) : res))),
+      ),
+    );
+    return;
+  }
   const key = request.mode === 'navigate' && (path === '' || path === 'index.html') ? './' : './' + path;
   event.respondWith(caches.open(CACHE).then(cache => cache.match(key).then(hit => hit || fetch(request))));
 });

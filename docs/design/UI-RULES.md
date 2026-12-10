@@ -73,7 +73,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
 | Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
 | New version of Potli | No question: Check for updates installs it at once (button spins, "Updating Potli…"), toast after unlocking | Kshitij, 10 Dec |
-| Scanning a paper | `PaperScanner`: dark full screen, a page-shaped frame (white corners, green when well placed), ONE instruction at a time from `docs/guide.ts` with a big arrow over the camera, spoken aloud (speaker `IconButton` turns voice off, kept on this phone), a buzz when the photo is taken by itself | Directions for older hands (Kshitij, 10 Dec) |
+| Scanning a paper | `PaperScanner`: dark full screen, a frame that takes the paper's own shape once seen (upright, sideways, card, long receipt; white corners, green when well placed), paper found by the learned finder (scanic-ml, served by Potli and kept on the phone for offline use), sharpest of 4 frames kept, ONE instruction at a time from `docs/guide.ts` with a big arrow over the camera, spoken aloud (speaker `IconButton` turns voice off, kept on this phone), a buzz when the photo is taken by itself | Directions for older hands (Kshitij, 10 Dec) |
 | Take a document out of Potli | "Share or save" button: phone share sheet, else downloads (`shareOrSave` in `docs/pages.ts`) | |
 
 ## 5. Type, spacing and shape (set in the theme, don't override)
