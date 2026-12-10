@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/finish-build.mjs",
+    "dev": "node scripts/copy-scanic-ml.mjs && vite",
+    "build": "node scripts/copy-scanic-ml.mjs && tsc -b && vite build && node scripts/finish-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
@@ -37,6 +37,7 @@
     "fake-indexeddb": "6.2.9",
     "jsdom": "31.0.1",
     "oxlint": "1.97.0",
+    "scanic-ml": "0.2.0",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

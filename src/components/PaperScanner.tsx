@@ -22,6 +22,7 @@ import {
 import type {ComponentType, SVGProps} from 'react';
 import {guide, type Arrow, type Guide} from '../docs/guide';
 import type {Corners, ScannedPage} from '../docs/scan';
+import {grayOf, sharpness} from '../docs/sharp';
 import {blend, createSteadier, moved, STEADY} from '../docs/steady';
 
 export interface KeptPage {
@@ -65,6 +66,30 @@ function speak(text: string) {
 
 /** Seconds without a paper before Potli suggests just pressing Take photo. */
 const LOST_HINT_MS = 6000;
+
+/** Frames grabbed for each photo; the sharpest one is kept (a shaky hand blurs some of them). */
+const BURST = 4;
+
+/** Waits for the camera's next new frame (or a tenth of a second where phones can't tell). */
+function nextFrame(v: HTMLVideoElement): Promise<void> {
+  return new Promise(done => {
+    const rv = v as HTMLVideoElement & {requestVideoFrameCallback?: (cb: () => void) => number};
+    if (rv.requestVideoFrameCallback) {
+      const t = setTimeout(done, 200);
+      rv.requestVideoFrameCallback(() => {
+        clearTimeout(t);
+        done();
+      });
+    } else setTimeout(done, 100);
+  });
+}
+
+/** The paper's own shape, width over height (a receipt is tall, a card or a landscape page is wide). */
+function shapeOf(c: Corners): number {
+  const w = (Math.hypot(c.topRight.x - c.topLeft.x, c.topRight.y - c.topLeft.y) + Math.hypot(c.bottomRight.x - c.bottomLeft.x, c.bottomRight.y - c.bottomLeft.y)) / 2;
+  const h = (Math.hypot(c.bottomLeft.x - c.topLeft.x, c.bottomLeft.y - c.topLeft.y) + Math.hypot(c.bottomRight.x - c.topRight.x, c.bottomRight.y - c.topRight.y)) / 2;
+  return h ? w / h : 1 / 1.414;
+}
 
 /** Area of the outline as a share of the picture: a tiny outline is not a paper held up to the camera. */
 function share(c: Corners, w: number, h: number): number {
@@ -132,6 +157,8 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   const said = useRef({text: '', at: 0, seen: '', since: 0});
   // The outline glides to each new look instead of jumping (60 frames a second between looks).
   const [drawn, setDrawn] = useState<Corners | null>(null);
+  // The frame takes the paper's own shape once it is seen: upright, sideways, a card or a long receipt.
+  const [shape, setShape] = useState(1 / 1.414);
   useEffect(() => {
     let frame = 0;
     if (!corners) {
@@ -175,9 +202,12 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         return setProblem('Potli could not open the camera. Allow the camera for Potli in your phone settings.');
       }
       if (stopped) return stream.getTracks().forEach(t => t.stop());
+      void import('../docs/scan').then(m => m.warmUp());
       track.current = stream.getVideoTracks()[0] ?? null;
-      const caps = (track.current?.getCapabilities?.() ?? {}) as {torch?: boolean};
+      const caps = (track.current?.getCapabilities?.() ?? {}) as {torch?: boolean; focusMode?: string[]};
       if (caps.torch) setTorch('off');
+      // Keep focusing as the hand moves (Android Chrome; iPhone focuses by itself).
+      if (caps.focusMode?.includes('continuous')) await track.current?.applyConstraints({advanced: [{focusMode: 'continuous'} as MediaTrackConstraintSet]}).catch(() => {});
       const v = video.current!;
       v.srcObject = stream;
       await v.play().catch(() => {});
@@ -235,6 +265,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
         const look = steadier.current.s.look(full && share(full, W, H) > 0.04 ? full : null);
         seen.current = {c: look.shown, misses: 0};
         setCorners(look.shown);
+        if (look.shown) setShape(s => s + (Math.min(2.6, Math.max(0.38, shapeOf(look.shown!))) - s) * 0.35);
         if (look.shown) lastFound.current = Date.now();
         if (!look.shown && !armed.current) {
           armed.current = true;
@@ -270,10 +301,32 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     if (!v?.videoWidth || busy) return;
     setBusy(true);
     try {
-      const c = document.createElement('canvas');
-      c.width = v.videoWidth;
-      c.height = v.videoHeight;
-      c.getContext('2d')!.drawImage(v, 0, 0);
+      // A few frames in a row; keep the sharpest (judged on the paper where it was seen).
+      const at = seen.current.c;
+      const box = (() => {
+        if (!at) return {x: 0, y: 0, w: v.videoWidth, h: v.videoHeight};
+        const xs = [at.topLeft.x, at.topRight.x, at.bottomRight.x, at.bottomLeft.x];
+        const ys = [at.topLeft.y, at.topRight.y, at.bottomRight.y, at.bottomLeft.y];
+        const x = Math.max(0, Math.min(...xs));
+        const y = Math.max(0, Math.min(...ys));
+        return {x, y, w: Math.max(8, Math.min(v.videoWidth, Math.max(...xs)) - x), h: Math.max(8, Math.min(v.videoHeight, Math.max(...ys)) - y)};
+      })();
+      let c: HTMLCanvasElement | null = null;
+      let best = -1;
+      for (let i = 0; i < BURST; i++) {
+        if (i) await nextFrame(v);
+        const f = document.createElement('canvas');
+        f.width = v.videoWidth;
+        f.height = v.videoHeight;
+        f.getContext('2d')!.drawImage(v, 0, 0);
+        const g = grayOf(f, box);
+        const s = sharpness(g.gray, g.w, g.h);
+        if (s > best) {
+          best = s;
+          c = f;
+        }
+      }
+      if (!c) throw new Error('no frame');
       const {scanPhoto} = await import('../docs/scan');
       const r = await scanPhoto(c, seen.current.c);
       setReview({...r, showWhole: false});
@@ -353,7 +406,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   // The frame to line the paper up with: a page shape in the middle of the picture.
   const frame = (() => {
     if (!size.w) return null;
-    const ratio = 1 / 1.414;
+    const ratio = shape;
     let fh = size.h * 0.78;
     let fw = fh * ratio;
     if (fw > size.w * 0.84) {

@@ -20,7 +20,8 @@ function walk(dir) {
 const sha256 = file => createHash('sha256').update(readFileSync(join(dist, file))).digest('hex');
 
 const files = walk(dist).filter(f => f !== 'sw.js' && f !== 'release-hashes.txt').sort();
-const offline = files.filter(f => !NOT_OFFLINE.has(f));
+// The scanner's paper-finding model (3.4 MB) is fetched on first scan, not with every update; offline, the simpler finder is used.
+const offline = files.filter(f => !NOT_OFFLINE.has(f) && !f.startsWith('scanic-ml/'));
 // google.html loads its own script chunk; keep only the main page's files offline.
 const google = readFileSync(join(dist, 'google.html'), 'utf8');
 const googleOnly = new Set([...google.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1]));
