@@ -65,14 +65,14 @@ export function Family() {
     }
   };
 
-  // Swipe a phone's row to the right to remove it: the only way, kept out of sight on purpose (Kshitij, 9 Dec).
+  // Swipe a phone's row to the left to remove it (like every delete in Potli): the only way, kept out of sight on purpose (Kshitij, 9-10 Dec).
   // This phone's own row never gets the swipe.
   // A new id closes a row left open after the question is answered.
   const [swipeRound, setSwipeRound] = useState(0);
   const swipe = useMemo(
     () =>
       createSwipe({
-        leading: [{id: `remove-${swipeRound}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.deviceId === itemKey) ?? null)}],
+        trailing: [{id: `remove-${swipeRound}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving(devices.find(d => d.deviceId === itemKey) ?? null)}],
       }),
     [devices, swipeRound],
   );
@@ -161,7 +161,7 @@ export function Family() {
                       );
                     })}
                   </List>
-                  {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">Lost or sold? Swipe that phone to the right to remove it.</Text>}
+                  {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">Lost or sold? Swipe that phone to the left to remove it.</Text>}
                 </Fold>
               )}
             </VStack>

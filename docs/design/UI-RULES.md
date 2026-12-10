@@ -51,7 +51,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Highlight card | `Card variant="yellow"` (Family register) or a tone variant (`pink`, `blue`, `green`, `orange`, `purple`) | Tints only, no extra borders |
 | Main action | `Button variant="primary" size="lg" width="100%"` (plum pill) | **At most one per screen** |
 | Other actions | `Button size="lg"` (secondary pill) or `variant="ghost"` for a quiet text-style action | |
-| Remove one row or thing | `Button variant="danger-soft"` (soft red pill) | |
+| Remove one row or thing | Swipe the row to the LEFT (`createSwipe` trailing), then confirm in a dialog; grey hint line under the list. `Button variant="danger-soft"` only where a row has no swipe | Every delete swipes right to left (Kshitij, 10 Dec) |
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE |
 | Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
 | Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
