@@ -20,6 +20,7 @@ import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {Documents} from '../components/Documents';
 import type {ItemType} from '../logic/types';
+import {isSame} from '../logic/duplicates';
 
 /** Papers belong with accounts, policies, deposits, loans and documents, not with PINs or passwords. */
 const DOC_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
@@ -32,6 +33,8 @@ export function ItemDetail({id}: {id: string}) {
   const item = items.find(i => i.id === id);
   if (!item) return <Screen title="Not found">{null}</Screen>;
   const name = itemName(item);
+  // The same thing saved again: point to the other copy, so one can be deleted.
+  const other = item.inBin ? undefined : items.find(i => i.id !== item.id && !i.inBin && isSame(item, i));
   const noNominee = item.facts.some(([k, v]) => k === 'Nominee' && v === 'Not added');
 
   return (
@@ -40,6 +43,14 @@ export function ItemDetail({id}: {id: string}) {
       titleStart={<ItemBadge item={item} size={56} />}
       subtitle={`${TYPE_LABEL[item.type]}${item.caretakerId ? ` · looked after by ${memberName(item.caretakerId)}` : ''}`}
     >
+      {other && (
+        <Banner
+          status="warning"
+          title="This is saved twice"
+          description={canDelete(item, ME) ? 'Check which one is right, then delete the other one with Delete below.' : `Only ${memberName(item.ownerId)} can delete the extra one.`}
+          endContent={<Button label="Open the other one" onClick={() => nav.replace({name: 'item', id: other.id})} />}
+        />
+      )}
       {item.inBin && (
         <Banner status="warning" title="This is in the Bin" description="It will be removed for good after 30 days." endContent={<Button label="Bring it back" onClick={() => restore(item.id)} />} />
       )}

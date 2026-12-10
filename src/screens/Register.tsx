@@ -12,7 +12,8 @@ import {Button} from '@astryxdesign/core/Button';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Screen} from '../components/Screen';
-import {ItemBadge, TYPE_LABEL} from '../components/itemMeta';
+import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
+import {duplicateGroups} from '../logic/duplicates';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {memberName} from '../app/family';
@@ -53,10 +54,21 @@ export function Register() {
   const showToast = useToast();
   const shown = items.filter(i => !i.inBin && REGISTER_TYPES.includes(i.type));
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
+  // Saved more than once (before the check caught it, or from two phones at once).
+  const copies = duplicateGroups(shown);
+  const isCopy = new Set(copies.flat().map(i => i.id));
 
   return (
     <Screen title="Family Potli" loadingKey="register">
       <Text color="secondary">Everything each person has, in one list, including people without a phone. PINs and passwords stay hidden here.</Text>
+      {copies.map(g => (
+        <Banner
+          key={g[0].id}
+          status="warning"
+          title={`${itemName(g[0])} is saved ${g.length === 2 ? 'twice' : `${g.length} times`}`}
+          description={`Open the extra one below (marked “Saved twice”) and delete it. Only ${memberName(g[0].ownerId)} can.`}
+        />
+      ))}
       {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
 
       {members.map(m => {
@@ -90,6 +102,7 @@ export function Register() {
                     description={
                       <VStack gap={1} hAlign="start">
                         <Text type="supporting" color="secondary">{where ? `Kept in: ${where}` : nominee ? `Nominee: ${nominee}` : TYPE_LABEL[i.type]}</Text>
+                        {isCopy.has(i.id) && <Badge variant="warning" label="Saved twice" />}
                         {nominee === 'Not added' ? <Badge variant="warning" label="No nominee" /> : i.dueSoon ? <Badge variant="info" label={i.dueSoon} /> : null}
                       </VStack>
                     }
