@@ -62,12 +62,14 @@ export function NavProvider({children}: {children: ReactNode}) {
   }, []);
 
   useEffect(() => {
-    const onPop = () => {
+    const onPop = (e: PopStateEvent) => {
       if (skipPop.current) {
         skipPop.current = false;
         return;
       }
-      setDirection('back');
+      // Android's back swipe already slides the pages itself (Chrome's own back
+      // animation); sliding again on top of it looked jerky, so Potli then just shows the page.
+      setDirection((e as PopStateEvent & {hasUAVisualTransition?: boolean}).hasUAVisualTransition ? 'none' : 'back');
       setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
     };
     window.addEventListener('popstate', onPop);

@@ -11,7 +11,7 @@ import {Avatar} from '@astryxdesign/core/Avatar';
 import {Icon} from '@astryxdesign/core/Icon';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
-import {Collapsible} from '@astryxdesign/core/Collapsible';
+import {Fold} from '../components/Fold';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {createSwipe} from '@astryxdesign/core/Swipe';
@@ -127,8 +127,8 @@ export function Family() {
                 </VStack>
               </HStack>
               {mine.length > 0 && (
-                <Collapsible
-                  defaultIsOpen={false}
+                <Fold
+                  label={`${m.name}’s phones`}
                   trigger={
                     <Text weight="semibold">
                       {mine.length === 1 ? '1 phone' : `${mine.length} phones`}
@@ -162,7 +162,7 @@ export function Family() {
                     })}
                   </List>
                   {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">Lost or sold? Swipe that phone to the right to remove it.</Text>}
-                </Collapsible>
+                </Fold>
               )}
             </VStack>
           </Card>
@@ -191,7 +191,7 @@ export function Family() {
       )}
 
       <Card padding={4}>
-        <Collapsible defaultIsOpen={false} trigger={
+        <Fold label="phone history" trigger={
             <VStack gap={1} hAlign="start">
               <Heading level={2}>Phone history</Heading>
               <Text color="secondary">Who added or removed each phone</Text>
@@ -211,7 +211,7 @@ export function Family() {
               />
             ))}
           </List>
-        </Collapsible>
+        </Fold>
       </Card>
 
       {removing && <RemovePhoneDialog phone={removing} owner={memberName(removing.memberId)} onRemove={() => void removePhone(removing)} onKeep={closeRemove} />}
@@ -318,7 +318,8 @@ function GoogleAccounts() {
   };
   const count = people?.length;
   return (
-    <Collapsible
+    <Fold
+      label="Google accounts"
       isOpen={isOpen}
       onOpenChange={toggle}
       trigger={
@@ -385,7 +386,7 @@ function GoogleAccounts() {
         />
       )}
     </VStack>
-    </Collapsible>
+    </Fold>
   );
 }
 
