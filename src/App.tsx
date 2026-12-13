@@ -24,8 +24,10 @@ import {AddPhone} from './screens/AddPhone';
 import {Settings} from './screens/Settings';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
+import {PrintList} from './screens/PrintList';
 import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
+import {useLanguage} from './i18n';
 
 /** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
@@ -59,6 +61,8 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
       return <Bin />;
     case 'about':
       return <About />;
+    case 'print':
+      return <PrintList memberId={route.memberId} />;
     default:
       // A page from an older version (kept in a draft across an update) opens Home instead.
       return <Home />;
@@ -89,6 +93,8 @@ function AutoSync() {
 
 function Gate({isSplash}: {isSplash: boolean}) {
   const v = useVault();
+  // A new language re-draws every screen below, keeping the open page and the unlocked locker.
+  useLanguage();
   if (isSplash || v.phase === 'starting') return <Splash />;
   if (v.phase === 'broken') return <Broken />;
   if (v.phase === 'erased') return <ErasedScreen />;

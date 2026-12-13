@@ -1,4 +1,5 @@
 import type {Member} from '../logic/types';
+import {t} from '../i18n';
 
 /**
  * Who is in the family and who holds this phone, for wording such as
@@ -27,6 +28,7 @@ export function memberName(id: string): string {
   return current.members.find(m => m.id === id)?.name ?? 'Someone';
 }
 
-export function possessive(id: string): string {
-  return id === current.me ? 'Your' : `${memberName(id)}'s`;
+/** "Your SBI debit card", "Mom's SBI debit card" (each language puts the name where it goes). */
+export function possessive(id: string, thing: string): string {
+  return id === current.me ? t('Your {thing}', {thing}) : t("{name}'s {thing}", {name: memberName(id), thing});
 }

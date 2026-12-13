@@ -11,6 +11,7 @@ import {RiseIn} from './Motion';
 import {useToast} from '@astryxdesign/core/Toast';
 import {EyeIcon, EyeSlashIcon, ShieldExclamationIcon, ClipboardIcon} from '@heroicons/react/24/outline';
 import type {Item} from '../logic/types';
+import {t} from '../i18n';
 
 export const REVEAL_SECONDS = 30;
 
@@ -49,7 +50,7 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
       <StackItem size="fill">
         <VStack gap={0.5}>
           <Text size="lg" weight="semibold">
-            {secret.label}
+            {t(secret.label)}
           </Text>
           <Text type="code" color="secondary" aria-hidden>
             • • • •
@@ -57,7 +58,7 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
         </VStack>
       </StackItem>
       <StackItem size="static">
-        <Button label="Show" aria-label={`Show ${secret.label}`} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
+        <Button label={t('Show')} aria-label={t('Show {label}', {label: t(secret.label)})} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
       </StackItem>
     </HStack>
   );
@@ -66,7 +67,7 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
       {isShown ? (
         <VStack gap={2}>
           <Text size="lg" weight="semibold" color="secondary">
-            {secret.label}
+            {t(secret.label)}
           </Text>
           <RiseIn>
             <Text type="code" size={isPin ? '3xl' : 'xl'} weight="bold" hasTabularNumbers wordBreak="break-all">
@@ -74,17 +75,17 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
             </Text>
           </RiseIn>
           <HStack gap={3} wrap="wrap" vAlign="center">
-            <CountdownRing secondsLeft={secondsLeft} total={REVEAL_SECONDS} label={`Hides in ${secondsLeft} seconds`} />
-            <Button label="Hide now" size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
+            <CountdownRing secondsLeft={secondsLeft} total={REVEAL_SECONDS} label={t('Hides in {secondsLeft} seconds', {secondsLeft})} />
+            <Button label={t('Hide now')} size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
             {canCopy && (
               <Button
-                label="Copy password"
+                label={t('Copy password')}
                 size="lg"
                 icon={<Icon icon={ClipboardIcon} />}
                 onClick={() => {
                   void navigator.clipboard?.writeText(secret.value);
                   showToast({
-                    body: 'Copied. Paste it straight away: your phone may keep copied text.',
+                    body: t('Copied. Paste it straight away: your phone may keep copied text.'),
                   });
                 }}
               />
@@ -105,7 +106,7 @@ export function PinWarning({one = false}: {one?: boolean}) {
     <Card variant="transparent" padding={3}>
       <HStack gap={2} vAlign="start">
         <Icon icon={ShieldExclamationIcon} color="warning" />
-        <Text>{one ? 'Banks never ask for this. Never read it out on a phone call.' : 'Banks never ask for these. Never read them out on a phone call.'}</Text>
+        <Text>{one ? t('Banks never ask for this. Never read it out on a phone call.') : t('Banks never ask for these. Never read them out on a phone call.')}</Text>
       </HStack>
     </Card>
   );

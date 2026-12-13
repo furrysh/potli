@@ -23,9 +23,11 @@ import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
 import type {Item, ItemType} from '../../logic/types';
 import {CATEGORY_TYPES, ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
-import {FORMS, MONTHS, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
+import {FORMS, MONTHS, shownChoice, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
+import {language, t, t as tr} from '../../i18n';
+import {phrase} from '../../i18n/phrase';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
 const STEPS: Step[] = ['type', 'owner', 'identity', 'details', 'secret', 'done'];
@@ -38,8 +40,8 @@ function ChoiceInput({field, options, value, onChange}: {field: Field; options: 
   return (
     <VStack gap={3}>
       <Selector
-        label={field.label}
-        options={options}
+        label={t(field.label)}
+        options={options.map(o => ({value: o, label: shownChoice(o)}))}
         value={isOther ? 'Other' : value || undefined}
         onChange={v => {
           const chosen = v ?? '';
@@ -47,16 +49,16 @@ function ChoiceInput({field, options, value, onChange}: {field: Field; options: 
           onChange(chosen === 'Other' ? '' : chosen);
         }}
         size="lg"
-        placeholder="Choose one"
+        placeholder={t('Choose one')}
         presentation="adaptive"
         hasSearch={options.length > 8}
         isOptional={field.isOptional}
-        description={field.description}
+        description={field.description && t(field.description)}
       />
       {isOther && (
         <TextInput
-          label={field.otherLabel ?? 'Type the name'}
-          description="Potli will offer it in the list next time."
+          label={field.otherLabel ? t(field.otherLabel) : t('Type the name')}
+          description={t('Potli will offer it in the list next time.')}
           value={value}
           onChange={onChange}
           size="lg"
@@ -82,7 +84,7 @@ function DateInput({field, kind, value, onChange}: {field: Field; kind: DateKind
     setParts(next);
     onChange(formatDate(kind, next));
   };
-  const pick = (label: string, options: string[], current: number | undefined, toPart: (v: string) => DateParts, shown?: (n: number) => string) => (
+  const pick = (label: string, options: Array<string | {value: string; label: string}>, current: number | undefined, toPart: (v: string) => DateParts, shown?: (n: number) => string) => (
     <StackItem size="fill">
       <Selector
         label={label}
@@ -99,14 +101,14 @@ function DateInput({field, kind, value, onChange}: {field: Field; kind: DateKind
   return (
     <VStack gap={2}>
       <Text size="lg" weight="semibold">
-        {field.label}
-        {field.isOptional ? ' (optional)' : ''}
+        {t(field.label)}
+        {field.isOptional ? t(' (optional)') : ''}
       </Text>
-      {field.description && <Text color="secondary">{field.description}</Text>}
+      {field.description && <Text color="secondary">{t(field.description)}</Text>}
       <HStack gap={2} wrap="wrap">
-        {kind !== 'month-year' && pick('Day', days, parts.day, v => ({day: Number(v)}))}
-        {pick('Month', MONTHS, parts.month, v => ({month: MONTHS.indexOf(v) + 1}), n => MONTHS[n - 1])}
-        {kind !== 'day-month' && pick('Year', years, parts.year, v => ({year: Number(v)}))}
+        {kind !== 'month-year' && pick(t('Day'), days, parts.day, v => ({day: Number(v)}))}
+        {pick(t('Month'), MONTHS.map(m => ({value: m, label: t(m)})), parts.month, v => ({month: MONTHS.indexOf(v) + 1}), n => MONTHS[n - 1])}
+        {kind !== 'day-month' && pick(t('Year'), years, parts.year, v => ({year: Number(v)}))}
       </HStack>
     </VStack>
   );
@@ -123,8 +125,8 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
   if (field.kind === 'secret-pin' || field.kind === 'secret-password') {
     return (
       <PasswordInput
-        label={field.label}
-        description={field.description}
+        label={t(field.label)}
+        description={field.description && t(field.description)}
         isOptional={field.isOptional}
         isNumeric={isDigits}
         value={value}
@@ -134,8 +136,8 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
   }
   return (
     <TextInput
-      label={field.label}
-      description={field.description}
+      label={t(field.label)}
+      description={field.description && t(field.description)}
       value={value}
       type={isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}
@@ -219,7 +221,7 @@ export function AddFlow({category}: {category?: Category} = {}) {
       ownerId: owner,
       caretakerId: members.find(m => m.id === owner)?.caretakerId,
       nominee: d.nominee,
-      facts: d.nominee || !['bank', 'insurance', 'demat', 'investment'].includes(type) ? facts : [...facts, ['Nominee', 'Not added']],
+      facts: d.nominee || !['bank', 'insurance', 'demat', 'investment'].includes(type) ? facts : [...facts, ['Nominee', phrase('Not added')]],
       secrets,
     };
     if (!(await addItem(item))) return;
@@ -228,18 +230,18 @@ export function AddFlow({category}: {category?: Category} = {}) {
     setExtras([]);
     setOpened([]);
     setStep('done');
-    showToast({body: `${itemName(item)} saved.`, endContent: <Button label="Undo" variant="primary" onClick={() => moveToBin(item.id)} />});
+    showToast({body: t('{name} saved.', {name: itemName(item)}), endContent: <Button label={t('Undo')} variant="primary" onClick={() => moveToBin(item.id)} />});
   };
 
   const stepNo = steps.indexOf(step) + 1;
   const total = steps.length - 1;
   return (
-    <Screen title="Add something">
-      {step !== 'done' && <ProgressBar label={`Step ${stepNo} of ${total}`} value={stepNo} max={total} />}
+    <Screen title={t('Add something')}>
+      {step !== 'done' && <ProgressBar label={t('Step {stepNo} of {total}', {stepNo, total})} value={stepNo} max={total} />}
 
       {step === 'type' && (
         <VStack gap={3}>
-          <Heading level={2}>What do you want to save?</Heading>
+          <Heading level={2}>{t('What do you want to save?')}</Heading>
           <Card padding={3}>
           <List density="spacious">
             {choices.map(t => (
@@ -247,7 +249,7 @@ export function AddFlow({category}: {category?: Category} = {}) {
                 key={t}
                 itemKey={t}
                 startContent={<TypeChip type={t} />}
-                label={<Text size="lg" weight="semibold">{TYPE_LABEL[t]}</Text>}
+                label={<Text size="lg" weight="semibold">{tr(TYPE_LABEL[t])}</Text>}
                 endContent={<Icon icon={ChevronRightIcon} />}
                 onClick={() => {
                   setType(t);
@@ -265,15 +267,15 @@ export function AddFlow({category}: {category?: Category} = {}) {
 
       {step === 'owner' && (
         <VStack gap={3}>
-          <Heading level={2}>Whose is it?</Heading>
+          <Heading level={2}>{t('Whose is it?')}</Heading>
           <List density="spacious">
             {owners.map(m => (
               <ListItem
                 key={m.id}
                 itemKey={m.id}
                 startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
-                label={<Text size="lg" weight="semibold">{m.id === ME ? `Mine (${m.name})` : m.name}</Text>}
-                description={m.caretakerId ? 'No phone. You look after it.' : m.relation}
+                label={<Text size="lg" weight="semibold">{m.id === ME ? t('Mine ({name})', {name: m.name}) : m.name}</Text>}
+                description={m.caretakerId ? t('No phone. You look after it.') : m.relation}
                 endContent={<Icon icon={ChevronRightIcon} />}
                 onClick={() => {
                   setOwner(m.id);
@@ -287,7 +289,7 @@ export function AddFlow({category}: {category?: Category} = {}) {
 
       {step === 'identity' && (
         <VStack gap={4}>
-          <Heading level={2}>{form.identityTitle}</Heading>
+          <Heading level={2}>{t(form.identityTitle)}</Heading>
           {form.identity.map(f => (
             <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} items={items} />
           ))}
@@ -295,42 +297,42 @@ export function AddFlow({category}: {category?: Category} = {}) {
             <Card variant="orange" padding={4}>
               <VStack gap={3}>
                 <ItemBadge item={duplicate} />
-                <Heading level={3}>{itemName(duplicate)} is already saved{duplicate.inBin ? ', in the Bin' : ''}.</Heading>
-                <Text>Potli keeps one copy of everything, so the whole family sees the same thing.</Text>
+                <Heading level={3}>{duplicate.inBin ? t('{name} is already saved, in the Bin.', {name: itemName(duplicate)}) : t('{name} is already saved.', {name: itemName(duplicate)})}</Heading>
+                <Text>{t('Potli keeps one copy of everything, so the whole family sees the same thing.')}</Text>
                 {duplicate.inBin ? (
-                  <Button label="Bring it back" variant="primary" size="lg" width="100%" onClick={() => { restore(duplicate.id); nav.replace({name: 'item', id: duplicate.id}); }} />
+                  <Button label={t('Bring it back')} variant="primary" size="lg" width="100%" onClick={() => { restore(duplicate.id); nav.replace({name: 'item', id: duplicate.id}); }} />
                 ) : (
                   <>
-                    <Button label="Open it" variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
+                    <Button label={t('Open it')} variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
                     {canChange(duplicate, ME) && (
-                      <Button label="Update it" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
+                      <Button label={t('Update it')} size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: duplicate.id})} />
                     )}
                   </>
                 )}
                 <Text type="supporting" color="secondary">
-                  Held jointly with someone? Add them as a holder on the saved one instead of saving it twice.
+                  {t('Held jointly with someone? Add them as a holder on the saved one instead of saving it twice.')}
                 </Text>
               </VStack>
             </Card>
           ) : (
-            <Button label="Next" variant="primary" size="lg" width="100%" isDisabled={!filled(form.identity, d)} onClick={next} />
+            <Button label={t('Next')} variant="primary" size="lg" width="100%" isDisabled={!filled(form.identity, d)} onClick={next} />
           )}
         </VStack>
       )}
 
       {step === 'details' && (
         <VStack gap={4}>
-          <Heading level={2}>{form.detailsTitle}</Heading>
+          <Heading level={2}>{t(form.detailsTitle)}</Heading>
           {form.details.map(f => (
             <FieldInput key={f.key} field={f} value={d[f.key] ?? ''} onChange={set(f.key)} items={items} />
           ))}
-          <Button label="Next" variant="primary" size="lg" width="100%" isDisabled={!filled(form.details, d)} onClick={next} />
+          <Button label={t('Next')} variant="primary" size="lg" width="100%" isDisabled={!filled(form.details, d)} onClick={next} />
         </VStack>
       )}
 
       {step === 'secret' && (
         <VStack gap={4}>
-          <Heading level={2}>{form.secretTitle}</Heading>
+          <Heading level={2}>{t(form.secretTitle)}</Heading>
           {form.secrets
             .filter((f, i) => i === 0 || opened.includes(f.key) || (d[f.key] ?? '') !== '')
             .map(f => (
@@ -339,18 +341,18 @@ export function AddFlow({category}: {category?: Category} = {}) {
           {extras.map((x, i) => (
             <Card key={i} padding={4}>
               <VStack gap={3}>
-                <TextInput label="What is it called?" value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
-                <SegmentedControl label="PIN or password" size="lg" layout="fill" value={x.kind} onChange={v => setExtra(i, {kind: v as ExtraSecret['kind'], value: ''})}>
-                  <SegmentedControlItem value="pin" label="PIN (numbers)" />
-                  <SegmentedControlItem value="password" label="Password" />
+                <TextInput label={t('What is it called?')} value={x.label} onChange={v => setExtra(i, {label: v})} size="lg" />
+                <SegmentedControl label={t('PIN or password')} size="lg" layout="fill" value={x.kind} onChange={v => setExtra(i, {kind: v as ExtraSecret['kind'], value: ''})}>
+                  <SegmentedControlItem value="pin" label={t('PIN (numbers)')} />
+                  <SegmentedControlItem value="password" label={t('Password')} />
                 </SegmentedControl>
                 <PasswordInput
-                  label={x.kind === 'pin' ? 'The PIN' : 'The password'}
+                  label={x.kind === 'pin' ? t('The PIN') : t('The password')}
                   isNumeric={x.kind === 'pin'}
                   value={x.value}
                   onChange={v => setExtra(i, {value: x.kind === 'pin' ? v.replace(/\D/g, '').slice(0, 12) : v})}
                 />
-                <Button label="Take this one out" variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={() => setExtras(xs => xs.filter((_, j) => j !== i))} />
+                <Button label={t('Take this one out')} variant="ghost" icon={<Icon icon={XMarkIcon} />} onClick={() => setExtras(xs => xs.filter((_, j) => j !== i))} />
               </VStack>
             </Card>
           ))}
@@ -358,37 +360,36 @@ export function AddFlow({category}: {category?: Category} = {}) {
             .slice(1)
             .filter(f => !opened.includes(f.key) && (d[f.key] ?? '') === '')
             .map(f => (
-              <Button key={f.key} label={`Add ${f.label[0].toLowerCase()}${f.label.slice(1)}`.replace(/\b(pin|mpin|upi|atm|tpin|id)\b/gi, w => w.toUpperCase())} size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setOpened(o => [...o, f.key])} />
+              <Button key={f.key} label={language() === 'en' ? `Add ${f.label[0].toLowerCase()}${f.label.slice(1)}`.replace(/\b(pin|mpin|upi|atm|tpin|id)\b/gi, w => w.toUpperCase()) : t('Add {name}', {name: t(f.label)})} size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setOpened(o => [...o, f.key])} />
             ))}
           {type !== 'document' && (
             <Button
-              label="Add another PIN or password"
+              label={t('Add another PIN or password')}
               size="lg"
               width="100%"
               icon={<Icon icon={PlusIcon} />}
               onClick={() => setExtras(xs => [...xs, {label: '', kind: 'pin', value: ''}])}
             />
           )}
-          {form.note && <Banner status="info" icon={<Icon icon={InformationCircleIcon} />} title={form.note} />}
+          {form.note && <Banner status="info" icon={<Icon icon={InformationCircleIcon} />} title={t(form.note)} />}
           <Text type="supporting" color="secondary">
-            Only your family can open this. Not even the makers of Potli can see it.
+            {t('Only your family can open this. Not even the makers of Potli can see it.')}
           </Text>
-          <Button label="Save" variant="primary" size="lg" width="100%" onClick={save} />
+          <Button label={t('Save')} variant="primary" size="lg" width="100%" onClick={save} />
         </VStack>
       )}
 
       {step === 'done' && saved && (
         <VStack gap={4} hAlign="center">
           <Icon icon={CheckCircleIcon} size="lg" color="success" />
-          <Heading level={2} justify="center">
-            Saved: {itemName(saved)}
+          <Heading level={2} justify="center">{t('Saved: {n}', {n: itemName(saved)})}
           </Heading>
-          <Button label="Open it" variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: saved.id})} />
-          <Button label="Add another" size="lg" width="100%" onClick={() => { setSaved(null); setStep(steps[0]); }} />
+          <Button label={t('Open it')} variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'item', id: saved.id})} />
+          <Button label={t('Add another')} size="lg" width="100%" onClick={() => { setSaved(null); setStep(steps[0]); }} />
         </VStack>
       )}
 
-      {step !== 'done' && step !== steps[0] && <Button label="Previous question" variant="ghost" size="lg" onClick={prev} />}
+      {step !== 'done' && step !== steps[0] && <Button label={t('Previous question')} variant="ghost" size="lg" onClick={prev} />}
     </Screen>
   );
 }

@@ -13,12 +13,14 @@ import {BrandMark, LockFrame} from '../components/LockFrame';
 import {Card} from '@astryxdesign/core/Card';
 import {attemptState, MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {useVault} from '../app/vault';
+import {t} from '../i18n';
+import {phrase} from '../i18n/phrase';
 
 const PASSKEY_PROBLEM: Record<string, string> = {
-  cancelled: 'Fingerprint was cancelled. Try again, or use your password.',
-  unsupported: 'This phone cannot use fingerprint unlock for Potli. Use your password.',
-  'no-prf': 'This phone cannot use fingerprint unlock for Potli. Use your password.',
-  failed: 'Fingerprint unlock did not work this time. Try again, or use your password.',
+  cancelled: phrase('Fingerprint was cancelled. Try again, or use your password.'),
+  unsupported: phrase('This phone cannot use fingerprint unlock for Potli. Use your password.'),
+  'no-prf': phrase('This phone cannot use fingerprint unlock for Potli. Use your password.'),
+  failed: phrase('Fingerprint unlock did not work this time. Try again, or use your password.'),
 };
 
 /**
@@ -53,7 +55,7 @@ export function LockScreen() {
     // An automatic ask that the phone refused or the person closed stays quiet:
     // the button is still there.
     if ('passkey' in r && !isAutomatic) {
-      setProblem(PASSKEY_PROBLEM[r.passkey]);
+      setProblem(t(PASSKEY_PROBLEM[r.passkey]));
       setUsePassword(true);
     }
     return false;
@@ -118,19 +120,18 @@ export function LockScreen() {
 
   return (
     <LockFrame>
-      <BrandMark size={120} alt="Potli" />
+      <BrandMark size={120} alt={t('Potli')} />
       <VStack gap={1} hAlign="center">
-        <Heading level={1} justify="center">
-          Hello{v.memberName ? `, ${v.memberName}` : ''}
+        <Heading level={1} justify="center">{v.memberName ? t('Hello, {name}', {name: v.memberName}) : t('Hello')}
         </Heading>
         <Text color="secondary" justify="center">
-          Potli is locked.
+          {t('Potli is locked.')}
         </Text>
       </VStack>
       <VStack gap={3} width="100%">
         {v.hasPasskey && (
           <Button
-            label="Unlock with fingerprint or face"
+            label={t('Unlock with fingerprint or face')}
             variant="primary"
             size="lg"
             width="100%"
@@ -143,24 +144,21 @@ export function LockScreen() {
         {usePassword ? (
           <Card padding={4}>
           <VStack gap={3}>
-            <PasswordInput label="Your password" description="The words you chose when you set up Potli." value={password} onChange={setPassword} onEnter={tryPassword} hasAutoFocus={!v.hasPasskey} />
-            {state === 'warn' && <Banner status="warning" title="That password did not work." description={`${MAX_PASSWORD_TRIES - wrong} tries left.`} />}
+            <PasswordInput label={t('Your password')} description={t('The words you chose when you set up Potli.')} value={password} onChange={setPassword} onEnter={tryPassword} hasAutoFocus={!v.hasPasskey} />
+            {state === 'warn' && <Banner status="warning" title={t('That password did not work.')} description={t('{n} tries left.', {n: MAX_PASSWORD_TRIES - wrong})} />}
             {state === 'last' && (
-              <Banner status="error" title="One more wrong password erases Potli from this phone." description={v.hasPasskey ? 'If you are not sure, use your fingerprint instead.' : 'If you are not sure, stop and ask a family member.'} />
+              <Banner status="error" title={t('One more wrong password erases Potli from this phone.')} description={v.hasPasskey ? t('If you are not sure, use your fingerprint instead.') : t('If you are not sure, stop and ask a family member.')} />
             )}
-            <Button label={isChecking ? 'Checking…' : 'Unlock'} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} onClick={tryPassword} />
+            <Button label={isChecking ? t('Checking…') : t('Unlock')} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} onClick={tryPassword} />
           </VStack>
           </Card>
         ) : (
-          <Button label="Use my password instead" variant="ghost" size="lg" width="100%" onClick={() => setUsePassword(true)} />
+          <Button label={t('Use my password instead')} variant="ghost" size="lg" width="100%" onClick={() => setUsePassword(true)} />
         )}
       </VStack>
-      <Text type="supporting" color="secondary" justify="center">
-        After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.
-      </Text>
-      <Badge variant="warning" label="Test version: use made-up data only" />
-      <Text type="supporting" color="secondary" justify="center">
-        Version {APP_VERSION}
+      <Text type="supporting" color="secondary" justify="center">{t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.', {MAX_PASSWORD_TRIES})}</Text>
+      <Badge variant="warning" label={t('Test version: use made-up data only')} />
+      <Text type="supporting" color="secondary" justify="center">{t('Version {APP_VERSION}', {APP_VERSION})}
       </Text>
     </LockFrame>
   );
@@ -172,15 +170,13 @@ export function ErasedScreen() {
     <LockFrame gap={5}>
       <BrandMark size={110} />
       <Heading level={1} justify="center">
-        Potli was erased from this phone
+        {t('Potli was erased from this phone')}
       </Heading>
       <Text justify="center">
-        {v.erasedWhy === 'removed'
-          ? 'A family member took this phone out of the family, so Potli removed everything it kept on this phone.'
-          : `The password was wrong ${MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.`}
+        {v.erasedWhy === 'removed' ? t('A family member took this phone out of the family, so Potli removed everything it kept on this phone.') : t('The password was wrong {MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.', {MAX_PASSWORD_TRIES})}
       </Text>
-      <Banner status="info" title="Your family's copy is still safe" description="A family member can add this phone again from Family and phones, and everything comes back." />
-      <Button label="Start again" variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase().then(() => location.replace(location.pathname))} />
+      <Banner status="info" title={t('Your family\'s copy is still safe')} description={t('A family member can add this phone again from Family and phones, and everything comes back.')} />
+      <Button label={t('Start again')} variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase().then(() => location.replace(location.pathname))} />
     </LockFrame>
   );
 }

@@ -24,6 +24,7 @@ import {guide, type Arrow, type Guide} from '../docs/guide';
 import type {Corners, ScannedPage} from '../docs/scan';
 import {grayOf, sharpness} from '../docs/sharp';
 import {blend, createSteadier, moved, STEADY} from '../docs/steady';
+import {language, SPEECH, t} from '../i18n';
 
 export interface KeptPage {
   page: string;
@@ -56,7 +57,7 @@ function speak(text: string) {
     if (!synth) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-IN';
+    u.lang = SPEECH[language()];
     u.rate = 0.9;
     synth.speak(u);
   } catch {
@@ -195,11 +196,11 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     let stream: MediaStream | null = null;
     let stopped = false;
     void (async () => {
-      if (!navigator.mediaDevices?.getUserMedia) return setProblem('This phone does not let Potli use the camera here.');
+      if (!navigator.mediaDevices?.getUserMedia) return setProblem(t('This phone does not let Potli use the camera here.'));
       try {
         stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 3840}, height: {ideal: 2160}}, audio: false});
       } catch {
-        return setProblem('Potli could not open the camera. Allow the camera for Potli in your phone settings.');
+        return setProblem(t('Potli could not open the camera. Allow the camera for Potli in your phone settings.'));
       }
       if (stopped) return stream.getTracks().forEach(t => t.stop());
       void import('../docs/scan').then(m => m.warmUp());
@@ -331,7 +332,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
       const r = await scanPhoto(c, seen.current.c);
       setReview({...r, showWhole: false});
     } catch {
-      setProblem('That photo could not be used. Try again.');
+      setProblem(t('That photo could not be used. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -342,7 +343,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   });
 
   // Says the instruction once it has held for most of a second, and not more often than every few seconds.
-  const voiceText = !ready || problem || busy ? '' : review ? 'Photo taken. If the page is clear, press Keep this page.' : isWaitingNext ? '' : dim && torch === 'none' && !corners ? 'It is too dark. Move to a brighter place.' : (help?.say ?? '');
+  const voiceText = !ready || problem || busy ? '' : review ? t('Photo taken. If the page is clear, press Keep this page.') : isWaitingNext ? '' : dim && torch === 'none' && !corners ? t('It is too dark. Move to a brighter place.') : (help?.say ? t(help.say) : '');
   useEffect(() => {
     if (!hasVoice || !voiceText) return;
     const s = said.current;
@@ -366,7 +367,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     const next = !hasVoice;
     setVoice(next);
     localStorage.setItem(VOICE_KEY, next ? 'on' : 'off');
-    if (next) speak('Voice help is on.');
+    if (next) speak(t('Voice help is on.'));
     else window.speechSynthesis?.cancel();
   };
 
@@ -385,22 +386,22 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
   const hint = problem
     ? problem
     : busy
-      ? 'Straightening the page…'
+      ? t('Straightening the page…')
       : review
         ? review.straightened
-          ? 'Is the page clear? Keep it, or take it again.'
-          : 'Potli could not find the edges, so it kept the whole photo. Keep it, or take it again.'
+          ? t('Is the page clear? Keep it, or take it again.')
+          : t('Potli could not find the edges, so it kept the whole photo. Keep it, or take it again.')
         : !ready
-          ? 'Opening the camera…'
+          ? t('Opening the camera…')
           : corners && steady > 0 && help?.isGood
-            ? 'Hold still… taking the photo'
+            ? t('Hold still… taking the photo')
             : corners && isWaitingNext
-              ? 'Show the next paper, or press Take photo.'
+              ? t('Show the next paper, or press Take photo.')
               : dim && torch === 'none' && !corners
-                ? 'It is too dark. Move to a brighter place.'
+                ? t('It is too dark. Move to a brighter place.')
                 : isLost
-                  ? 'Lift the phone higher, so all four corners show. Or just press Take photo: Potli keeps the whole picture.'
-                  : (help?.say ?? 'Hold the phone above the paper.');
+                  ? t('Lift the phone higher, so all four corners show. Or just press Take photo: Potli keeps the whole picture.')
+                  : (help?.say ? t(help.say) : t('Hold the phone above the paper.'));
   const arrow = !review && !busy && ready && !isWaitingNext && help?.arrow ? ARROW_ICON[help.arrow] : null;
   const isGood = !review && !!help?.isGood && !!corners;
   // The frame to line the paper up with: a page shape in the middle of the picture.
@@ -420,7 +421,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Scan a paper"
+      aria-label={t('Scan a paper')}
       style={{
         position: 'fixed',
         inset: 0,
@@ -433,13 +434,13 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
       }}
     >
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
-        <Button label="Close" size="lg" icon={<Icon icon={XMarkIcon} />} onClick={close} />
-        <p style={{...hintStyle, minHeight: 0, fontWeight: 700}}>{count ? `Page ${count + (review ? 0 : 1)}` : 'Scan a paper'}</p>
+        <Button label={t('Close')} size="lg" icon={<Icon icon={XMarkIcon} />} onClick={close} />
+        <p style={{...hintStyle, minHeight: 0, fontWeight: 700}}>{count ? t('Page {n}', {n: count + (review ? 0 : 1)}) : t('Scan a paper')}</p>
         <div style={{display: 'flex', gap: 8}}>
-        <IconButton label={hasVoice ? 'Voice help on. Press to turn it off' : 'Voice help off. Press to turn it on'} size="lg" icon={<Icon icon={hasVoice ? SpeakerWaveIcon : SpeakerXMarkIcon} />} onClick={toggleVoice} />
+        <IconButton label={hasVoice ? t('Voice help on. Press to turn it off') : t('Voice help off. Press to turn it on')} size="lg" icon={<Icon icon={hasVoice ? SpeakerWaveIcon : SpeakerXMarkIcon} />} onClick={toggleVoice} />
         {torch !== 'none' ? (
           <Button
-            label={torch === 'on' ? 'Light off' : 'Light on'}
+            label={torch === 'on' ? t('Light off') : t('Light on')}
             size="lg"
             icon={<Icon icon={LightBulbIcon} />}
             onClick={() => {
@@ -456,7 +457,7 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
           ref={video}
           muted
           playsInline
-          aria-label="Camera view"
+          aria-label={t('Camera view')}
           style={{width: '100%', height: '100%', objectFit: 'contain', display: review ? 'none' : 'block'}}
         />
         {!review && size.w > 0 && frame && (
@@ -482,12 +483,12 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
             })()}
           </div>
         )}
-        {review && <img src={review.showWhole ? review.whole : review.page} alt="The scanned page" style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8, background: '#fff'}} />}
+        {review && <img src={review.showWhole ? review.whole : review.page} alt={t('The scanned page')} style={{maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8, background: '#fff'}} />}
         {isLeaving && (
           <div style={{position: 'absolute', inset: 0, background: 'rgba(11,11,12,0.92)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 12, padding: 16}}>
-            <p style={{...hintStyle, fontWeight: 700}}>{`Throw away the ${kept.length} ${kept.length === 1 ? 'page' : 'pages'} you scanned?`}</p>
-            <Button label="Throw them away" variant="destructive" size="lg" width="100%" onClick={onClose} />
-            <Button label="Keep scanning" size="lg" width="100%" onClick={() => setLeaving(false)} />
+            <p style={{...hintStyle, fontWeight: 700}}>{kept.length === 1 ? t('Throw away the page you scanned?') : t('Throw away the {n} pages you scanned?', {n: kept.length})}</p>
+            <Button label={t('Throw them away')} variant="destructive" size="lg" width="100%" onClick={onClose} />
+            <Button label={t('Keep scanning')} size="lg" width="100%" onClick={() => setLeaving(false)} />
           </div>
         )}
       </div>
@@ -496,10 +497,10 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
 
       {review ? (
         <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
-          <Button label="Keep this page" variant="primary" size="lg" width="100%" icon={<Icon icon={CheckIcon} />} onClick={keep} />
+          <Button label={t('Keep this page')} variant="primary" size="lg" width="100%" icon={<Icon icon={CheckIcon} />} onClick={keep} />
           <div style={{display: 'flex', gap: 10}}>
             <Button
-              label="Retake"
+              label={t('Retake')}
               size="lg"
               width="100%"
               icon={<Icon icon={ArrowPathIcon} />}
@@ -510,14 +511,14 @@ export function PaperScanner({onDone, onClose, already = 0, max = 30}: {onDone(p
               }}
             />
             {review.straightened && (
-              <Button label={review.showWhole ? 'Just the paper' : 'Whole photo'} size="lg" width="100%" onClick={() => setReview(r => r && {...r, showWhole: !r.showWhole})} />
+              <Button label={review.showWhole ? t('Just the paper') : t('Whole photo')} size="lg" width="100%" onClick={() => setReview(r => r && {...r, showWhole: !r.showWhole})} />
             )}
           </div>
         </div>
       ) : (
         <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
-          <Button label="Take photo" variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} isDisabled={!ready || !!problem} isLoading={busy} onClick={() => void take()} />
-          {kept.length > 0 && <Button label={`Done: ${kept.length} ${kept.length === 1 ? 'page' : 'pages'}`} size="lg" width="100%" icon={<Icon icon={CheckIcon} />} onClick={() => onDone(kept)} />}
+          <Button label={t('Take photo')} variant="primary" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} isDisabled={!ready || !!problem} isLoading={busy} onClick={() => void take()} />
+          {kept.length > 0 && <Button label={kept.length === 1 ? t('Done: 1 page') : t('Done: {n} pages', {n: kept.length})} size="lg" width="100%" icon={<Icon icon={CheckIcon} />} onClick={() => onDone(kept)} />}
         </div>
       )}
     </div>,

@@ -12,6 +12,7 @@ import {useLook} from '../app/look';
 import {useNav} from '../app/nav';
 import {useLock} from '../app/lock';
 import {RowsSkeleton, useFirstOpen} from './Loading';
+import {t} from '../i18n';
 
 export const CONTENT_WIDTH = 640;
 
@@ -56,13 +57,13 @@ export function Screen({
                 <Heading level={2}>{title}</Heading>
               </HStack>
             ) : (
-              <Button label="Back" size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} onClick={nav.back} />
+              <Button label={t('Back')} size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} onClick={nav.back} />
             )}
             <StackItem size="fill">{null}</StackItem>
             {isHome ? (
               <Button
-                label={look.isDark ? 'Light' : 'Dark'}
-                aria-label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
+                label={look.isDark ? t('Light') : t('Dark')}
+                aria-label={look.isDark ? t('Switch to light look') : t('Switch to dark look')}
                 size="lg"
                 variant="secondary"
                 icon={<Icon icon={look.isDark ? SunIcon : MoonIcon} />}
@@ -70,7 +71,7 @@ export function Screen({
               />
             ) : (
               <Button
-                label={look.isDark ? 'Switch to light look' : 'Switch to dark look'}
+                label={look.isDark ? t('Switch to light look') : t('Switch to dark look')}
                 isIconOnly
                 size="lg"
                 variant="secondary"
@@ -78,7 +79,7 @@ export function Screen({
                 onClick={() => look.setMode(look.isDark ? 'light' : 'dark')}
               />
             )}
-            <Button label="Lock" size="lg" variant="primary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
+            <Button label={t('Lock')} size="lg" variant="primary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
           </HStack>
         </LayoutHeader>
       }

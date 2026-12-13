@@ -9,6 +9,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
 import {CameraIcon, PencilIcon, PhotoIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {shrinkPhoto} from '../app/photo';
+import {t} from '../i18n';
 
 /**
  * The family photo, set the way a profile picture is set in WhatsApp: a big
@@ -30,7 +31,7 @@ export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?:
     try {
       onChange(await shrinkPhoto(file));
     } catch {
-      setProblem('That picture could not be used. Try another photo.');
+      setProblem(t('That picture could not be used. Try another photo.'));
     } finally {
       setBusy(false);
     }
@@ -49,20 +50,20 @@ export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?:
         scrim={false}
         position="bottom"
         align="end"
-        content={<IconButton label={photo ? 'Change family photo' : 'Add a family photo'} variant="primary" size="lg" elevation="med" icon={<Icon icon={PencilIcon} />} isLoading={isBusy} onClick={() => setOpen(true)} />}
+        content={<IconButton label={photo ? t('Change family photo') : t('Add a family photo')} variant="primary" size="lg" elevation="med" icon={<Icon icon={PencilIcon} />} isLoading={isBusy} onClick={() => setOpen(true)} />}
       >
         <Avatar src={photo} name={name || 'Family'} size={180} tooltip={false} />
       </Overlay>
       {problem && <Banner status="error" title={problem} />}
-      <input ref={gallery} type="file" accept="image/*" hidden aria-label="Choose a photo from the gallery" onChange={e => void pick(e.target.files)} />
-      <input ref={camera} type="file" accept="image/*" capture="user" hidden aria-label="Take a photo" onChange={e => void pick(e.target.files)} />
-      <BottomSheet label="Family photo" isOpen={isOpen} onOpenChange={setOpen} height="auto">
+      <input ref={gallery} type="file" accept="image/*" hidden aria-label={t('Choose a photo from the gallery')} onChange={e => void pick(e.target.files)} />
+      <input ref={camera} type="file" accept="image/*" capture="user" hidden aria-label={t('Take a photo')} onChange={e => void pick(e.target.files)} />
+      <BottomSheet label={t('Family photo')} isOpen={isOpen} onOpenChange={setOpen} height="auto">
         <VStack gap={3}>
-          <Button label="Choose from gallery" size="lg" width="100%" icon={<Icon icon={PhotoIcon} />} onClick={() => choose(gallery.current)} />
-          <Button label="Take a photo" size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => choose(camera.current)} />
+          <Button label={t('Choose from gallery')} size="lg" width="100%" icon={<Icon icon={PhotoIcon} />} onClick={() => choose(gallery.current)} />
+          <Button label={t('Take a photo')} size="lg" width="100%" icon={<Icon icon={CameraIcon} />} onClick={() => choose(camera.current)} />
           {photo && (
             <Button
-              label="Remove photo"
+              label={t('Remove photo')}
               variant="danger-soft"
               size="lg"
               width="100%"
@@ -73,7 +74,7 @@ export function FamilyPhotoInput({name, photo, onChange}: {name: string; photo?:
               }}
             />
           )}
-          <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => setOpen(false)} />
+          <Button label={t('Cancel')} variant="ghost" size="lg" width="100%" onClick={() => setOpen(false)} />
         </VStack>
       </BottomSheet>
     </VStack>

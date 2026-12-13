@@ -14,6 +14,8 @@ import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type Mi
 import type {Session, Vault} from '../vault/vault';
 import {readLeaving, leaveNote, leaveNoteValid, type LeaveNote} from '../sync/leaving';
 import {waitingCount, type SyncedIndex} from '../sync/waiting';
+import {t} from '../i18n';
+import {phrase} from '../i18n/phrase';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
 const LAST_SYNC_KEY = 'lastSync';
@@ -191,11 +193,11 @@ interface SyncApi {
 const Ctx = createContext<SyncApi | null>(null);
 
 const PROBLEM: Record<string, string> = {
-  'older-copy': 'An older family copy was found in Google Drive and ignored. Someone may have put an old copy back. Nothing on this phone changed.',
-  'bad-signature': 'The family copy in Google Drive was changed by someone outside the family. Potli ignored it. Nothing on this phone changed.',
-  'bad-device-list': 'The family copy lists a phone that no family member added. Potli ignored it. Nothing on this phone changed.',
-  'not-on-list': 'This phone has been removed from the family.',
-  unreadable: 'The family copy in Google Drive could not be read. Nothing on this phone changed.',
+  'older-copy': phrase('An older family copy was found in Google Drive and ignored. Someone may have put an old copy back. Nothing on this phone changed.'),
+  'bad-signature': phrase('The family copy in Google Drive was changed by someone outside the family. Potli ignored it. Nothing on this phone changed.'),
+  'bad-device-list': phrase('The family copy lists a phone that no family member added. Potli ignored it. Nothing on this phone changed.'),
+  'not-on-list': phrase('This phone has been removed from the family.'),
+  unreadable: phrase('The family copy in Google Drive could not be read. Nothing on this phone changed.'),
 };
 
 export function SyncProvider({session, vault, onChanged, onRemoved, children}: {session: Session; vault: Vault; onChanged(): void; onRemoved(): void; children: ReactNode}) {
@@ -399,7 +401,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
             }
           }
           if (f.next) {
-            setStatus({state: 'problem', message: 'One step needed: press Allow on the Home screen.', copy});
+            setStatus({state: 'problem', message: t('One step needed: press Allow on the Home screen.'), copy});
             return null;
           }
           const r = familyRemote(drive, f);
@@ -450,13 +452,13 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
               await keepMirror(drive, f).catch(() => undefined);
             }
             setMainLost(false);
-          } else setStatus({state: 'problem', message: PROBLEM[res.problem], copy});
+          } else setStatus({state: 'problem', message: t(PROBLEM[res.problem]), copy});
           return res;
         } catch (e) {
           // Gone (deleted, or its Google account closed) or no longer shared with this account.
           const lost = e instanceof DriveError && (e.status === 404 || e.status === 403);
           setMainLost(lost);
-          setStatus({state: 'problem', message: lost ? 'The family copy in Google Drive cannot be reached.' : 'Could not reach Google Drive. Your entries on this phone are fine; Potli will try again.', copy});
+          setStatus({state: 'problem', message: lost ? t('The family copy in Google Drive cannot be reached.') : t('Could not reach Google Drive. Your entries on this phone are fine; Potli will try again.'), copy});
           return null;
         }
       };
@@ -572,7 +574,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         setPeople(await listAccess(new Drive(token), files));
         setPeopleProblem(null);
       } catch {
-        setPeopleProblem('Could not read who has the family copy. Try again.');
+        setPeopleProblem(t('Could not read who has the family copy. Try again.'));
       }
     },
     [files],
@@ -619,7 +621,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     // The quiet renewal on opening shows nothing if Google wanted to ask something.
     if ('failed' in a.result && a.purpose.kind === 'wake') return;
     if ('failed' in a.result) {
-      fail(a.result.failed === 'cancelled' ? 'Google sign-in was closed before it finished. Try again.' : 'Google sign-in did not work. Try again.');
+      fail(a.result.failed === 'cancelled' ? t('Google sign-in was closed before it finished. Try again.') : t('Google sign-in did not work. Try again.'));
       return;
     }
     rememberGoogle(a.result);
@@ -628,7 +630,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     if (a.purpose.kind === 'connect' && !files)
       void connect()
         .catch(() => false)
-        .then(ok => setGoogleMessage(ok ? {ok: true, text: 'Google Drive is connected. The family copy is ready.'} : {ok: false, text: 'Could not set up the family copy in Google Drive. Try again.'}));
+        .then(ok => setGoogleMessage(ok ? {ok: true, text: t('Google Drive is connected. The family copy is ready.')} : {ok: false, text: t('Could not set up the family copy in Google Drive. Try again.')}));
     else if (a.purpose.kind === 'docs' && files) {
       // Back from picking the family's moved file and/or the document file (or from sign-in to make them).
       const picked = a.result.picked;
@@ -643,15 +645,15 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         if (!files.next && shelves.length && docsOk) f = {...f, docs: shelves.filter(id => id !== f.main)};
         const done = !f.next && docsOk;
         void saveFiles(f).then(() => {
-          if (done) setGoogleMessage({ok: true, text: files.next ? 'This phone is up to date.' : 'Documents are ready on this phone.'});
-          else fail('Please select the Potli file in the Google window, then press Select.');
+          if (done) setGoogleMessage({ok: true, text: files.next ? t('This phone is up to date.') : t('Documents are ready on this phone.')});
+          else fail(t('Please select the Potli file in the Google window, then press Select.'));
           void syncNow(false);
         });
       }
     }
     else if (a.purpose.kind === 'share') {
       const email = a.purpose.email;
-      void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: `Shared with ${email}.`} : {ok: false, text: 'Could not share. Check the Gmail address and try again.'}));
+      void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: t('Shared with {email}.', {email})} : {ok: false, text: t('Could not share. Check the Gmail address and try again.')}));
     }
     else void syncNow(false);
   }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles]);

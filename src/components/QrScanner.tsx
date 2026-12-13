@@ -3,6 +3,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Banner} from '@astryxdesign/core/Banner';
+import {t} from '../i18n';
 
 type Detector = {detect(source: CanvasImageSource): Promise<Array<{rawValue: string}>>};
 
@@ -26,13 +27,13 @@ export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setProblem('This phone does not let Potli use the camera here. Paste the code instead.');
+        setProblem(t('This phone does not let Potli use the camera here. Paste the code instead.'));
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
       } catch {
-        setProblem('Potli could not open the camera. Allow the camera for Potli in your phone settings, or paste the code instead.');
+        setProblem(t('Potli could not open the camera. Allow the camera for Potli in your phone settings, or paste the code instead.'));
         return;
       }
       if (stopped) return stream.getTracks().forEach(t => t.stop());
@@ -94,14 +95,14 @@ export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void
             ref={video}
             muted
             playsInline
-            aria-label="Camera view"
+            aria-label={t('Camera view')}
             style={{width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 'var(--radius-container)', background: 'var(--color-background-inverted)'}}
           />
-          <Text justify="center">Point the camera at the code on your family member's phone.</Text>
-          {wrong && <Banner status="warning" title="That is not a Potli invite code. Ask them to open Add a phone again." />}
+          <Text justify="center">{t('Point the camera at the code on your family member\'s phone.')}</Text>
+          {wrong && <Banner status="warning" title={t('That is not a Potli invite code. Ask them to open Add a phone again.')} />}
         </>
       )}
-      <Button label="Stop the camera" variant="secondary" size="lg" width="100%" onClick={onClose} />
+      <Button label={t('Stop the camera')} variant="secondary" size="lg" width="100%" onClick={onClose} />
     </VStack>
   );
 }

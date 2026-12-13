@@ -5,6 +5,7 @@ import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {Session} from '../vault/vault';
 import {clearFamily, setFamily} from './family';
+import {t} from '../i18n';
 
 /**
  * The unlocked family data, decrypted in memory only. Every change is locked
@@ -58,7 +59,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
     setProfile(r.profile);
     setItems(r.items);
     setLoaded(true);
-    if (r.refused) note(`${r.refused} ${r.refused === 1 ? 'entry was' : 'entries were'} ignored because they were not signed by a family phone.`);
+    if (r.refused) note(r.refused === 1 ? t('1 entry was ignored because it was not signed by a family phone.') : t('{n} entries were ignored because they were not signed by a family phone.', {n: r.refused}));
   }, [session, me, note]);
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
         setItems(xs => (xs.some(x => x.id === item.id) ? xs.map(x => (x.id === item.id ? item : x)) : [...xs, item]));
         return true;
       } catch (e) {
-        note(e instanceof Error && /owner or caretaker/.test(e.message) ? e.message : 'Potli could not save that. Please try again.');
+        note(e instanceof Error && /owner or caretaker/.test(e.message) ? e.message : t('Potli could not save that. Please try again.'));
         return false;
       }
     },
@@ -103,7 +104,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
         setAllMembers(ms);
         return true;
       } catch {
-        note('Potli could not save the family list. Please try again.');
+        note(t('Potli could not save the family list. Please try again.'));
         return false;
       }
     },
@@ -117,7 +118,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
         setProfile((await session.load()).profile);
         return true;
       } catch {
-        note('Potli could not save the family name and photo. Please try again.');
+        note(t('Potli could not save the family name and photo. Please try again.'));
         return false;
       }
     },

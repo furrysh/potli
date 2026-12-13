@@ -10,34 +10,35 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Button} from '@astryxdesign/core/Button';
 import {List, ListItem} from '@astryxdesign/core/List';
-import {useToast} from '@astryxdesign/core/Toast';
 import {Screen} from '../components/Screen';
 import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
+import {dueLabel, REGISTER_TYPES} from '../logic/dueText';
 import {duplicateGroups} from '../logic/duplicates';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import type {Item, ItemType} from '../logic/types';
+import {t, t as tr} from '../i18n';
+import {phrase} from '../i18n/phrase';
 
 // Money and papers first, then PINs and passwords (shown by name only, never the secret).
-const REGISTER_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document', 'card', 'upi', 'login'];
 const COUNT_WORDS: Record<ItemType, [string, string]> = {
-  card: ['card', 'cards'],
-  upi: ['UPI app', 'UPI apps'],
-  login: ['website or app', 'websites and apps'],
-  bank: ['bank account', 'bank accounts'],
-  demat: ['DEMAT account', 'DEMAT accounts'],
-  investment: ['deposit', 'deposits'],
-  insurance: ['policy', 'policies'],
-  loan: ['loan', 'loans'],
-  document: ['document', 'documents'],
+  card: [phrase('1 card'), phrase('{n} cards')],
+  upi: [phrase('1 UPI app'), phrase('{n} UPI apps')],
+  login: [phrase('1 website or app'), phrase('{n} websites and apps')],
+  bank: [phrase('1 bank account'), phrase('{n} bank accounts')],
+  demat: [phrase('1 DEMAT account'), phrase('{n} DEMAT accounts')],
+  investment: [phrase('1 deposit'), phrase('{n} deposits')],
+  insurance: [phrase('1 policy'), phrase('{n} policies')],
+  loan: [phrase('1 loan'), phrase('{n} loans')],
+  document: [phrase('1 document'), phrase('{n} documents')],
 };
 
 function summary(list: Item[]): string {
   return REGISTER_TYPES.map(t => {
     const n = list.filter(i => i.type === t).length;
     const w = COUNT_WORDS[t];
-    return n && w ? `${n} ${n === 1 ? w[0] : w[1]}` : null;
+    return n && w ? (n === 1 ? tr(w[0]) : tr(w[1], {n})) : null;
   })
     .filter(Boolean)
     .join(', ');
@@ -51,7 +52,6 @@ function fact(i: Item, key: string) {
 export function Register() {
   const nav = useNav();
   const {items, allMembers: members} = useStore();
-  const showToast = useToast();
   const shown = items.filter(i => !i.inBin && REGISTER_TYPES.includes(i.type));
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
   // Saved more than once (before the check caught it, or from two phones at once).
@@ -59,17 +59,17 @@ export function Register() {
   const isCopy = new Set(copies.flat().map(i => i.id));
 
   return (
-    <Screen title="Family Potli" loadingKey="register">
-      <Text color="secondary">Everything each person has, in one list, including people without a phone. PINs and passwords stay hidden here.</Text>
+    <Screen title={t('Family Potli')} loadingKey="register">
+      <Text color="secondary">{t('Everything each person has, in one list, including people without a phone. PINs and passwords stay hidden here.')}</Text>
       {copies.map(g => (
         <Banner
           key={g[0].id}
           status="warning"
-          title={`${itemName(g[0])} is saved ${g.length === 2 ? 'twice' : `${g.length} times`}`}
-          description={g.every(i => i.ownerId === g[0].ownerId) ? 'Open one of the copies below (marked “Saved twice”) and delete it. Anyone in the family can; the other one stays.' : `Open the extra one below (marked “Saved twice”) and delete it. Only its owner can.`}
+          title={g.length === 2 ? t('{name} is saved twice', {name: itemName(g[0])}) : t('{name} is saved {n} times', {name: itemName(g[0]), n: g.length})}
+          description={g.every(i => i.ownerId === g[0].ownerId) ? t('Open one of the copies below (marked “Saved twice”) and delete it. Anyone in the family can; the other one stays.') : t('Open the extra one below (marked “Saved twice”) and delete it. Only its owner can.')}
         />
       ))}
-      {gaps > 0 && <Banner status="warning" title={`${gaps} ${gaps === 1 ? 'thing has' : 'things have'} no nominee`} description="Marked below. Ask the bank or insurer to add one." />}
+      {gaps > 0 && <Banner status="warning" title={gaps === 1 ? t('1 thing has no nominee') : t('{gaps} things have no nominee', {gaps})} description={t('Marked below. Ask the bank or insurer to add one.')} />}
 
       {members.map(m => {
         const mine = shown
@@ -85,8 +85,8 @@ export function Register() {
                 <Heading level={2}>{m.name}</Heading>
                 <Text type="supporting" color="secondary">
                   {summary(mine)}
-                  {m.caretakerId ? ` · looked after by ${memberName(m.caretakerId)}` : ''}
-                  {m.leftAt ? ' · no longer on the family list' : ''}
+                  {m.caretakerId ? t(' · looked after by {n}', {n: memberName(m.caretakerId)}) : ''}
+                  {m.leftAt ? t(' · no longer on the family list') : ''}
                 </Text>
               </VStack>
             </HStack>
@@ -102,9 +102,9 @@ export function Register() {
                     label={<Text size="lg" weight="semibold">{i.title}</Text>}
                     description={
                       <VStack gap={1} hAlign="start">
-                        <Text type="supporting" color="secondary">{where ? `Kept in: ${where}` : nominee ? `Nominee: ${nominee}` : TYPE_LABEL[i.type]}</Text>
-                        {isCopy.has(i.id) && <Badge variant="warning" label="Saved twice" />}
-                        {nominee === 'Not added' ? <Badge variant="warning" label="No nominee" /> : i.dueSoon ? <Badge variant="info" label={i.dueSoon} /> : null}
+                        <Text type="supporting" color="secondary">{where ? t('Kept in: {where}', {where}) : nominee ? t('Nominee: {nominee}', {nominee}) : t(TYPE_LABEL[i.type])}</Text>
+                        {isCopy.has(i.id) && <Badge variant="warning" label={t('Saved twice')} />}
+                        {nominee === 'Not added' ? <Badge variant="warning" label={t('No nominee')} /> : dueLabel(i) ? <Badge variant="info" label={dueLabel(i)} /> : null}
                       </VStack>
                     }
                     endContent={<Icon icon={ChevronRightIcon} color="secondary" />}
@@ -115,10 +115,10 @@ export function Register() {
             </List>
             {m.caretakerId && (
               <Button
-                label={`Print a large-print list for ${m.name}`}
+                label={t('Print a large-print list for {name}', {name: m.name})}
                 size="lg"
                 icon={<Icon icon={PrinterIcon} />}
-                onClick={() => showToast({body: `In the working version this prints ${m.name}'s accounts and nominees, with no PINs.`})}
+                onClick={() => nav.go({name: 'print', memberId: m.id})}
               />
             )}
           </VStack>
@@ -126,7 +126,7 @@ export function Register() {
         );
       })}
       <Text color="secondary" justify="center">
-        Potli helps the family find what exists. It does not make anyone a legal heir: banks, depositories and insurers pay out through nominees and succession papers.
+        {t('Potli helps the family find what exists. It does not make anyone a legal heir: banks, depositories and insurers pay out through nominees and succession papers.')}
       </Text>
     </Screen>
   );

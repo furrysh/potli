@@ -10,6 +10,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {ArrowLeftIcon} from '@heroicons/react/24/outline';
 import {CONTENT_WIDTH} from './Screen';
+import {t} from '../i18n';
 
 /**
  * Setup and joining steps (Stitch): Back top-left with the title beside it,
@@ -41,7 +42,7 @@ export function SetupFrame({
           <HStack gap={3} vAlign="center">
             {onBack && (
               <StackItem size="static">
-                <Button label="Back" size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} isDisabled={isBackDisabled} onClick={onBack} />
+                <Button label={t('Back')} size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} isDisabled={isBackDisabled} onClick={onBack} />
               </StackItem>
             )}
             <StackItem size="fill">
@@ -57,13 +58,12 @@ export function SetupFrame({
               <VStack gap={2}>
                 <HStack gap={2} vAlign="center">
                   <StackItem size="fill">
-                    <Text weight="semibold">
-                      Step {step[0]} of {step[1]}
+                    <Text weight="semibold">{t('Step {n} of {n2}', {n: step[0], n2: step[1]})}
                     </Text>
                   </StackItem>
                   {stepNote && <Text color="secondary">{stepNote}</Text>}
                 </HStack>
-                <ProgressBar label={`Step ${step[0]} of ${step[1]}`} isLabelHidden value={step[0]} max={step[1]} />
+                <ProgressBar label={t('Step {n} of {n2}', {n: step[0], n2: step[1]})} isLabelHidden value={step[0]} max={step[1]} />
               </VStack>
             )}
             <StackItem size="fill">
