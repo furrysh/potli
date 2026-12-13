@@ -13,6 +13,8 @@ import type {DeviceEntry} from '../logic/types';
 import {DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
 import {deviceModel, phoneName} from '../app/deviceModel';
 import {WaitSteps} from '../components/WaitSteps';
+import {GooglePickPicture} from '../components/GooglePickPicture';
+import {Fold} from '../components/Fold';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -307,7 +309,7 @@ export function Setup() {
             <>
               <Button label={t('Continue with Google')} variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
               <Text color="secondary" justify="center">
-                {invite && invite.files.length > 1 ? t('Google shows the Potli files: tick each one, then press Select.') : t('Google asks you to sign in, then shows the Potli file: tick it and press Select. Potli comes back here by itself.')}
+                {t('Google asks you to sign in first.')}
               </Text>
             </>
           )
@@ -354,6 +356,7 @@ export function Setup() {
             )}
             <TextInput label={t('Your name')} description={t('As the family calls you.')} value={name} onChange={setName} size="lg" />
             {phoneInput}
+            {invite && <GooglePickPicture many={invite.files.length > 1} />}
             {invite && platform() === 'iphone' && <IphonePickerSetting />}
             {problem && <Banner status="error" title={problem} />}
           </>
@@ -498,15 +501,23 @@ export function Setup() {
 function IphonePickerSetting() {
   return (
     <Card padding={4}>
-      <VStack gap={3}>
-        <Heading level={2}>{t('On iPhone: one setting first')}</Heading>
-        <Text>{t('Google needs it to show the family file. It is needed for joining only.')}</Text>
-        <Text>{t('1. Open the Settings app.')}</Text>
-        <Text>{t('2. Tap Apps, then Safari. (On older iPhones, tap Safari.)')}</Text>
-        <Text>{t('3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.')}</Text>
-        <Text>{t('4. Come back here and press Continue with Google.')}</Text>
-        <Text color="secondary">{t('Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.')}</Text>
-      </VStack>
+      <Fold
+        label={t('Stuck on iPhone?')}
+        trigger={
+          <VStack gap={1} hAlign="start">
+            <Heading level={2}>{t('Stuck on iPhone?')}</Heading>
+            <Text color="secondary">{t('Only if Google’s page does not show the Potli file')}</Text>
+          </VStack>
+        }
+      >
+        <VStack gap={3}>
+          <Text>{t('1. Open the Settings app.')}</Text>
+          <Text>{t('2. Tap Apps, then Safari. (On older iPhones, tap Safari.)')}</Text>
+          <Text>{t('3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.')}</Text>
+          <Text>{t('4. Come back here and press Continue with Google.')}</Text>
+          <Text color="secondary">{t('Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.')}</Text>
+        </VStack>
+      </Fold>
     </Card>
   );
 }
