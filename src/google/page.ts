@@ -1,5 +1,6 @@
 import {DRIVE_SCOPE, GOOGLE, googleReady} from './config';
 import {decodeAsk, REPLY_KEY, type GoogleAsk, type GoogleReply} from './channel';
+import {fullPagePick, googleAnswer, pickedFiles} from './onepick';
 
 /* Google's scripts (not bundled; loaded only on this page). Minimal typings. */
 interface TokenResponse {
@@ -30,14 +31,17 @@ interface PickerBuilder {
 
 const status = document.getElementById('status')!;
 const SAVED = 'potli-google-ask';
+/** Files picked on Google's page, kept for one more quiet trip if Google sent them without a pass. */
+const PICKED = 'potli-google-picked';
 
 /**
  * Sign-in goes to Google's own page in this same window and comes back here
  * (no second popup, which phones block when it does not follow a tap).
  * The ask is kept in this window's sessionStorage for the round trip.
  */
-function arrival(): {ask: GoogleAsk; token?: TokenResponse} | null {
+function arrival(): {ask: GoogleAsk; token?: TokenResponse; picked?: string[]} | null {
   const hash = location.hash;
+  const search = location.search;
   history.replaceState(null, '', location.pathname);
   const fresh = decodeAsk(hash);
   if (fresh) {
@@ -48,12 +52,16 @@ function arrival(): {ask: GoogleAsk; token?: TokenResponse} | null {
   sessionStorage.removeItem(SAVED);
   if (!saved) return null;
   const ask = JSON.parse(saved) as GoogleAsk;
-  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  const q = googleAnswer(hash, search);
   // Google returns our nonce as "state": anything else did not come from this sign-in.
   if (q.get('state') !== ask.nonce) return {ask, token: {error: 'failed'}};
   const err = q.get('error');
   if (err) return {ask, token: {error: err === 'access_denied' ? 'cancelled' : /_required$/.test(err) ? 'needs-sign-in' : 'failed'}};
-  return {ask, token: {access_token: q.get('access_token') ?? undefined, expires_in: Number(q.get('expires_in') ?? 3600)}};
+  return {
+    ask,
+    token: {access_token: q.get('access_token') ?? undefined, expires_in: Number(q.get('expires_in') ?? 3600)},
+    picked: pickedFiles(q, ask.pick),
+  };
 }
 
 function goToGoogle(ask: GoogleAsk) {
@@ -67,7 +75,11 @@ function goToGoogle(ask: GoogleAsk) {
   });
   if (ask.hint) q.set('login_hint', ask.hint);
   if (ask.silent) q.set('prompt', 'none');
-  else if (ask.pick.length) q.set('prompt', 'consent');
+  else if (ask.pick.length) {
+    // Joining: Google shows the Potli files on its own full page, right after sign-in.
+    // No Google window inside Potli, so iPhone's "Prevent Cross-Site Tracking" cannot block it.
+    for (const [k, v] of Object.entries(fullPagePick(ask.pick))) q.set(k, v);
+  }
   location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
 }
 
@@ -101,15 +113,28 @@ async function main() {
     return goToGoogle(ask);
   }
   const token = got.token;
+  const pickedBefore = JSON.parse(sessionStorage.getItem(PICKED) ?? '[]') as string[];
+  sessionStorage.removeItem(PICKED);
+  if (!token.access_token && !token.error && got.picked?.length && !ask.silent) {
+    // Files picked, but Google sent no pass with them: fetch the pass quietly, without asking again.
+    sessionStorage.setItem(PICKED, JSON.stringify(got.picked));
+    sessionStorage.setItem(SAVED, JSON.stringify({...ask, silent: true}));
+    status.textContent = 'Going back to Potli…';
+    return goToGoogle({...ask, silent: true});
+  }
   if (!token.access_token) return reply({nonce: ask.nonce, ok: false, reason: token.error === 'cancelled' || token.error === 'needs-sign-in' ? token.error : 'failed'});
   const expiresAt = Date.now() + ((token.expires_in ?? 3600) - 60) * 1000;
   if (!ask.pick.length) return reply({nonce: ask.nonce, ok: true, token: token.access_token, expiresAt, picked: []});
+  // Picked on Google's own page: done, with no Google window inside Potli.
+  const picked = new Set<string>([...(got.picked ?? []), ...pickedBefore.filter(id => ask.pick.includes(id))]);
+  if (ask.pick.every(id => picked.has(id))) return reply({nonce: ask.nonce, ok: true, token: token.access_token, expiresAt, picked: [...picked]});
+
+  // Otherwise (an older Google page, or a file left unticked) the picker opens here for what is missing.
 
   // Joining member: confirm the family's Potli files once (Google's drive.file rule).
   await load('https://apis.google.com/js/api.js');
   await new Promise<void>(r => gapi.load('picker', () => r()));
   // Phones let Google's picker tick only one file at a time, so it opens again for each file still missing.
-  const picked = new Set<string>();
   const open = () => {
     const left = ask.pick.filter(id => !picked.has(id));
     const title = picked.size
