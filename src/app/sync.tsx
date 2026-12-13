@@ -13,9 +13,12 @@ import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
 import type {Session, Vault} from '../vault/vault';
 import {readLeaving, leaveNote, leaveNoteValid, type LeaveNote} from '../sync/leaving';
+import {waitingCount, type SyncedIndex} from '../sync/waiting';
 
 export const DRIVE_FILES_KEY = 'driveFiles';
 const LAST_SYNC_KEY = 'lastSync';
+/** Each entry's fingerprint at the last good update, to tell which changes are still waiting. */
+const SYNCED_KEY = 'syncedIndex';
 const BACKUP_NO_KEY = 'backupNo';
 /** Where the family's second backup is (from the family file), kept for when the family file can't be reached. */
 const MIRROR_INFO_KEY = 'mirrorInfo';
@@ -161,6 +164,10 @@ interface SyncApi {
   removePerson(a: DriveAccess): Promise<boolean>;
   /** Documents on this phone not yet in Google Drive. */
   waitingDocs: number;
+  /** Entries added, changed or deleted on this phone since the family copy last took them. */
+  waitingChanges: number;
+  /** Counts them again now (before erasing, say). */
+  countWaiting(): Promise<number>;
   /** The latest backup's number, like 20261209-3 (date, then that day's count). */
   backupNo: string | null;
   /** When each phone last updated the family copy (ISO time), by device id. */
@@ -203,6 +210,12 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const [seen, setSeen] = useState<Record<string, string>>({});
   const [backupNo, setBackupNo] = useState<string | null>(null);
   const [waitingDocs, setWaitingDocs] = useState(0);
+  const [waitingChanges, setWaitingChanges] = useState(0);
+  const countWaiting = useCallback(async () => {
+    const n = waitingCount(await session.envelopes(), (await vault.setting<SyncedIndex>(SYNCED_KEY)) ?? null);
+    setWaitingChanges(n);
+    return n;
+  }, [session, vault]);
   const [backup, setBackup] = useState<MirrorInfo | null>(null);
   const [kept, setKept] = useState<MirrorKept | null>(null);
   const keptRef = useRef(kept);
@@ -364,6 +377,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const run = async (): Promise<SyncResult | null> => {
         if (!files) return null;
         const copy = await session.lastSeenCopy();
+        await countWaiting().catch(() => 0);
         try {
           const token = await driveToken(interactive, {kind: 'sync'});
           if (!token) return null;
@@ -399,6 +413,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
             const at = Date.now();
             setStatus({state: 'idle', copy: res.copy, lastSync: at});
             void vault.saveSetting(LAST_SYNC_KEY, at);
+            await vault.saveSetting(SYNCED_KEY, res.index);
+            await countWaiting().catch(() => 0);
             if (res.received) {
               onChanged();
               await readShelves();
@@ -448,7 +464,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       queue.current = next;
       return next;
     },
-    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror],
+    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror, countWaiting],
   );
   useEffect(() => {
     syncNowRef.current = syncNow;
@@ -476,7 +492,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     setFiles(f);
     setStatus({state: 'idle', copy: 0, lastSync: null});
     const res = await syncOnce(session, familyRemote(drive, f)!);
-    if (res.ok) setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
+    if (res.ok) {
+      setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
+      await vault.saveSetting(SYNCED_KEY, res.index);
+    }
     return res.ok;
   }, [vault, session]);
 
@@ -719,7 +738,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [files, backup, kept, vault, saveFiles]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

@@ -207,6 +207,7 @@ function BackupSection({count}: {count: number}) {
           {st.state !== 'working' && sync.backupNo && <Text size="lg">Backup no. {sync.backupNo}</Text>}
           {st.state !== 'working' && <Text color="secondary">{'lastSync' in st && st.lastSync ? `Last updated ${when(st.lastSync)}` : 'Not updated yet on this phone'}</Text>}
           {st.state === 'problem' && <Banner status="warning" title={st.message} />}
+          {st.state !== 'working' && sync.waitingChanges > 0 && <Banner status="info" title={`${sync.waitingChanges} ${sync.waitingChanges === 1 ? 'change is' : 'changes are'} not yet saved to Google Drive`} description="Press Sync now. Other family phones see it once it is there." />}
           {st.state !== 'working' && sync.waitingDocs > 0 && <Banner status="info" title={`${sync.waitingDocs} ${sync.waitingDocs === 1 ? 'document is' : 'documents are'} waiting to go to Google Drive`} description="Press Sync now. Other family phones see it once it is there." />}
           <Button label="Sync now" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} isLoading={isBusy || st.state === 'working'} onClick={() => run(() => sync.syncNow(true))} />
         </>
@@ -288,17 +289,32 @@ function EraseSection() {
   const v = useVault();
   const sync = useSync();
   const [isErasing, setErasing] = useState(false);
-  // First a signed note so the other phones take this one off the family's list, then erase.
+  // Changes that could not be sent first; the person then chooses to wait or erase anyway.
+  const [unsent, setUnsent] = useState(0);
+  // First send anything not yet in the family copy (a delete just made, say), then a signed note
+  // so the other phones take this one off the family's list, then erase.
   const eraseNow = async () => {
     setErasing(true);
-    // Send anything not yet in the family copy (a delete just made, say), then leave.
-    await Promise.race([sync.syncNow(false).catch(() => null), new Promise(r => setTimeout(r, 15_000))]);
+    if (sync.files && !unsent) {
+      await Promise.race([sync.syncNow(false).catch(() => null), new Promise(r => setTimeout(r, 15_000))]);
+      const left = await sync.countWaiting().catch(() => 0);
+      if (left > 0) {
+        setUnsent(left);
+        setErasing(false);
+        return;
+      }
+    }
     await sync.leave().catch(() => undefined);
     await v.erase();
   };
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const ready = typed.trim().toUpperCase() === 'ERASE';
+  const cancel = () => {
+    setOpen(false);
+    setTyped('');
+    setUnsent(0);
+  };
   return (
     <Card padding={4}>
       <VStack gap={3}>
@@ -308,9 +324,16 @@ function EraseSection() {
           <Button label="Erase Potli from this phone…" variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
         ) : (
           <>
+            {unsent > 0 && (
+              <Banner
+                status="warning"
+                title={`${unsent} ${unsent === 1 ? 'change' : 'changes'} from this phone could not be saved to Google Drive`}
+                description="If you erase now, the other family phones will not get it. Connect to the internet and press Sync now under Backup in Google Drive, then erase."
+              />
+            )}
             <TextInput label="To be sure, type ERASE" value={typed} onChange={setTyped} size="lg" hasAutoFocus />
-            <Button label="Erase everything now" variant="destructive" size="lg" width="100%" isDisabled={!ready} isLoading={isErasing} onClick={() => void eraseNow()} />
-            <Button label="Cancel, keep Potli" size="lg" width="100%" onClick={() => { setOpen(false); setTyped(''); }} />
+            <Button label={unsent > 0 ? 'Erase anyway' : 'Erase everything now'} variant="destructive" size="lg" width="100%" isDisabled={!ready} isLoading={isErasing} onClick={() => void eraseNow()} />
+            <Button label="Cancel, keep Potli" size="lg" width="100%" onClick={cancel} />
           </>
         )}
       </VStack>
