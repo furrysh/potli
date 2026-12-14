@@ -2,17 +2,21 @@ import {createContext, useCallback, useContext, useEffect, useRef, useState, typ
 import {cryptoReady} from '../crypto/sodium';
 import {IndexedKV, type KV} from '../vault/storage';
 import {Vault, type PendingJoin, type Session, type UnlockResult} from '../vault/vault';
+import {chooseFamily, currentFamily, dropFamily, FAMILY_LABEL, familyCards, findFamilies, startAnotherFamily, type FamilyCard} from '../vault/families';
 import type {DeviceEntry, FamilyProfile} from '../logic/types';
 import {forgetOpenedScreens} from '../components/Loading';
+import {forgetGoogleAccount} from '../google/auth';
 import {forgetGoogle} from './sync';
 
 /**
  * Everything else Potli left in this browser: the Google account hint and pass,
  * the look, half-done steps. Nothing secret, but none of it should stay either.
+ * When other family Potlis stay on this phone, only this family's traces go.
  */
-function forgetBrowserTraces(): void {
+function forgetBrowserTraces(db: string, isLast: boolean): void {
   forgetGoogle();
-  for (const store of [localStorage, sessionStorage]) {
+  forgetGoogleAccount(db);
+  for (const store of isLast ? [localStorage, sessionStorage] : [sessionStorage]) {
     try {
       store.clear();
     } catch {
@@ -20,6 +24,21 @@ function forgetBrowserTraces(): void {
     }
   }
 }
+
+/** Takes an erased family off this phone's list. True if another family Potli stays on this phone. */
+function leaveFamily(db: string): boolean {
+  const next = dropFamily(db);
+  forgetBrowserTraces(db, !next);
+  return !!next;
+}
+
+/** Opens Potli afresh (on the family now chosen): every key, pass and screen of the last one is gone. */
+function startAfresh(): void {
+  location.reload();
+}
+
+/** The family Potli that opens now. */
+const openCurrentFamily = (): Promise<KV> => IndexedKV.open(currentFamily());
 
 export type Phase = 'starting' | 'new' | 'locked' | 'open' | 'erased' | 'broken';
 
@@ -46,17 +65,33 @@ interface VaultApi {
   refresh(): Promise<void>;
   /** Moves from setup straight into the app (after the fingerprint step). */
   enter(): void;
+  /** Every family Potli on this phone (one, unless someone added another). */
+  families: FamilyCard[];
+  /** Locks this family and opens another one on this phone. */
+  switchFamily(db: string): void;
+  /** Locks this family and starts setting up (or joining) another family on this phone. */
+  addAnotherFamily(): Promise<void>;
+  /** Gives up setting up another family and goes back to the one before. */
+  cancelAnotherFamily(): Promise<void>;
+  /** An erase that left other family Potlis on this phone. */
+  othersStay: boolean;
 }
 
 const Ctx = createContext<VaultApi | null>(null);
 
-export function VaultProvider({children, openKV = IndexedKV.open}: {children: ReactNode; openKV?: () => Promise<KV>}) {
+export function VaultProvider({children, openKV = openCurrentFamily}: {children: ReactNode; openKV?: () => Promise<KV>}) {
   const [phase, setPhase] = useState<Phase>('starting');
   const [vault, setVault] = useState<Vault | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0});
   const pendingSession = useRef<Session | null>(null);
   const [erasedWhy, setErasedWhy] = useState<'password' | 'removed'>('password');
+  const [families, setFamilies] = useState<FamilyCard[]>([]);
+  // The family this vault belongs to, and whether it was already erased and taken off the list.
+  const opened = useRef(currentFamily());
+  const [othersStay, setOthersStay] = useState(false);
+  const hasLeft = useRef(false);
+  const readFamilies = useCallback(async () => setFamilies(await familyCards().catch(() => [])), []);
 
   const readInfo = useCallback(async (v: Vault) => {
     setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords()});
@@ -68,6 +103,9 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
     (async () => {
       try {
         await cryptoReady();
+        await findFamilies();
+        opened.current = currentFamily();
+        void readFamilies();
         const v = await Vault.open(await openKV());
         const state = await readInfo(v);
         if (!alive) return;
@@ -80,7 +118,7 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
     return () => {
       alive = false;
     };
-  }, [openKV, readInfo]);
+  }, [openKV, readInfo, readFamilies]);
 
   const open = useCallback((s: Session) => {
     setSession(s);
@@ -126,7 +164,8 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       const r = await vault.unlockWithPassword(password);
       if (r.ok) open(r.session);
       else if ('erased' in r && r.erased) {
-        forgetBrowserTraces();
+        hasLeft.current = true;
+        setOthersStay(leaveFamily(opened.current));
         setPhase('erased');
       }
       await readInfo(vault).catch(() => undefined);
@@ -143,8 +182,13 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       session?.close();
       setSession(null);
       await vault?.erase();
-      forgetBrowserTraces();
+      const stay = hasLeft.current ? othersStay : leaveFamily(opened.current);
+      hasLeft.current = true;
+      // Another family Potli stays on this phone: open it.
+      if (stay) return startAfresh();
       // Reopen an empty database so setup can start again.
+      opened.current = currentFamily();
+      hasLeft.current = false;
       const v = await Vault.open(await openKV());
       setVault(v);
       await readInfo(v);
@@ -155,16 +199,48 @@ export function VaultProvider({children, openKV = IndexedKV.open}: {children: Re
       session?.close();
       setSession(null);
       await vault?.erase();
-      forgetBrowserTraces();
+      hasLeft.current = true;
+      setOthersStay(leaveFamily(opened.current));
       setErasedWhy('removed');
       setPhase('erased');
     },
     async refresh() {
       if (vault) await readInfo(vault);
+      await readFamilies();
     },
     enter() {
       pendingSession.current = null;
       setPhase('open');
+    },
+    families,
+    othersStay,
+    switchFamily(db) {
+      if (db === opened.current) return;
+      lock();
+      chooseFamily(db);
+      startAfresh();
+    },
+    async addAnotherFamily() {
+      // This family's name stays readable for the switch (the only family name kept unlocked on this phone).
+      if (vault && session) {
+        const name = (await session.load().catch(() => null))?.profile?.name?.trim() ?? '';
+        await vault.saveSetting(FAMILY_LABEL, name);
+      }
+      lock();
+      // A setup left half-done earlier is used again rather than a new one made.
+      const unfinished = families.find(f => !f.isSetUp && !f.isOpen);
+      if (unfinished) chooseFamily(unfinished.db);
+      else startAnotherFamily();
+      startAfresh();
+    },
+    async cancelAnotherFamily() {
+      if (phase !== 'new') return;
+      const back = families.find(f => f.isSetUp && f.db !== opened.current);
+      if (!back) return;
+      await vault?.erase();
+      dropFamily(opened.current);
+      chooseFamily(back.db);
+      startAfresh();
     },
   };
 

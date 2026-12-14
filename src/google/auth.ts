@@ -1,4 +1,5 @@
 import {encodeAsk, PENDING_KEY, REPLY_KEY, type GoogleReply} from './channel';
+import {perFamily} from '../vault/families';
 
 export {PENDING_KEY, REPLY_KEY};
 
@@ -36,19 +37,31 @@ export interface GoogleArrival {
  */
 const MAX_AGE = 10 * 60_000;
 
-/** This phone uses Google Drive for the family copy, and with which account (a hint for Google, not a secret). */
+/**
+ * This phone uses Google Drive for the family copy, and with which account (a hint for Google, not a secret).
+ * Each family Potli on this phone has its own, since families can be in different Google accounts.
+ */
 const GOOGLE_ON = 'potli-google';
 export function rememberGoogleAccount(email?: string): void {
   try {
-    const prev = JSON.parse(localStorage.getItem(GOOGLE_ON) ?? 'null') as {hint?: string} | null;
-    localStorage.setItem(GOOGLE_ON, JSON.stringify({hint: email ?? prev?.hint ?? ''}));
+    const key = perFamily(GOOGLE_ON);
+    const prev = JSON.parse(localStorage.getItem(key) ?? 'null') as {hint?: string} | null;
+    localStorage.setItem(key, JSON.stringify({hint: email ?? prev?.hint ?? ''}));
   } catch {
     // Storage refused: Google simply asks which account.
   }
 }
+/** Forgets which Google account a family used (that family was erased from this phone). */
+export function forgetGoogleAccount(db: string): void {
+  try {
+    localStorage.removeItem(perFamily(GOOGLE_ON, db));
+  } catch {
+    /* nothing kept */
+  }
+}
 function googleAccount(): {hint: string} | null {
   try {
-    return JSON.parse(localStorage.getItem(GOOGLE_ON) ?? 'null') as {hint: string} | null;
+    return JSON.parse(localStorage.getItem(perFamily(GOOGLE_ON)) ?? 'null') as {hint: string} | null;
   } catch {
     return null;
   }

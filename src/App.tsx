@@ -29,6 +29,7 @@ import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
 import {useLanguage} from './i18n';
 import {AstryxWords} from './app/astryxWords';
+import {FAMILY_LABEL, hasSeveralFamilies} from './vault/families';
 
 /** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
@@ -77,9 +78,29 @@ function WithSync({vault, children}: {vault: Vault; children: ReactNode}) {
   return (
     <SyncProvider session={v.session!} vault={vault} onChanged={() => void store.reload()} onRemoved={() => void v.eraseRemoved()}>
       <AutoSync />
+      <FamilyLabel />
       {children}
     </SyncProvider>
   );
+}
+
+/**
+ * Keeps this family's name readable for the family switch, but only while this
+ * phone holds two families or more; with one family nothing readable is kept.
+ */
+function FamilyLabel() {
+  const {profile} = useStore();
+  const v = useVault();
+  const name = profile?.name?.trim() ?? '';
+  const vault = v.vault;
+  useEffect(() => {
+    if (!vault) return;
+    void (async () => {
+      const want = hasSeveralFamilies() ? name : '';
+      if (((await vault.setting<string>(FAMILY_LABEL)) ?? '') !== want) await vault.saveSetting(FAMILY_LABEL, want);
+    })().catch(() => undefined);
+  }, [vault, name]);
+  return null;
 }
 
 function AutoSync() {

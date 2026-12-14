@@ -2,7 +2,8 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import {applyUpdate, updateWaiting} from './update';
 import {goToGoogle, rememberGoogleAccount, takeArrival, wakeGoogle, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {googleReady} from '../google/config';
-import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, leftovers, listAccess, quietSince, oneFile, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, knownIds, leftovers, listAccess, quietSince, oneFile, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {peekOtherFamilies, SETTING} from '../vault/families';
 import {syncOnce, type SyncResult} from '../sync/engine';
 import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
@@ -32,6 +33,21 @@ let prunedAt = 0;
 const SEEN_EVERY_MS = 12 * 60 * 60_000;
 /** Old files are looked for at most once an hour (one Drive listing). */
 let tidiedAt = 0;
+
+/**
+ * The Drive files and folders of the other family Potlis on this phone. Tidying one
+ * family's Drive never touches them, even when both families use the same Google account.
+ */
+async function otherFamiliesFiles(): Promise<string[]> {
+  const out: string[] = [];
+  for (const [files, kept] of await peekOtherFamilies([SETTING + DRIVE_FILES_KEY, SETTING + MIRROR_KEY]).catch(() => [])) {
+    const f = files as DriveFiles | undefined;
+    const k = kept as MirrorKept | null | undefined;
+    if (f) out.push(f.folder, f.next ?? '', f.nextDocs ?? '', ...knownIds(f));
+    if (k) out.push(k.folder, k.file);
+  }
+  return out.filter((x): x is string => typeof x === 'string' && !!x);
+}
 
 function readSeen(text: string | null): Record<string, string> {
   try {
@@ -305,7 +321,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         const allSeen = [...session.devices.keys()].every(id => map[id]);
         const k = keptRef.current;
         const all = await drive.ownPotliFiles();
-        const {inFolder, elsewhere} = leftovers(all, f, allSeen, k ? [k.file, k.folder] : []);
+        const {inFolder, elsewhere} = leftovers(all, f, allSeen, [...(k ? [k.file, k.folder] : []), ...(await otherFamiliesFiles())]);
         for (const x of [...inFolder, ...quietSince(elsewhere, all, Date.now())]) await drive.trash(x.id).catch(() => undefined);
         if (inFolder.length && (f.files || f.docs?.length)) {
           const tidy: DriveFiles = {folder: f.folder, main: f.main};
