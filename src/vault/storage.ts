@@ -87,7 +87,8 @@ export class IndexedKV implements KV {
       return await Promise.all(keys.map(k => req(store.get(k))));
     } finally {
       db.close();
-      if (isMade) indexedDB.deleteDatabase(name);
+      // A family not made yet stays not made: the empty database just opened goes again.
+      if (isMade) await req(indexedDB.deleteDatabase(name)).catch(() => undefined);
     }
   }
 
