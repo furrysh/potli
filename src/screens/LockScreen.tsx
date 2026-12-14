@@ -6,13 +6,14 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
-import {ArrowPathIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, ArrowsRightLeftIcon, FingerPrintIcon, UserGroupIcon} from '@heroicons/react/24/outline';
 import {PasswordInput} from '../components/PasswordInput';
 import {APP_VERSION} from '../app/version';
 import {BrandMark, LockFrame} from '../components/LockFrame';
 import {Card} from '@astryxdesign/core/Card';
 import {attemptState, MAX_PASSWORD_TRIES} from '../logic/attempts';
 import {useVault} from '../app/vault';
+import {familyLabel, OpenOtherFamily} from '../components/FamilySwitch';
 import {t} from '../i18n';
 import {phrase} from '../i18n/phrase';
 
@@ -36,6 +37,11 @@ export function LockScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const wrong = v.wrongPasswords;
   const state = attemptState(wrong);
+  // Two families or more on this phone: say which one this is, and offer the others.
+  const open = v.families.filter(f => f.isSetUp).length > 1 ? v.families.find(f => f.isOpen) : undefined;
+  const isSeveral = !!open;
+  // An invite link opened on a phone that already has Potli: it can join that family as another one here.
+  const [hasInvite] = useState(() => location.hash.startsWith('#join='));
 
   const tryPassword = async () => {
     if (!password.trim() || isChecking) return;
@@ -122,6 +128,7 @@ export function LockScreen() {
     <LockFrame>
       <BrandMark size={120} alt={t('Potli')} />
       <VStack gap={1} hAlign="center">
+        {open && <Text size="lg" weight="semibold" justify="center">{familyLabel(v.families, open)}</Text>}
         <Heading level={1} justify="center">{v.memberName ? t('Hello, {name}', {name: v.memberName}) : t('Hello')}
         </Heading>
         <Text color="secondary" justify="center">
@@ -147,7 +154,7 @@ export function LockScreen() {
             <PasswordInput label={t('Your password')} description={t('The words you chose when you set up Potli.')} value={password} onChange={setPassword} onEnter={tryPassword} hasAutoFocus={!v.hasPasskey} />
             {state === 'warn' && <Banner status="warning" title={t('That password did not work.')} description={t('{n} tries left.', {n: MAX_PASSWORD_TRIES - wrong})} />}
             {state === 'last' && (
-              <Banner status="error" title={t('One more wrong password erases Potli from this phone.')} description={v.hasPasskey ? t('If you are not sure, use your fingerprint instead.') : t('If you are not sure, stop and ask a family member.')} />
+              <Banner status="error" title={isSeveral ? t('One more wrong password erases this family from this phone.') : t('One more wrong password erases Potli from this phone.')} description={v.hasPasskey ? t('If you are not sure, use your fingerprint instead.') : t('If you are not sure, stop and ask a family member.')} />
             )}
             <Button label={isChecking ? t('Checking…') : t('Unlock')} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} onClick={tryPassword} />
           </VStack>
@@ -156,7 +163,17 @@ export function LockScreen() {
           <Button label={t('Use my password instead')} variant="ghost" size="lg" width="100%" onClick={() => setUsePassword(true)} />
         )}
       </VStack>
-      <Text type="supporting" color="secondary" justify="center">{t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.', {MAX_PASSWORD_TRIES})}</Text>
+      {hasInvite && (
+        <Card padding={4} width="100%">
+          <VStack gap={3}>
+            <Heading level={2}>{t('This is an invite to join a family')}</Heading>
+            <Text>{t('If it is for another family, like your in-laws\', Potli can keep both families on this phone. Each has its own password.')}</Text>
+            <Button label={t('Join as another family')} size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => void v.addAnotherFamily()} />
+          </VStack>
+        </Card>
+      )}
+      <OpenOtherFamily />
+      <Text type="supporting" color="secondary" justify="center">{isSeveral ? t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases this family from this phone. The other families stay.', {MAX_PASSWORD_TRIES}) : t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.', {MAX_PASSWORD_TRIES})}</Text>
       <Badge variant="warning" label={t('Test version: use made-up data only')} />
       <Text type="supporting" color="secondary" justify="center">{t('Version {APP_VERSION}', {APP_VERSION})}
       </Text>
@@ -170,13 +187,21 @@ export function ErasedScreen() {
     <LockFrame gap={5}>
       <BrandMark size={110} />
       <Heading level={1} justify="center">
-        {t('Potli was erased from this phone')}
+        {v.othersStay ? t('This family\'s Potli was erased from this phone') : t('Potli was erased from this phone')}
       </Heading>
       <Text justify="center">
         {v.erasedWhy === 'removed' ? t('A family member took this phone out of the family, so Potli removed everything it kept on this phone.') : t('The password was wrong {MAX_PASSWORD_TRIES} times, so Potli removed everything it kept on this phone to keep it safe.', {MAX_PASSWORD_TRIES})}
       </Text>
       <Banner status="info" title={t('Your family\'s copy is still safe')} description={t('A family member can add this phone again from Family and phones, and everything comes back.')} />
-      <Button label={t('Start again')} variant="primary" size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => void v.erase().then(() => location.replace(location.pathname))} />
+      {v.othersStay && <Text weight="semibold" justify="center">{t('Your other family Potlis on this phone are not touched.')}</Text>}
+      <Button
+        label={v.othersStay ? t('Open my other family') : t('Start again')}
+        variant="primary"
+        size="lg"
+        width="100%"
+        icon={<Icon icon={v.othersStay ? ArrowsRightLeftIcon : ArrowPathIcon} />}
+        onClick={() => void v.erase().then(() => location.replace(location.pathname))}
+      />
     </LockFrame>
   );
 }

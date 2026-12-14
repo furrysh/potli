@@ -27,12 +27,14 @@ import {APP_VERSION} from '../app/version';
 import {CheckForUpdates} from '../components/AppUpdate';
 import {dateLocale, t} from '../i18n';
 import {LanguagePicker} from '../components/LanguagePicker';
+import {FamiliesOnThisPhone} from '../components/FamilySwitch';
+import {hasSeveralFamilies} from '../vault/families';
 
 declare const __BUILD_ID__: string;
 
 export function Settings() {
   const nav = useNav();
-  const {items, members, devices, me, saveItem, moveToBin} = useStore();
+  const {items, members, devices, me, saveItem, moveToBin, profile} = useStore();
   const [isAddingExamples, setAddingExamples] = useState(false);
   const needsInstall = useNeedsInstall();
   const binCount = items.filter(i => i.inBin).length;
@@ -95,6 +97,8 @@ export function Settings() {
           {examples.length > 0 && <Button label={t('Move the {length} examples to the Bin', {length: examples.length})} variant="ghost" size="lg" width="100%" onClick={() => examples.forEach(e => moveToBin(e.id))} />}
         </VStack>
       </Card>
+
+      <FamiliesOnThisPhone openName={profile?.name ?? ''} />
 
       <Card padding={4}>
         <VStack gap={3}>
@@ -329,6 +333,7 @@ function EraseSection() {
       <VStack gap={3}>
         <Heading level={2}>{t('Erase Potli from this phone')}</Heading>
         <Text color="secondary">{t('Removes everything Potli keeps on this phone, for good, and takes this phone off the family\'s list. The family\'s backup in Google Drive stays, and a family member can add this phone again.')}</Text>
+        {hasSeveralFamilies() && <Text weight="semibold">{t('Only this family is erased. The other family Potlis on this phone stay.')}</Text>}
         {!open ? (
           <Button label={t('Erase Potli from this phone…')} variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
         ) : (

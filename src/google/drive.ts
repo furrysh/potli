@@ -184,8 +184,9 @@ export function leftovers(all: DriveItem[], ids: DriveFiles, oldOk: boolean, als
   if (!ids.main || !ids.folder) return {inFolder: [], elsewhere: []};
   const inFolder = oldOk ? all.filter(f => !keep.has(f.id) && f.parents?.includes(ids.folder)) : [];
   const foldersGoing = new Set(all.filter(f => f.mimeType === FOLDER && !keep.has(f.id)).map(f => f.id));
-  // Inside a folder that goes, files go with it: list only the folder.
-  const elsewhere = all.filter(f => !keep.has(f.id) && !f.parents?.includes(ids.folder) && !f.parents?.some(p => foldersGoing.has(p)));
+  // Inside a folder that goes, files go with it: list only the folder. Inside a folder that stays
+  // (another family's on this phone, the second backup's), nothing goes.
+  const elsewhere = all.filter(f => !keep.has(f.id) && !f.parents?.includes(ids.folder) && !f.parents?.some(p => foldersGoing.has(p) || keep.has(p)));
   return {inFolder, elsewhere};
 }
 

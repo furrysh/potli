@@ -25,7 +25,7 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
@@ -37,6 +37,7 @@ import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
 import {t} from '../i18n';
 import {LanguagePicker} from '../components/LanguagePicker';
+import {familyLabel, otherFamilies} from '../components/FamilySwitch';
 
 type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint';
 
@@ -291,6 +292,10 @@ export function Setup() {
         <VStack gap={3} width="100%">
           <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
           <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
+          {/* Adding another family to this phone: a way back to the family already here. */}
+          {otherFamilies(v.families).slice(0, 1).map(f => (
+            <Button key={f.db} label={t('Back to {name}', {name: familyLabel(v.families, f)})} variant="ghost" size="lg" width="100%" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => void v.cancelAnotherFamily()} />
+          ))}
         </VStack>
         <Badge variant="warning" label={t('Test version: use made-up data only')} />
       </LockFrame>

@@ -158,4 +158,9 @@ describe('quietSince', () => {
     const r = leftovers(all, {folder: 'fam', main: 'main'}, true, ['oldfile', 'oldfold']);
     expect(r.elsewhere.map(f => f.id)).toEqual(['livefold', 'newfold']);
   });
+  it('never takes another family on this phone, even one quiet for weeks in the same Google account', () => {
+    const r = leftovers(all, {folder: 'fam', main: 'main'}, true, ['oldfold']);
+    expect(r.elsewhere.map(f => f.id)).toEqual(['livefold', 'newfold']);
+    expect(quietSince(r.elsewhere, all, now)).toEqual([]);
+  });
 });

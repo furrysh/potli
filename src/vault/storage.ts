@@ -1,7 +1,8 @@
 /**
- * The only place Potli writes to the phone: one IndexedDB database holding
+ * The only place Potli writes to the phone: one IndexedDB database per family Potli, holding
  * locked (encrypted) data and public keys. Nothing readable is ever stored
- * here (review F13).
+ * here (review F13), beyond the person's first name and, only on a phone that
+ * holds two families or more, each family's name for the switch.
  */
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
@@ -32,7 +33,8 @@ export class MemoryKV implements KV {
   }
 }
 
-const DB = 'potli';
+/** The first family's database. Each further family Potli on this phone has its own (src/vault/families.ts). */
+export const FIRST_DB = 'potli';
 const STORE = 'kv';
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -44,12 +46,15 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
 
 export class IndexedKV implements KV {
   private db: IDBDatabase;
-  private constructor(db: IDBDatabase) {
+  /** Which family's database this is. */
+  readonly name: string;
+  private constructor(db: IDBDatabase, name: string) {
     this.db = db;
+    this.name = name;
   }
 
-  static async open(): Promise<IndexedKV> {
-    const r = indexedDB.open(DB, 1);
+  static async open(name: string = FIRST_DB): Promise<IndexedKV> {
+    const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     const db = await req(r);
     // Potli erased in another window (a browser tab beside the installed app): let go at once,
@@ -60,7 +65,31 @@ export class IndexedKV implements KV {
     };
     // Ask the browser not to clear Potli's storage when space runs low.
     void navigator.storage?.persist?.().catch(() => undefined);
-    return new IndexedKV(db);
+    return new IndexedKV(db, name);
+  }
+
+  /**
+   * Reads a few plain values from a family's database without keeping it open
+   * (another family on this phone: its name, its Drive files). Never makes one:
+   * a database that is not there reads as empty.
+   */
+  static async peek(name: string, keys: string[]): Promise<unknown[]> {
+    let isMade = false;
+    const r = indexedDB.open(name);
+    r.onupgradeneeded = () => {
+      isMade = true;
+      r.result.createObjectStore(STORE);
+    };
+    const db = await req(r);
+    try {
+      if (isMade || !db.objectStoreNames.contains(STORE)) return keys.map(() => undefined);
+      const store = db.transaction(STORE, 'readonly').objectStore(STORE);
+      return await Promise.all(keys.map(k => req(store.get(k))));
+    } finally {
+      db.close();
+      // A family not made yet stays not made: the empty database just opened goes again.
+      if (isMade) await req(indexedDB.deleteDatabase(name)).catch(() => undefined);
+    }
   }
 
   private store(mode: IDBTransactionMode) {
@@ -88,7 +117,7 @@ export class IndexedKV implements KV {
     }
     this.db.close();
     await new Promise<void>(done => {
-      const d = indexedDB.deleteDatabase(DB);
+      const d = indexedDB.deleteDatabase(this.name);
       d.onsuccess = d.onerror = () => done();
       d.onblocked = () => setTimeout(done, 1500);
     });
