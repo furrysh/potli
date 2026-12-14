@@ -3,6 +3,7 @@ import {Skeleton} from '@astryxdesign/core/Skeleton';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
+import {t} from '../i18n';
 
 /**
  * Screens opened for the first time after unlocking show a skeleton while
@@ -29,7 +30,7 @@ export function useFirstOpen(key: string, ms = 450): boolean {
 
 export function RowsSkeleton({rows = 5}: {rows?: number}) {
   return (
-    <VStack gap={4} aria-busy="true" aria-label="Opening">
+    <VStack gap={4} aria-busy="true" aria-label={t('Opening')}>
       {Array.from({length: rows}, (_, i) => (
         <HStack key={i} gap={3} vAlign="center">
           <Skeleton width={48} height={48} radius={3} index={i} />
@@ -47,7 +48,7 @@ export function RowsSkeleton({rows = 5}: {rows?: number}) {
 
 export function HomeSkeleton() {
   return (
-    <VStack gap={6} aria-busy="true" aria-label="Opening">
+    <VStack gap={6} aria-busy="true" aria-label={t('Opening')}>
       <Skeleton height={190} radius={4} />
       <Skeleton height={60} radius={3} index={1} />
       <Skeleton height={100} radius={4} index={2} />

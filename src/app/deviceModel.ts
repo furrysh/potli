@@ -1,3 +1,6 @@
+import {phrase} from '../i18n/phrase';
+import {t} from '../i18n';
+
 /**
  * A name for this phone that tells it apart in the family's list: the model
  * where the browser tells it (Android Chrome: "Pixel 8", "SM-S918B"), else the
@@ -17,13 +20,14 @@ export async function deviceModel(nav: Navigator = navigator): Promise<string> {
   if (m && m[1] !== 'K' && !/^wv$/i.test(m[1])) return m[1].trim();
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1)) return 'iPad';
   if (/iPhone/.test(ua)) return 'iPhone';
-  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? phrase('Android phone') : phrase('Android tablet');
   if (/Macintosh/.test(ua)) return 'Mac';
-  if (/Windows/.test(ua)) return 'Windows computer';
-  return 'computer';
+  if (/Windows/.test(ua)) return phrase('Windows computer');
+  return phrase('computer');
 }
 
-/** "Nikka's Pixel 8". */
+/** "Nikka's Pixel 8", in the chosen language ("Nikka का Pixel 8"). */
 export function phoneName(who: string, model: string): string {
-  return who.trim() ? `${who.trim()}'s ${model}` : model;
+  const thing = t(model);
+  return who.trim() ? t("{name}'s {thing}", {name: who.trim(), thing}) : thing;
 }

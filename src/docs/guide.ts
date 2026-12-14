@@ -1,3 +1,4 @@
+import {phrase} from '../i18n/phrase';
 import type {Corners} from './scan';
 
 /**
@@ -43,9 +44,9 @@ const len = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot
 
 export function guide(c: Corners | null, w: number, h: number, lostForMs = 0): Guide {
   if (!c) {
-    if (lostForMs < GUIDE.lostMs) return {say: 'Hold the phone above the paper.', arrow: null, isGood: false};
+    if (lostForMs < GUIDE.lostMs) return {say: phrase('Hold the phone above the paper.'), arrow: null, isGood: false};
     // Usually the phone is too close and a corner is cut off, or the paper lies on a white table.
-    return {say: 'Lift the phone higher, so all four corners of the paper show.', arrow: 'higher', isGood: false};
+    return {say: phrase('Lift the phone higher, so all four corners of the paper show.'), arrow: 'higher', isGood: false};
   }
   const p = pts(c);
   const ex = GUIDE.edge * w;
@@ -55,20 +56,20 @@ export function guide(c: Corners | null, w: number, h: number, lostForMs = 0): G
   const atTop = p.some(q => q.y <= ey);
   const atBottom = p.some(q => q.y >= h - ey);
   const share = area(c) / (w * h);
-  if ((atLeft && atRight) || (atTop && atBottom) || share > 0.92) return {say: 'Lift the phone a little higher.', arrow: 'higher', isGood: false};
-  if (share < GUIDE.small) return {say: 'Bring the phone closer to the paper.', arrow: 'closer', isGood: false};
+  if ((atLeft && atRight) || (atTop && atBottom) || share > 0.92) return {say: phrase('Lift the phone a little higher.'), arrow: 'higher', isGood: false};
+  if (share < GUIDE.small) return {say: phrase('Bring the phone closer to the paper.'), arrow: 'closer', isGood: false};
   const cx = p.reduce((s, q) => s + q.x, 0) / 4 / w;
   const cy = p.reduce((s, q) => s + q.y, 0) / 4 / h;
   // Sideways first (easier to judge), then up and down. Touching an edge counts as off to that side.
-  if (atLeft || cx < 0.5 - GUIDE.offCentre) return {say: 'Move the phone a little to the left.', arrow: 'left', isGood: false};
-  if (atRight || cx > 0.5 + GUIDE.offCentre) return {say: 'Move the phone a little to the right.', arrow: 'right', isGood: false};
-  if (atTop || cy < 0.5 - GUIDE.offCentre) return {say: 'Move the phone a little up, towards the top of the paper.', arrow: 'up', isGood: false};
-  if (atBottom || cy > 0.5 + GUIDE.offCentre) return {say: 'Move the phone a little down, towards the bottom of the paper.', arrow: 'down', isGood: false};
+  if (atLeft || cx < 0.5 - GUIDE.offCentre) return {say: phrase('Move the phone a little to the left.'), arrow: 'left', isGood: false};
+  if (atRight || cx > 0.5 + GUIDE.offCentre) return {say: phrase('Move the phone a little to the right.'), arrow: 'right', isGood: false};
+  if (atTop || cy < 0.5 - GUIDE.offCentre) return {say: phrase('Move the phone a little up, towards the top of the paper.'), arrow: 'up', isGood: false};
+  if (atBottom || cy > 0.5 + GUIDE.offCentre) return {say: phrase('Move the phone a little down, towards the bottom of the paper.'), arrow: 'down', isGood: false};
   const top = len(c.topLeft, c.topRight);
   const bottom = len(c.bottomLeft, c.bottomRight);
   const left = len(c.topLeft, c.bottomLeft);
   const right = len(c.topRight, c.bottomRight);
   if (Math.min(top, bottom) / Math.max(top, bottom) < GUIDE.tilt || Math.min(left, right) / Math.max(left, right) < GUIDE.tilt)
-    return {say: 'Hold the phone flat, straight above the paper.', arrow: 'flat', isGood: false};
-  return {say: 'Good. Hold still.', arrow: null, isGood: true};
+    return {say: phrase('Hold the phone flat, straight above the paper.'), arrow: 'flat', isGood: false};
+  return {say: phrase('Good. Hold still.'), arrow: null, isGood: true};
 }

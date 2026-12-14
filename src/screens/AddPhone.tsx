@@ -27,6 +27,7 @@ import {peekArrival} from '../google/auth';
 import {useVault} from '../app/vault';
 import {findJoinRequest, inviteCode, newInvite, readInviteCode, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
 import type {JoinRequest} from '../vault/vault';
+import {t} from '../i18n';
 
 
 const TRIED_KEY = 'potli-addphone-google';
@@ -105,14 +106,14 @@ export function AddPhone() {
     // The whole job fits in one Google pass: get a fresh one now if it would run out
     // (once by itself; after that only when tapped, so a closed Google page never loops).
     const tried = Number(sessionStorage.getItem(TRIED_KEY) ?? 0);
-    if (googleMinutesLeft() < GOOGLE_MINUTES && !tapped && Date.now() - tried < 60_000) return setProblem('Google sign-in did not finish.');
+    if (googleMinutesLeft() < GOOGLE_MINUTES && !tapped && Date.now() - tried < 60_000) return setProblem(t('Google sign-in did not finish.'));
     sessionStorage.setItem(TRIED_KEY, String(Date.now()));
     if (!ensureGoogle(GOOGLE_MINUTES, {kind: 'addPhone'})) return;
     // Bring the family copy up to date first (older families move into one file here),
     // so the new phone picks just that one file: entries and documents are both inside.
     await sync.syncNow(false);
     const files = (await v.vault!.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? sync.files;
-    if (!files?.main) return setProblem('Could not get the family copy ready in Google Drive. Please try again.');
+    if (!files?.main) return setProblem(t('Could not get the family copy ready in Google Drive. Please try again.'));
     setInvite(newInvite(Date.now(), [files.main], v.session!.identity.deviceId, profile?.name ?? ''));
     setNow(Date.now());
     setNeedsGoogle(false);
@@ -177,16 +178,16 @@ export function AddPhone() {
       if (!res?.ok) throw new Error('sync');
       setStep('done');
     } catch {
-      setProblem('Could not finish adding the phone. Check the internet, then press Allow again.');
+      setProblem(t('Could not finish adding the phone. Check the internet, then press Allow again.'));
       setStep('allow');
     }
   };
 
   if (!sync.files)
     return (
-      <Screen title="Add a phone">
-        <Banner status="info" title="First connect the family copy in Google Drive" description="Go to Settings, then Family copy in Google Drive." />
-        <Button label="Open Settings" variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'settings'})} />
+      <Screen title={t('Add a phone')}>
+        <Banner status="info" title={t('First connect the family copy in Google Drive')} description={t('Go to Settings, then Family copy in Google Drive.')} />
+        <Button label={t('Open Settings')} variant="primary" size="lg" width="100%" onClick={() => nav.replace({name: 'settings'})} />
       </Screen>
     );
 
@@ -195,44 +196,44 @@ export function AddPhone() {
   const replacedFor = (person: Member | null) =>
     request && person ? devices.filter(d => d.memberId === person.id && d.deviceName === request.deviceName && d.deviceId !== request.deviceId && d.deviceId !== v.session?.identity.deviceId) : [];
   const replaced = replacedFor(match);
-  const allowTitle = near && !exact ? 'Allow this phone?' : `Allow ${who === 'you' ? 'your other phone' : `${who}'s phone`}?`;
+  const allowTitle = near && !exact ? t('Allow this phone?') : who === 'you' ? t('Allow your other phone?') : t('Allow {name}’s phone?', {name: who});
   return (
-    <Screen title="Add a phone">
+    <Screen title={t('Add a phone')}>
       {step === 'start' &&
         (problem ? (
           <VStack gap={3}>
             <Banner status="error" title={problem} />
-            <Button label="Try again" variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
+            <Button label={t('Try again')} variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
           </VStack>
         ) : (
-          <WaitSteps at={0} steps={[{label: 'Getting the family copy ready', note: 'Checking Google Drive. A few seconds.'}, {label: 'Showing the code to scan'}]} />
+          <WaitSteps at={0} steps={[{label: t('Getting the family copy ready'), note: t('Checking Google Drive. A few seconds.')}, {label: t('Showing the code to scan')}]} />
         ))}
 
       {step === 'code' && invite && isExpired && (
         <VStack gap={3}>
-          <Banner status="warning" title="This code ran out" description="A code works for an hour. Make a new one, then scan it again with the new phone." />
-          <Button label="Make a new code" variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
+          <Banner status="warning" title={t('This code ran out')} description={t('A code works for an hour. Make a new one, then scan it again with the new phone.')} />
+          <Button label={t('Make a new code')} variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
         </VStack>
       )}
       {step === 'code' && invite && !isExpired && needsGoogle && (
         <VStack gap={3}>
-          <Banner status="info" title="Google needs a quick check" description="Then Potli keeps waiting for the new phone, with the same code." />
-          <Button label="Continue with Google" variant="primary" size="lg" width="100%" onClick={() => void ensureGoogle(GOOGLE_MINUTES, {kind: 'addPhone'})} />
+          <Banner status="info" title={t('Google needs a quick check')} description={t('Then Potli keeps waiting for the new phone, with the same code.')} />
+          <Button label={t('Continue with Google')} variant="primary" size="lg" width="100%" onClick={() => void ensureGoogle(GOOGLE_MINUTES, {kind: 'addPhone'})} />
         </VStack>
       )}
       {step === 'code' && invite && !isExpired && (
         <Card padding={4}>
           <VStack gap={4} hAlign="center">
             {profile && <FamilyBadge profile={profile} />}
-            <Heading level={2}>Scan this with the new phone</Heading>
-            <Text justify="center">On that phone, open potli.furrysh.com, tap “Join my family's Potli”, then “Scan the code”.</Text>
+            <Heading level={2}>{t('Scan this with the new phone')}</Heading>
+            <Text justify="center">{t('On that phone, open potli.furrysh.com, tap “Join my family\'s Potli”, then “Scan the code”.')}</Text>
             <Center>
-              <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label="Invite code for the new phone" />
+              <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label={t('Invite code for the new phone')} />
             </Center>
             <Text color="secondary" justify="center">
-              Keep this screen open. It stays on by itself. Take your time: the code works for an hour.
+              {t('Keep this screen open. It stays on by itself. Take your time: the code works for an hour.')}
             </Text>
-            <Button label="Copy the code instead" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(code)} />
+            <Button label={t('Copy the code instead')} size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(code)} />
           </VStack>
         </Card>
       )}
@@ -240,9 +241,9 @@ export function AddPhone() {
         <WaitSteps
           at={1}
           steps={[
-            {label: 'Code ready'},
-            {label: 'Waiting for the new phone', note: 'It scans the code, signs in to Google, picks the Potli file, then shows up here by itself.'},
-            {label: 'You tap Allow'},
+            {label: t('Code ready')},
+            {label: t('Waiting for the new phone'), note: t('It scans the code, signs in to Google, picks the Potli file, then shows up here by itself.')},
+            {label: t('You tap Allow')},
           ]}
         />
       )}
@@ -255,23 +256,19 @@ export function AddPhone() {
               <Heading level={1} justify="center">
                 {allowTitle}
               </Heading>
-              <Text justify="center">{`“${request.deviceName}” scanned your code and wants to join${profile?.name ? ` ${profile.name}` : ' the family'}.`}</Text>
+              <Text justify="center">{profile?.name ? t('“{deviceName}” scanned your code and wants to join {family}.', {deviceName: request.deviceName, family: profile.name}) : t('“{deviceName}” scanned your code and wants to join the family.', {deviceName: request.deviceName})}</Text>
               {near && step === 'allow' ? (
                 <Text color="secondary" justify="center">
-                  {`The name typed was “${request.memberName.trim()}”. Is this ${near.name}${near.leftAt ? ', who was in the family before' : ''}?`}
+                  {near.leftAt ? t('The name typed was “{memberName}”. Is this {name}, who was in the family before?', {memberName: request.memberName.trim(), name: near.name}) : t('The name typed was “{memberName}”. Is this {name}?', {memberName: request.memberName.trim(), name: near.name})}
                 </Text>
               ) : (
                 <Text color="secondary" justify="center">
-                  {match
-                    ? match.leftAt
-                      ? `${match.name} was in the family before: they come back, with their entries.`
-                      : `${match.name} is already in the family: this becomes their phone.`
-                    : `${request.memberName.trim()} will be added to the family.`}
+                  {match ? match.leftAt ? t('{name} was in the family before: they come back, with their entries.', {name: match.name}) : t('{name} is already in the family: this becomes their phone.', {name: match.name}) : t('{memberName} will be added to the family.', {memberName: request.memberName.trim()})}
                 </Text>
               )}
               {replaced.length > 0 && (
                 <Text color="secondary" justify="center">
-                  {`It replaces the old “${request.deviceName}” on the list, which no longer has Potli.`}
+                  {t('It replaces the old “{deviceName}” on the list, which no longer has Potli.', {deviceName: request.deviceName})}
                 </Text>
               )}
             </VStack>
@@ -285,7 +282,7 @@ export function AddPhone() {
             {step === 'adding' && (
               <WaitSteps
                 at={1}
-                steps={[{label: 'Allowed'}, {label: 'Saving to the family copy in Google Drive', note: 'Takes a few seconds. Keep Potli open.'}, {label: 'The new phone opens'}]}
+                steps={[{label: t('Allowed')}, {label: t('Saving to the family copy in Google Drive'), note: t('Takes a few seconds. Keep Potli open.')}, {label: t('The new phone opens')}]}
               />
             )}
             {problem && <Banner status="error" title={problem} />}
@@ -293,15 +290,15 @@ export function AddPhone() {
               <VStack gap={3}>
                 {near ? (
                   <>
-                    <Button label={`Allow, it is ${near.name}`} variant="primary" size="lg" width="100%" onClick={() => { setNearThem(true); void approve(near); }} />
-                    <Button label={`Allow as someone new: ${request.memberName.trim()}`} size="lg" width="100%" onClick={() => { setNearThem(false); void approve(null); }} />
+                    <Button label={t('Allow, it is {name}', {name: near.name})} variant="primary" size="lg" width="100%" onClick={() => { setNearThem(true); void approve(near); }} />
+                    <Button label={t('Allow as someone new: {memberName}', {memberName: request.memberName.trim()})} size="lg" width="100%" onClick={() => { setNearThem(false); void approve(null); }} />
                   </>
                 ) : (
-                  <Button label="Allow" variant="primary" size="lg" width="100%" onClick={() => void approve()} />
+                  <Button label={t('Allow')} variant="primary" size="lg" width="100%" onClick={() => void approve()} />
                 )}
-                <Button label="Cancel, don't add it" size="lg" width="100%" onClick={() => setStep('refused')} />
+                <Button label={t('Cancel, don\'t add it')} size="lg" width="100%" onClick={() => setStep('refused')} />
                 <Text color="secondary" justify="center">
-                  Only allow a phone you can see beside you.
+                  {t('Only allow a phone you can see beside you.')}
                 </Text>
               </VStack>
             )}
@@ -310,13 +307,13 @@ export function AddPhone() {
       )}
 
       {step === 'refused' && (
-        <Banner status="error" title="Stopped. The phone was not added." description="Only allow a phone you can see beside you. Start again if you want to add it." />
+        <Banner status="error" title={t('Stopped. The phone was not added.')} description={t('Only allow a phone you can see beside you. Start again if you want to add it.')} />
       )}
 
       {step === 'done' && request && (
         <VStack gap={4}>
-          <Banner status="success" icon={<Icon icon={CheckCircleIcon} />} title={`${request.memberName.trim()} is in`} description={`${request.deviceName} was added. Every family phone will show that you added it, in person.`} />
-          <Button label="Done" variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
+          <Banner status="success" icon={<Icon icon={CheckCircleIcon} />} title={t('{memberName} is in', {memberName: request.memberName.trim()})} description={t('{deviceName} was added. Every family phone will show that you added it, in person.', {deviceName: request.deviceName})} />
+          <Button label={t('Done')} variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
         </VStack>
       )}
     </Screen>

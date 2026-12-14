@@ -13,6 +13,8 @@ import type {DeviceEntry} from '../logic/types';
 import {DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
 import {deviceModel, phoneName} from '../app/deviceModel';
 import {WaitSteps} from '../components/WaitSteps';
+import {GooglePickPicture} from '../components/GooglePickPicture';
+import {Fold} from '../components/Fold';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -33,6 +35,8 @@ import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
+import {t} from '../i18n';
+import {LanguagePicker} from '../components/LanguagePicker';
 
 type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint';
 
@@ -74,8 +78,8 @@ export function Setup() {
   const phone = isPhoneNamed ? deviceName : phoneName(name, model);
   const phoneInput = (
     <TextInput
-      label="Name of this phone"
-      description="So the family can tell your phones apart. Change it if you like."
+      label={t('Name of this phone')}
+      description={t('So the family can tell your phones apart. Change it if you like.')}
       value={phone}
       onChange={v => {
         setPhoneNamed(true);
@@ -101,9 +105,9 @@ export function Setup() {
   }, []);
 
   const checkInvite = (inv: Invite | null): string | null => {
-    if (!inv || inv.files.length < 1 || inv.files.length > 2) return 'That code does not look right. Ask for a new one.';
-    if (Date.now() > inv.expires) return 'That code ran out. On the family phone, open Add a phone again for a new code, then scan it.';
-    if (!googleReady()) return 'Google sign-in for Potli is not set up yet.';
+    if (!inv || inv.files.length < 1 || inv.files.length > 2) return t('That code does not look right. Ask for a new one.');
+    if (Date.now() > inv.expires) return t('That code ran out. On the family phone, open Add a phone again for a new code, then scan it.');
+    if (!googleReady()) return t('Google sign-in for Potli is not set up yet.');
     return null;
   };
 
@@ -119,7 +123,7 @@ export function Setup() {
   const continueJoin = async (inv: Invite, access: GoogleAccess, who: string, phone: string) => {
     setBusy(true);
     try {
-      if (!access.picked.includes(inv.files[0])) return setProblem('Please select the Potli file in the Google window, then press Select.');
+      if (!access.picked.includes(inv.files[0])) return setProblem(t('Please select the Potli file in the Google window, then press Select.'));
       // The documents file came in the same code: picked together, so documents work at once.
       const docs = inv.files.slice(1).filter(id => access.picked.includes(id));
       const files: DriveFiles = {folder: '', main: inv.files[0], ...(docs.length ? {docs} : {})};
@@ -129,7 +133,7 @@ export function Setup() {
       setJoin({pending, invite: inv, remote, files, access});
       setStep('join-password');
     } catch {
-      setProblem('Could not reach the family copy in Google Drive. Check the internet and try again.');
+      setProblem(t('Could not reach the family copy in Google Drive. Check the internet and try again.'));
     } finally {
       setBusy(false);
     }
@@ -146,8 +150,8 @@ export function Setup() {
     setDeviceName(phone);
     const inv = readInviteCode(c);
     if ('failed' in a.result) {
-      const iphone = platform() === 'iphone' ? ' On iPhone, first do the setting below.' : '';
-      return setProblem(a.result.failed === 'cancelled' ? `Google sign-in was closed. Try again.${iphone}` : `Google sign-in did not work. Try again.${iphone}`);
+      const iphone = platform() === 'iphone' ? t(' On iPhone, first do the setting below.') : '';
+      return setProblem(a.result.failed === 'cancelled' ? t('Google sign-in was closed. Try again.{iphone}', {iphone}) : t('Google sign-in did not work. Try again.{iphone}', {iphone}));
     }
     const bad = checkInvite(inv);
     if (bad) return setProblem(bad);
@@ -216,7 +220,7 @@ export function Setup() {
       setPw('');
       setStep('fingerprint');
     } catch {
-      setProblem('Could not finish joining. Ask the family member to add this phone again.');
+      setProblem(t('Could not finish joining. Ask the family member to add this phone again.'));
     } finally {
       setBusy(false);
     }
@@ -235,7 +239,7 @@ export function Setup() {
       setPw('');
       setStep('fingerprint');
     } catch {
-      setProblem('Potli could not set up on this phone. Please try again.');
+      setProblem(t('Potli could not set up on this phone. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -251,9 +255,9 @@ export function Setup() {
       await v.refresh();
       v.enter();
     } else if (r.reason === 'cancelled') {
-      setProblem('Fingerprint was cancelled. You can try again, or skip for now.');
+      setProblem(t('Fingerprint was cancelled. You can try again, or skip for now.'));
     } else {
-      setProblem('This phone or browser cannot use fingerprint unlock for Potli. You will use your password instead. You can try again later in Settings.');
+      setProblem(t('This phone or browser cannot use fingerprint unlock for Potli. You will use your password instead. You can try again later in Settings.'));
     }
   };
 
@@ -261,33 +265,34 @@ export function Setup() {
     <Banner
       status="info"
       icon={<Icon icon={PencilSquareIcon} />}
-      title="Pick four simple words with spaces"
-      description="Like mango rain blue table. Write them on paper and keep it somewhere safe at home."
+      title={t('Pick four simple words with spaces')}
+      description={t('Like mango rain blue table. Write them on paper and keep it somewhere safe at home.')}
     />
   );
 
   if (step === 'welcome')
     return (
       <LockFrame gap={5}>
-        <BrandMark size={120} alt="Potli" />
+        <BrandMark size={120} alt={t('Potli')} />
         <VStack gap={2} hAlign="center">
           <Heading level={1} justify="center">
-            Welcome to Potli
+            {t('Welcome to Potli')}
           </Heading>
           <Text color="secondary" justify="center">
-            Your family's PINs, passwords and important papers, locked on this phone. Works without internet.
+            {t('Your family\'s PINs, passwords and important papers, locked on this phone. Works without internet.')}
           </Text>
         </VStack>
+        <LanguagePicker />
         {needsInstall && (
           <Card padding={4} width="100%">
             <InstallSteps level={2} />
           </Card>
         )}
         <VStack gap={3} width="100%">
-          <Button label="Start a new family Potli" variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
-          <Button label="Join my family's Potli" variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
+          <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
+          <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
         </VStack>
-        <Badge variant="warning" label="Test version: use made-up data only" />
+        <Badge variant="warning" label={t('Test version: use made-up data only')} />
       </LockFrame>
     );
 
@@ -295,16 +300,16 @@ export function Setup() {
     const isSafariLink = !!linkCode && iphoneInSafari;
     return (
       <SetupFrame
-        title="Join your family's Potli"
+        title={t('Join your family\'s Potli')}
         step={[1, 3]}
-        stepNote="Scan the code, then Google"
+        stepNote={t('Scan the code, then Google')}
         onBack={() => setStep('welcome')}
         footer={
           !isSafariLink && (
             <>
-              <Button label="Continue with Google" variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
+              <Button label={t('Continue with Google')} variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
               <Text color="secondary" justify="center">
-                {invite && invite.files.length > 1 ? 'Google shows the Potli files: tick each one, then press Select.' : 'Google asks you to sign in, then shows the Potli file: tick it and press Select. Potli comes back here by itself.'}
+                {t('Google asks you to sign in first.')}
               </Text>
             </>
           )
@@ -314,8 +319,8 @@ export function Setup() {
           <Card padding={4}>
             <VStack gap={4}>
               <InstallSteps level={2} />
-              <Text>Then copy the invite code and paste it in Potli on your Home Screen. The code works for an hour.</Text>
-              <Button label={copied ? 'Copied' : 'Copy the invite code'} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
+              <Text>{t('Then copy the invite code and paste it in Potli on your Home Screen. The code works for an hour.')}</Text>
+              <Button label={copied ? t('Copied') : t('Copy the invite code')} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
             </VStack>
           </Card>
         ) : (
@@ -323,14 +328,14 @@ export function Setup() {
             {!invite && (
               <Card padding={4}>
                 <VStack gap={4}>
-                  <Text>On a family member's phone, open Family and phones, then tap Add a phone. Then scan the code they show you.</Text>
+                  <Text>{t('On a family member\'s phone, open Family and phones, then tap Add a phone. Then scan the code they show you.')}</Text>
                   {!linkCode &&
                     (isScanning ? (
                       <QrScanner accept={isInvite} onCode={scanned} onClose={() => setScanning(false)} />
                     ) : (
-                      <Button label="Scan the code" variant="secondary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={() => setScanning(true)} />
+                      <Button label={t('Scan the code')} variant="secondary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={() => setScanning(true)} />
                     ))}
-                  {!linkCode && !isScanning && <TextInput label="Or paste the code" description="If you can't scan, they can tap “Copy the code instead” and send it to you." value={code} onChange={setCode} size="lg" />}
+                  {!linkCode && !isScanning && <TextInput label={t('Or paste the code')} description={t('If you can\'t scan, they can tap “Copy the code instead” and send it to you.')} value={code} onChange={setCode} size="lg" />}
                 </VStack>
               </Card>
             )}
@@ -340,17 +345,18 @@ export function Setup() {
                   <HStack gap={3} vAlign="center">
                     <Avatar name={invite.family || 'Family'} size={64} tooltip={false} />
                     <VStack gap={0}>
-                      <Text color="secondary">{invite.family ? 'Invite to join' : 'Invite code received'}</Text>
+                      <Text color="secondary">{invite.family ? t('Invite to join') : t('Invite code received')}</Text>
                       {invite.family && <Heading level={2}>{invite.family}</Heading>}
                     </VStack>
                   </HStack>
-                  {invite.family && <Text>Check this is your family. Its photo appears once you are in.</Text>}
-                  {!linkCode && <Button label="Use a different code" size="lg" width="100%" onClick={() => setCode('')} />}
+                  {invite.family && <Text>{t('Check this is your family. Its photo appears once you are in.')}</Text>}
+                  {!linkCode && <Button label={t('Use a different code')} size="lg" width="100%" onClick={() => setCode('')} />}
                 </VStack>
               </Card>
             )}
-            <TextInput label="Your name" description="As the family calls you." value={name} onChange={setName} size="lg" />
+            <TextInput label={t('Your name')} description={t('As the family calls you.')} value={name} onChange={setName} size="lg" />
             {phoneInput}
+            {invite && <GooglePickPicture many={invite.files.length > 1} />}
             {invite && platform() === 'iphone' && <IphonePickerSetting />}
             {problem && <Banner status="error" title={problem} />}
           </>
@@ -362,12 +368,12 @@ export function Setup() {
   if (step === 'join-password')
     return (
       <SetupFrame
-        title="Choose your password"
+        title={t('Choose your password')}
         step={[2, 3]}
-        stepNote="Your lock password"
+        stepNote={t('Your lock password')}
         footer={
           <Button
-            label={isBusy ? 'Locking Potli…' : wantsFinish && !approved ? 'Waiting for the family phone…' : 'Next'}
+            label={isBusy ? t('Locking Potli…') : wantsFinish && !approved ? t('Waiting for the family phone…') : t('Next')}
             variant="primary"
             size="lg"
             width="100%"
@@ -381,21 +387,21 @@ export function Setup() {
           <VStack gap={3}>
             <Banner
               status="warning"
-              title="The code ran out before the family phone allowed this one"
-              description="On the family phone, open Add a phone again to show a new code. Then tap the button below and scan it."
+              title={t('The code ran out before the family phone allowed this one')}
+              description={t('On the family phone, open Add a phone again to show a new code. Then tap the button below and scan it.')}
             />
-            <Button label="Scan the new code" variant="primary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={scanNewCode} />
+            <Button label={t('Scan the new code')} variant="primary" size="lg" width="100%" icon={<Icon icon={QrCodeIcon} />} onClick={scanNewCode} />
           </VStack>
         ) : (
         <WaitSteps
           at={approved ? 3 : 1}
           steps={[
-            {label: 'Request sent to the family phone'},
+            {label: t('Request sent to the family phone')},
             {
-              label: 'Family phone presses Allow',
-              note: slowApproval ? 'Still waiting? Check the family phone still shows the code, then tap Allow there.' : 'This moves on by itself. Choose your password meanwhile.',
+              label: t('Family phone presses Allow'),
+              note: slowApproval ? t('Still waiting? Check the family phone still shows the code, then tap Allow there.') : t('This moves on by itself. Choose your password meanwhile.'),
             },
-            {label: 'This phone joins the family'},
+            {label: t('This phone joins the family')},
           ]}
         />
         )}
@@ -406,7 +412,7 @@ export function Setup() {
             ))}
           </HStack>
         )}
-        <PasswordInput isAlwaysShown label="Your password" description="Four simple words with spaces, written on paper." value={pw} onChange={setPw} hasAutoFocus />
+        <PasswordInput isAlwaysShown label={t('Your password')} description={t('Four simple words with spaces, written on paper.')} value={pw} onChange={setPw} hasAutoFocus />
         {pwProblem && <Banner status="warning" title={pwProblem} />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>
@@ -415,19 +421,19 @@ export function Setup() {
   if (step === 'you')
     return (
       <SetupFrame
-        title="About you"
+        title={t('About you')}
         onBack={() => setStep('welcome')}
         step={[1, 3]}
-        stepNote="About you and family"
-        footer={<Button label="Next" variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
+        stepNote={t('About you and family')}
+        footer={<Button label={t('Next')} variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
       >
-        <TextInput label="Your name" description="As the family calls you, for example Mom or Rohan." value={name} onChange={setName} size="lg" hasAutoFocus />
+        <TextInput label={t('Your name')} description={t('As the family calls you, for example Mom or Rohan.')} value={name} onChange={setName} size="lg" hasAutoFocus />
         {phoneInput}
-        <TextInput label="You are the family's…" value={relation} onChange={setRelation} size="lg" isOptional />
+        <TextInput label={t('You are the family\'s…')} value={relation} onChange={setRelation} size="lg" isOptional />
         <Card padding={4}>
           <VStack gap={4}>
-            <Heading level={2}>Your family</Heading>
-            <TextInput label="Family name" description="Shown on every family phone, and on a new phone before it joins." value={familyName} onChange={setFamilyName} size="lg" isOptional />
+            <Heading level={2}>{t('Your family')}</Heading>
+            <TextInput label={t('Family name')} description={t('Shown on every family phone, and on a new phone before it joins.')} value={familyName} onChange={setFamilyName} size="lg" isOptional />
             <FamilyPhotoInput name={familyName} photo={familyPhoto} onChange={setFamilyPhoto} />
           </VStack>
         </Card>
@@ -437,14 +443,14 @@ export function Setup() {
   if (step === 'password')
     return (
       <SetupFrame
-        title="Choose your password"
+        title={t('Choose your password')}
         onBack={() => setStep('you')}
         isBackDisabled={isBusy}
         step={[2, 3]}
-        stepNote="Your lock password"
+        stepNote={t('Your lock password')}
         footer={
           <Button
-            label={isBusy ? 'Locking Potli…' : 'Next'}
+            label={isBusy ? t('Locking Potli…') : t('Next')}
             variant="primary"
             size="lg"
             width="100%"
@@ -456,7 +462,7 @@ export function Setup() {
         }
       >
         {pwHint}
-        <PasswordInput isAlwaysShown label="Your password" description="At least four words." value={pw} onChange={setPw} hasAutoFocus />
+        <PasswordInput isAlwaysShown label={t('Your password')} description={t('At least four words.')} value={pw} onChange={setPw} hasAutoFocus />
         {pwProblem && <Banner status="warning" title={pwProblem} />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>
@@ -464,22 +470,22 @@ export function Setup() {
 
   return (
     <SetupFrame
-      title="Fingerprint unlock"
+      title={t('Fingerprint unlock')}
       step={[3, 3]}
-      stepNote="Almost done"
+      stepNote={t('Almost done')}
       footer={
         <>
-          {passkeysAvailable() && <Button label="Turn on fingerprint unlock" variant="primary" size="lg" width="100%" icon={<Icon icon={FingerPrintIcon} />} isLoading={isBusy} onClick={addFingerprint} />}
-          <Button label="Not now, use my password" variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={v.enter} />
+          {passkeysAvailable() && <Button label={t('Turn on fingerprint unlock')} variant="primary" size="lg" width="100%" icon={<Icon icon={FingerPrintIcon} />} isLoading={isBusy} onClick={addFingerprint} />}
+          <Button label={t('Not now, use my password')} variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={v.enter} />
         </>
       }
     >
       <VStack gap={4} hAlign="center">
         <KindChip icon={FingerPrintIcon} tone="pink" size={56} />
         <Heading level={2} justify="center">
-          Open Potli with your fingerprint
+          {t('Open Potli with your fingerprint')}
         </Heading>
-        <Text justify="center">The safest and easiest way in. Your phone keeps the key behind your fingerprint or face, so nobody can guess their way in.</Text>
+        <Text justify="center">{t('The safest and easiest way in. Your phone keeps the key behind your fingerprint or face, so nobody can guess their way in.')}</Text>
       </VStack>
       {problem && <Banner status="info" title={problem} />}
     </SetupFrame>
@@ -495,15 +501,23 @@ export function Setup() {
 function IphonePickerSetting() {
   return (
     <Card padding={4}>
-      <VStack gap={3}>
-        <Heading level={2}>On iPhone: one setting first</Heading>
-        <Text>Google needs it to show the family file. It is needed for joining only.</Text>
-        <Text>1. Open the Settings app.</Text>
-        <Text>2. Tap Apps, then Safari. (On older iPhones, tap Safari.)</Text>
-        <Text>3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.</Text>
-        <Text>4. Come back here and press Continue with Google.</Text>
-        <Text color="secondary">Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.</Text>
-      </VStack>
+      <Fold
+        label={t('Stuck on iPhone?')}
+        trigger={
+          <VStack gap={1} hAlign="start">
+            <Heading level={2}>{t('Stuck on iPhone?')}</Heading>
+            <Text color="secondary">{t('Only if Google’s page does not show the Potli file')}</Text>
+          </VStack>
+        }
+      >
+        <VStack gap={3}>
+          <Text>{t('1. Open the Settings app.')}</Text>
+          <Text>{t('2. Tap Apps, then Safari. (On older iPhones, tap Safari.)')}</Text>
+          <Text>{t('3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.')}</Text>
+          <Text>{t('4. Come back here and press Continue with Google.')}</Text>
+          <Text color="secondary">{t('Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.')}</Text>
+        </VStack>
+      </Fold>
     </Card>
   );
 }

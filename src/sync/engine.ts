@@ -29,7 +29,7 @@ interface BundleFile {
 }
 
 export type SyncResult =
-  | {ok: true; received: number; sent: number; refused: number; copy: number; wrote: boolean}
+  | {ok: true; received: number; sent: number; refused: number; copy: number; wrote: boolean; /** Each entry's fingerprint now in the family copy. */ index: Record<string, string>}
   | {ok: false; problem: 'older-copy' | 'bad-signature' | 'bad-device-list' | 'not-on-list' | 'unreadable'; copy?: number};
 
 function sortedEntries(o: Record<string, string>): Array<[string, string]> {
@@ -160,5 +160,5 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     copy = copy + 1;
   }
   await session.setLastSeenCopy(copy);
-  return {ok: true, received, sent, refused, copy, wrote: changed};
+  return {ok: true, received, sent, refused, copy, wrote: changed, index};
 }

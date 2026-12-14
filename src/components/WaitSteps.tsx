@@ -7,6 +7,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {CheckCircleIcon} from '@heroicons/react/24/solid';
 import {EllipsisHorizontalCircleIcon} from '@heroicons/react/24/outline';
 import {RiseIn} from './Motion';
+import {t} from '../i18n';
 
 export interface WaitStep {
   label: string;
@@ -26,11 +27,11 @@ export function WaitSteps({steps, at}: {steps: WaitStep[]; at: number}) {
         {steps.map((s, i) => (
           <HStack key={s.label} gap={3} vAlign="start" role="listitem">
             {i < at ? (
-              <Icon icon={CheckCircleIcon} color="success" size="lg" aria-label="Done" />
+              <Icon icon={CheckCircleIcon} color="success" size="lg" aria-label={t('Done')} />
             ) : i === at ? (
-              <Spinner size="lg" aria-label="Working on it" />
+              <Spinner size="lg" aria-label={t('Working on it')} />
             ) : (
-              <Icon icon={EllipsisHorizontalCircleIcon} color="secondary" size="lg" aria-label="Next" />
+              <Icon icon={EllipsisHorizontalCircleIcon} color="secondary" size="lg" aria-label={t('Next')} />
             )}
             <VStack gap={0}>
               <Text weight={i === at ? 'semibold' : 'normal'} color={i > at ? 'secondary' : undefined}>

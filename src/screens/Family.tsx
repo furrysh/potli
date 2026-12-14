@@ -25,10 +25,11 @@ import {memberName} from '../app/family';
 import type {DriveAccess} from '../google/drive';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {Member} from '../logic/types';
+import {dateLocale, t} from '../i18n';
 
 function when(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(dateLocale(), {day: 'numeric', month: 'short', year: 'numeric'});
 }
 
 function newMemberId(): string {
@@ -41,10 +42,10 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** When a phone last updated the family copy, and whether it has gone quiet. */
 function inTouch(seen: string | undefined): {text: string; quiet: boolean} {
-  if (!seen) return {text: 'Not in touch since this version', quiet: false};
+  if (!seen) return {text: t('Not in touch since this version'), quiet: false};
   const days = Math.floor((Date.now() - Date.parse(seen)) / 86_400_000);
-  if (days < 1) return {text: 'In touch today', quiet: false};
-  return {text: `Last in touch ${when(seen)}`, quiet: days >= QUIET_DAYS};
+  if (days < 1) return {text: t('In touch today'), quiet: false};
+  return {text: t('Last in touch {n}', {n: when(seen)}), quiet: days >= QUIET_DAYS};
 }
 
 export function Family() {
@@ -104,8 +105,8 @@ export function Family() {
     if (goes) await leave(person.id);
     setRemoved(
       ok
-        ? {ok: true, text: goes ? `${d.deviceName} is out of the family, and so is ${person.name}, who has no other phone. If ${person.name} should no longer open the backup at all, remove their Google account below.` : `${d.deviceName} is out of the family.`}
-        : {ok: false, text: `Could not remove ${d.deviceName}. Try again.`},
+        ? {ok: true, text: goes ? t('{deviceName} is out of the family, and so is {name}, who has no other phone. If {name2} should no longer open the backup at all, remove their Google account below.', {deviceName: d.deviceName, name: person.name, name2: person.name}) : t('{deviceName} is out of the family.', {deviceName: d.deviceName})}
+        : {ok: false, text: t('Could not remove {deviceName}. Try again.', {deviceName: d.deviceName})},
     );
   };
 
@@ -129,27 +130,27 @@ export function Family() {
     let ok = true;
     for (const d of theirs) ok = (await sync.removePhone(d.deviceId)) && ok;
     ok = ok && (await leave(m.id));
-    setRemoved(ok ? {ok: true, text: `${m.name} is off the family list${theirs.length ? `, with ${theirs.length === 1 ? 'their phone' : `their ${theirs.length} phones`}` : ''}.`} : {ok: false, text: `Could not remove ${m.name}. Try again.`});
+    setRemoved(ok ? {ok: true, text: !theirs.length ? t('{name} is off the family list.', {name: m.name}) : theirs.length === 1 ? t('{name} is off the family list, with their phone.', {name: m.name}) : t('{name} is off the family list, with their {n} phones.', {name: m.name, n: theirs.length})} : {ok: false, text: t('Could not remove {name}. Try again.', {name: m.name})});
   };
 
   return (
-    <Screen title="Family and phones" loadingKey="family">
+    <Screen title={t('Family and phones')} loadingKey="family">
       <Card padding={4}>
         <FamilyNameAndPhoto />
       </Card>
 
       {logProblem === null ? (
-        <Banner status="success" icon={<Icon icon={ShieldCheckIcon} />} title="Every phone here was added by a family member." />
+        <Banner status="success" icon={<Icon icon={ShieldCheckIcon} />} title={t('Every phone here was added by a family member.')} />
       ) : (
         <Banner
           status="error"
           icon={<Icon icon={ShieldExclamationIcon} />}
-          title={`"${deviceLog[logProblem].deviceName}" was not added by a family member.`}
-          description="Potli is ignoring it and has shared nothing with it."
+          title={t('"{deviceName}" was not added by a family member.', {deviceName: deviceLog[logProblem].deviceName})}
+          description={t('Potli is ignoring it and has shared nothing with it.')}
         />
       )}
 
-      <Button label="Add a phone or laptop" variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
+      <Button label={t('Add a phone or laptop')} variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
       {removed && <Banner status={removed.ok ? 'success' : 'error'} title={removed.text} />}
 
       {members.map(m => {
@@ -162,29 +163,29 @@ export function Family() {
                   itemKey={m.id}
                   swipe={m.id === me ? undefined : personSwipe}
                   startContent={<Avatar name={m.name} size="lg" tooltip={false} />}
-                  label={<Heading level={2}>{m.id === me ? `${m.name} (you)` : m.name}</Heading>}
+                  label={<Heading level={2}>{m.id === me ? t('{name} (you)', {name: m.name}) : m.name}</Heading>}
                   description={
                     <Text type="supporting" color="secondary">
-                      {m.caretakerId ? `No phone. ${memberName(m.caretakerId)} helps.` : m.relation || 'Family member'}
+                      {m.caretakerId ? t('No phone. {n} helps.', {n: memberName(m.caretakerId)}) : m.relation || t('Family member')}
                     </Text>
                   }
                 />
               </List>
               {mine.length > 0 && (
                 <Fold
-                  label={`${m.name}’s phones`}
+                  label={t('{name}’s phones', {name: m.name})}
                   trigger={
                     <Text weight="semibold">
-                      {mine.length === 1 ? '1 phone' : `${mine.length} phones`}
-                      {mine.some(d => d.deviceId === thisDeviceId) ? ', including this one' : ''}
-                      {mine.some(d => inTouch(sync.seen[d.deviceId]).quiet) ? ' · one is quiet' : ''}
+                      {mine.length === 1 ? t('1 phone') : t('{n} phones', {n: mine.length})}
+                      {mine.some(d => d.deviceId === thisDeviceId) ? t(', including this one') : ''}
+                      {mine.some(d => inTouch(sync.seen[d.deviceId]).quiet) ? t(' · one is quiet') : ''}
                     </Text>
                   }
                 >
                   <List density="spacious">
                     {mine.map(d => {
                       const isMe = d.deviceId === thisDeviceId;
-                      const t = inTouch(sync.seen[d.deviceId]);
+                      const touch = inTouch(sync.seen[d.deviceId]);
                       return (
                         <ListItem
                           key={d.deviceId}
@@ -195,17 +196,17 @@ export function Family() {
                           description={
                             isMe ? undefined : (
                               <VStack gap={1} hAlign="start">
-                                <Text type="supporting" color="secondary">{t.text}</Text>
-                                {t.quiet && <Badge variant="warning" label="Quiet for a month: lost, or Potli deleted?" />}
+                                <Text type="supporting" color="secondary">{touch.text}</Text>
+                                {touch.quiet && <Badge variant="warning" label={t('Quiet for a month: lost, or Potli deleted?')} />}
                               </VStack>
                             )
                           }
-                          endContent={isMe ? <Badge variant="success" label="This phone" /> : undefined}
+                          endContent={isMe ? <Badge variant="success" label={t('This phone')} /> : undefined}
                         />
                       );
                     })}
                   </List>
-                  {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">Lost or sold? Swipe that phone to the left to remove it.</Text>}
+                  {mine.some(d => d.deviceId !== thisDeviceId) && <Text color="secondary">{t('Lost or sold? Swipe that phone to the left to remove it.')}</Text>}
                 </Fold>
               )}
             </VStack>
@@ -216,16 +217,16 @@ export function Family() {
       {isAdding ? (
         <Card padding={4}>
           <VStack gap={3}>
-            <Heading level={2}>Add someone without a phone</Heading>
-            <Text color="secondary">For example a grandparent. You will look after their entries, and the whole family can see them.</Text>
-            <TextInput label="Their name" value={name} onChange={setName} size="lg" hasAutoFocus />
-            <TextInput label="They are the family's…" value={relation} onChange={setRelation} size="lg" isOptional />
-            <Button label="Add them" variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={addManaged} />
-            <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => setAdding(false)} />
+            <Heading level={2}>{t('Add someone without a phone')}</Heading>
+            <Text color="secondary">{t('For example a grandparent. You will look after their entries, and the whole family can see them.')}</Text>
+            <TextInput label={t('Their name')} value={name} onChange={setName} size="lg" hasAutoFocus />
+            <TextInput label={t('They are the family\'s…')} value={relation} onChange={setRelation} size="lg" isOptional />
+            <Button label={t('Add them')} variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={addManaged} />
+            <Button label={t('Cancel')} variant="ghost" size="lg" width="100%" onClick={() => setAdding(false)} />
           </VStack>
         </Card>
       ) : (
-        <Button label="Add someone without a phone" size="lg" width="100%" icon={<Icon icon={UserPlusIcon} />} onClick={() => setAdding(true)} />
+        <Button label={t('Add someone without a phone')} size="lg" width="100%" icon={<Icon icon={UserPlusIcon} />} onClick={() => setAdding(true)} />
       )}
 
       {sync.files && (
@@ -235,10 +236,10 @@ export function Family() {
       )}
 
       <Card padding={4}>
-        <Fold label="phone history" trigger={
+        <Fold label={t('Phone history')} trigger={
             <VStack gap={1} hAlign="start">
-              <Heading level={2}>Phone history</Heading>
-              <Text color="secondary">Who added or removed each phone</Text>
+              <Heading level={2}>{t('Phone history')}</Heading>
+              <Text color="secondary">{t('Who added or removed each phone')}</Text>
             </VStack>
           }>
           <List density="spacious">
@@ -248,9 +249,7 @@ export function Family() {
                 itemKey={e.index}
                 label={`${e.action === 'add' ? 'Added' : 'Removed'}: ${e.deviceName}`}
                 description={
-                  e.approvedBy === null
-                    ? `${when(e.when)} · first phone of the family`
-                    : `${when(e.when)} · by ${deviceLog.find(x => x.deviceId === e.approvedBy)?.deviceName ?? 'an unknown device'}`
+                  e.approvedBy === null ? t('{n} · first phone of the family', {n: when(e.when)}) : t('{n} · by {n2}', {n: when(e.when), n2: deviceLog.find(x => x.deviceId === e.approvedBy)?.deviceName ?? t('an unknown device')})
                 }
               />
             ))}
@@ -258,7 +257,7 @@ export function Family() {
         </Fold>
       </Card>
 
-      {members.length > 1 && <Text color="secondary">Someone added twice, or no longer in the family? Swipe their name to the left to remove them.</Text>}
+      {members.length > 1 && <Text color="secondary">{t('Someone added twice, or no longer in the family? Swipe their name to the left to remove them.')}</Text>}
       {leaving && (
         <RemovePersonDialog
           person={leaving}
@@ -280,31 +279,31 @@ function FamilyNameAndPhoto() {
   const [name, setName] = useState(profile?.name ?? '');
   const [saved, setSaved] = useState<string | null>(null);
   const changed = name.trim() !== (profile?.name ?? '');
-  const setPhoto = (photo: string | undefined) => void saveProfile({name: profile?.name ?? '', photo}).then(ok => setSaved(ok ? (photo ? 'New family photo saved.' : 'Family photo removed.') : null));
+  const setPhoto = (photo: string | undefined) => void saveProfile({name: profile?.name ?? '', photo}).then(ok => setSaved(ok ? (photo ? t('New family photo saved.') : t('Family photo removed.')) : null));
   return (
     <VStack gap={3}>
       <FamilyPhotoInput name={profile?.name || name} photo={profile?.photo} onChange={setPhoto} />
-      <TextInput label="Family name" value={name} onChange={v => { setName(v); setSaved(null); }} size="lg" />
+      <TextInput label={t('Family name')} value={name} onChange={v => { setName(v); setSaved(null); }} size="lg" />
       {changed && (
         <Button
-          label="Save family name"
+          label={t('Save family name')}
           variant="primary"
           size="lg"
           width="100%"
-          onClick={() => void saveProfile({name, photo: profile?.photo}).then(ok => { setSaved(ok ? 'Family name saved.' : null); if (ok) void sync.renameFolder(name); })}
+          onClick={() => void saveProfile({name, photo: profile?.photo}).then(ok => { setSaved(ok ? t('Family name saved.') : null); if (ok) void sync.renameFolder(name); })}
         />
       )}
-      {saved && <Banner status="success" title={`${saved} Other family phones get it at their next update.`} />}
+      {saved && <Banner status="success" title={t('{saved} Other family phones get it at their next update.', {saved})} />}
     </VStack>
   );
 }
 
 function accessLabel(a: DriveAccess): {title: string; detail: string} {
-  if (a.kind === 'anyone') return {title: 'Anyone with the link', detail: 'Anyone who gets the link can open the locked backup. Remove this.'};
-  if (a.kind === 'other') return {title: 'A group or domain', detail: 'Shared outside one person. Remove it unless you set it up.'};
+  if (a.kind === 'anyone') return {title: t('Anyone with the link'), detail: t('Anyone who gets the link can open the locked backup. Remove this.')};
+  if (a.kind === 'other') return {title: t('A group or domain'), detail: t('Shared outside one person. Remove it unless you set it up.')};
   const who = a.name && a.name.toLowerCase() !== a.email ? a.email : '';
-  if (a.role === 'owner') return {title: a.name || a.email, detail: [who, 'Keeps the backup in their Drive. Cannot be removed.'].filter(Boolean).join(' · ')};
-  return {title: a.name || a.email, detail: [who, a.role === 'reader' || a.role === 'commenter' ? 'Can open it' : 'Can open and update it'].filter(Boolean).join(' · ')};
+  if (a.role === 'owner') return {title: a.name || a.email, detail: [who, t('Keeps the backup in their Drive. Cannot be removed.')].filter(Boolean).join(' · ')};
+  return {title: a.name || a.email, detail: [who, a.role === 'reader' || a.role === 'commenter' ? t('Can open it') : t('Can open and update it')].filter(Boolean).join(' · ')};
 }
 
 /**
@@ -327,7 +326,7 @@ function GoogleAccounts() {
     const ok = await sync.removePerson(a);
     setBusy(false);
     const name = accessLabel(a).title;
-    setMessage(ok ? {ok: true, text: `${name} can no longer open the family backup.`} : {ok: false, text: `Could not remove ${name}. Only the person who keeps the backup, or someone who can update it, can remove people.`});
+    setMessage(ok ? {ok: true, text: t('{name} can no longer open the family backup.', {name})} : {ok: false, text: t('Could not remove {name}. Only the person who keeps the backup, or someone who can update it, can remove people.', {name})});
   };
 
   const add = async () => {
@@ -336,8 +335,8 @@ function GoogleAccounts() {
     const ok = await sync.shareWith(to);
     if (ok && changing) {
       const gone = await sync.removePerson(changing);
-      setMessage(gone ? {ok: true, text: `Changed to ${to}.`} : {ok: false, text: `${to} was added, but the old address could not be removed. Remove it below.`});
-    } else setMessage(ok ? {ok: true, text: `Added ${to}. Google sends them an email; then add their phone above.`} : {ok: false, text: 'Could not add that address. Check it and try again.'});
+      setMessage(gone ? {ok: true, text: t('Changed to {to}.', {to})} : {ok: false, text: t('{to} was added, but the old address could not be removed. Remove it below.', {to})});
+    } else setMessage(ok ? {ok: true, text: t('Added {to}. Google sends them an email; then add their phone above.', {to})} : {ok: false, text: t('Could not add that address. Check it and try again.')});
     setBusy(false);
     if (ok) {
       setEmail('');
@@ -373,22 +372,22 @@ function GoogleAccounts() {
   const count = people?.length;
   return (
     <Fold
-      label="Google accounts"
+      label={t('Google accounts')}
       isOpen={isOpen}
       onOpenChange={toggle}
       trigger={
         <VStack gap={1} hAlign="start">
-          <Heading level={2}>Google accounts with access{count ? ` (${count})` : ''}</Heading>
-          <Text color="secondary">Gmail addresses that can open the family backup</Text>
+          <Heading level={2}>{count ? t('Google accounts with access ({count})', {count}) : t('Google accounts with access')}</Heading>
+          <Text color="secondary">{t('Gmail addresses that can open the family backup')}</Text>
         </VStack>
       }
     >
     <VStack gap={3} onPointerDown={keepOpen} onKeyDown={keepOpen}>
-      <Text color="secondary">Only these Gmail addresses can open the locked family backup in Google Drive. Check the list now and then.</Text>
+      <Text color="secondary">{t('Only these Gmail addresses can open the locked family backup in Google Drive. Check the list now and then.')}</Text>
       {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
       {sync.peopleProblem && <Banner status="error" title={sync.peopleProblem} />}
       {people === null ? (
-        <Button label="Show Google accounts" size="lg" width="100%" icon={<Icon icon={UsersIcon} />} isLoading={isBusy} onClick={() => void sync.loadPeople(true)} />
+        <Button label={t('Show Google accounts')} size="lg" width="100%" icon={<Icon icon={UsersIcon} />} isLoading={isBusy} onClick={() => void sync.loadPeople(true)} />
       ) : (
         <List density="spacious">
           {people.map(a => {
@@ -402,11 +401,11 @@ function GoogleAccounts() {
                 description={
                   <VStack gap={1} hAlign="start">
                     <Text type="supporting" color="secondary">{l.detail}</Text>
-                    {a.kind !== 'user' && <Badge variant="error" label="Not a family member" />}
+                    {a.kind !== 'user' && <Badge variant="error" label={t('Not a family member')} />}
                     {a.role !== 'owner' && (
                       <HStack gap={2}>
-                        {a.kind === 'user' && <Button label="Change" size="lg" isDisabled={isBusy} onClick={() => { setChanging(a); setAdding(false); setEmail(''); }} />}
-                        <Button label="Remove" variant="danger-soft" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
+                        {a.kind === 'user' && <Button label={t('Change')} size="lg" isDisabled={isBusy} onClick={() => { setChanging(a); setAdding(false); setEmail(''); }} />}
+                        <Button label={t('Remove')} variant="danger-soft" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
                       </HStack>
                     )}
                   </VStack>
@@ -419,23 +418,23 @@ function GoogleAccounts() {
       {form ? (
         <Card padding={3}>
           <VStack gap={3}>
-            <Heading level={3}>{changing ? `New address for ${accessLabel(changing).title}` : 'Add a Gmail address'}</Heading>
-            <TextInput label="Gmail address" type="email" value={email} onChange={setEmail} size="lg" hasAutoFocus />
-            <Button label={changing ? 'Change address' : 'Add'} variant="primary" size="lg" width="100%" isDisabled={!EMAIL.test(email.trim())} isLoading={isBusy} onClick={() => void add()} />
-            <Button label="Cancel" variant="ghost" size="lg" width="100%" onClick={() => { setAdding(false); setChanging(null); setEmail(''); }} />
+            <Heading level={3}>{changing ? t('New address for {title}', {title: accessLabel(changing).title}) : t('Add a Gmail address')}</Heading>
+            <TextInput label={t('Gmail address')} type="email" value={email} onChange={setEmail} size="lg" hasAutoFocus />
+            <Button label={changing ? t('Change address') : t('Add')} variant="primary" size="lg" width="100%" isDisabled={!EMAIL.test(email.trim())} isLoading={isBusy} onClick={() => void add()} />
+            <Button label={t('Cancel')} variant="ghost" size="lg" width="100%" onClick={() => { setAdding(false); setChanging(null); setEmail(''); }} />
           </VStack>
         </Card>
       ) : (
-        <Button label="Add a Gmail address" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setAdding(true)} />
+        <Button label={t('Add a Gmail address')} size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setAdding(true)} />
       )}
       {removing && (
         <AlertDialog
           isOpen
           onOpenChange={o => !o && setRemoving(null)}
-          title={`Remove ${accessLabel(removing).title}?`}
-          description="They can no longer open the family backup in Google Drive, so their phone stops getting new entries. What is already on their phone stays there; remove the phone above too if it is lost."
-          actionLabel="Remove"
-          cancelLabel="Keep them"
+          title={t('Remove {title}?', {title: accessLabel(removing).title})}
+          description={t('They can no longer open the family backup in Google Drive, so their phone stops getting new entries. What is already on their phone stays there; remove the phone above too if it is lost.')}
+          actionLabel={t('Remove')}
+          cancelLabel={t('Keep them')}
           onAction={() => void remove(removing)}
         />
       )}
@@ -451,19 +450,19 @@ function GoogleAccounts() {
  */
 function RemovePhoneDialog({phone, owner, onRemove, onKeep}: {phone: ActiveDevice; owner: string; onRemove(): void; onKeep(): void}) {
   return (
-    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={`Remove ${phone.deviceName}?`}>
+    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={t('Remove {deviceName}?', {deviceName: phone.deviceName})}>
       <VStack gap={4}>
         <VStack gap={3} hAlign="center">
           <Icon icon={TrashIcon} size="lg" color="error" />
-          <Heading level={2} justify="center">{`Remove ${phone.deviceName}?`}</Heading>
-          <Text justify="center">{`${owner}'s phone leaves the family. If Potli is opened on it again, it erases itself there.`}</Text>
+          <Heading level={2} justify="center">{t('Remove {deviceName}?', {deviceName: phone.deviceName})}</Heading>
+          <Text justify="center">{t('{owner}\'s phone leaves the family. If Potli is opened on it again, it erases itself there.', {owner})}</Text>
           <Text color="secondary" justify="center">
-            Use this if the phone is lost, sold, or Potli was deleted from it. To use Potli on it again, add it afresh.
+            {t('Use this if the phone is lost, sold, or Potli was deleted from it. To use Potli on it again, add it afresh.')}
           </Text>
         </VStack>
         <VStack gap={3}>
-          <Button label="Remove the phone" variant="destructive" size="lg" width="100%" onClick={onRemove} />
-          <Button label="Keep it" size="lg" width="100%" onClick={onKeep} />
+          <Button label={t('Remove the phone')} variant="destructive" size="lg" width="100%" onClick={onRemove} />
+          <Button label={t('Keep it')} size="lg" width="100%" onClick={onKeep} />
         </VStack>
       </VStack>
     </Dialog>
@@ -473,25 +472,23 @@ function RemovePhoneDialog({phone, owner, onRemove, onKeep}: {phone: ActiveDevic
 /** Taking a person off the list: what happens to their phones and entries, in plain words. */
 function RemovePersonDialog({person, phones, entries, onRemove, onKeep}: {person: Member; phones: number; entries: number; onRemove(): void; onKeep(): void}) {
   return (
-    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={`Remove ${person.name}?`}>
+    <Dialog isOpen onOpenChange={o => !o && onKeep()} purpose="required" width="min(92vw, 420px)" padding={5} aria-label={t('Remove {name}?', {name: person.name})}>
       <VStack gap={4}>
         <VStack gap={3} hAlign="center">
           <Icon icon={TrashIcon} size="lg" color="error" />
-          <Heading level={2} justify="center">{`Remove ${person.name}?`}</Heading>
+          <Heading level={2} justify="center">{t('Remove {name}?', {name: person.name})}</Heading>
           <Text justify="center">
-            {phones
-              ? `${person.name} leaves the family list, and ${phones === 1 ? 'their phone leaves' : `their ${phones} phones leave`} the family too.`
-              : `${person.name} leaves the family list.`}
+            {phones ? phones === 1 ? t('{name} leaves the family list, and their phone leaves the family too.', {name: person.name}) : t('{name} leaves the family list, and their {phones} phones leave the family too.', {name: person.name, phones}) : t('{name} leaves the family list.', {name: person.name})}
           </Text>
           {entries > 0 && (
             <Text color="secondary" justify="center">
-              {`${entries === 1 ? 'Their 1 entry stays' : `Their ${entries} entries stay`} in the Family Potli under their name. If they join again with the same name, the entries are theirs again.`}
+              {entries === 1 ? t('Their 1 entry stays in the Family Potli under their name. If they join again with the same name, it is theirs again.') : t('Their {entries} entries stay in the Family Potli under their name. If they join again with the same name, the entries are theirs again.', {entries})}
             </Text>
           )}
         </VStack>
         <VStack gap={3}>
-          <Button label={`Remove ${person.name}`} variant="destructive" size="lg" width="100%" onClick={onRemove} />
-          <Button label="Keep them" size="lg" width="100%" onClick={onKeep} />
+          <Button label={t('Remove {name}', {name: person.name})} variant="destructive" size="lg" width="100%" onClick={onRemove} />
+          <Button label={t('Keep them')} size="lg" width="100%" onClick={onKeep} />
         </VStack>
       </VStack>
     </Dialog>

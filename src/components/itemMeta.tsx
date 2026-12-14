@@ -5,6 +5,7 @@ import {createSwipe} from '@astryxdesign/core/Swipe';
 import {useMemo} from 'react';
 import {EyeIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/VStack';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
@@ -23,6 +24,9 @@ import type {ComponentType, SVGProps} from 'react';
 import type {Item, ItemType} from '../logic/types';
 import type {Category} from '../app/nav';
 import {possessive} from '../app/family';
+import {t} from '../i18n';
+import {dueLabel} from '../logic/dueText';
+import {phrase} from '../i18n/phrase';
 
 export const CATEGORY_TYPES: Record<Category, ItemType[]> = {
   pins: ['card', 'upi'],
@@ -32,27 +36,27 @@ export const CATEGORY_TYPES: Record<Category, ItemType[]> = {
 };
 
 export const CATEGORY_TITLE: Record<Category, string> = {
-  pins: 'PINs and cards',
-  logins: 'Website and app passwords',
-  money: 'Bank and deposits',
-  insurance: 'Insurance',
+  pins: phrase('PINs and cards'),
+  logins: phrase('Website and app passwords'),
+  money: phrase('Bank and deposits'),
+  insurance: phrase('Insurance'),
 };
 
 export const TYPE_LABEL: Record<ItemType, string> = {
-  card: 'Card PIN',
-  upi: 'UPI PIN',
-  login: 'Website or app password',
-  bank: 'Bank account',
-  demat: 'DEMAT account',
-  insurance: 'Insurance policy',
-  investment: 'Fixed deposit, PPF or NPS',
-  loan: 'Loan',
-  document: 'Where a document is kept',
+  card: phrase('Card PIN'),
+  upi: phrase('UPI PIN'),
+  login: phrase('Website or app password'),
+  bank: phrase('Bank account'),
+  demat: phrase('DEMAT account'),
+  insurance: phrase('Insurance policy'),
+  investment: phrase('Fixed deposit, PPF or NPS'),
+  loan: phrase('Loan'),
+  document: phrase('Where a document is kept'),
 };
 
 /** Name the item the way a parent says it: "Mom's SBI debit card". */
 export function itemName(item: Item): string {
-  return `${possessive(item.ownerId)} ${item.title}`;
+  return possessive(item.ownerId, item.title);
 }
 
 /**
@@ -128,19 +132,29 @@ export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => voi
   const swipe = useMemo(
     () =>
       createSwipe({
-        leading: [{id: 'open', label: 'Open', icon: <Icon icon={EyeIcon} />, variant: 'accent', onActivate: onOpen}],
-        trailing: onDelete ? [{id: 'delete', label: 'Delete', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: onDelete}] : [],
+        leading: [{id: 'open', label: t('Open'), icon: <Icon icon={EyeIcon} />, variant: 'accent', onActivate: onOpen}],
+        trailing: onDelete ? [{id: 'delete', label: t('Delete'), icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: onDelete}] : [],
       }),
     [onOpen, onDelete],
   );
+  const due = dueLabel(item);
   return (
     <ListItem
       itemKey={item.id}
       swipe={swipe}
       label={<Text size="lg" weight="semibold">{itemName(item)}</Text>}
-      description={TYPE_LABEL[item.type]}
+      description={
+        due ? (
+          <VStack gap={1} hAlign="start">
+            <Text type="supporting" color="secondary">{t(TYPE_LABEL[item.type])}</Text>
+            <Badge variant="warning" label={due} />
+          </VStack>
+        ) : (
+          t(TYPE_LABEL[item.type])
+        )
+      }
       startContent={<ItemBadge item={item} />}
-      endContent={item.dueSoon ? <Badge variant="warning" label={item.dueSoon} /> : <Icon icon={ChevronRightIcon} />}
+      endContent={<Icon icon={ChevronRightIcon} />}
       onClick={onOpen}
     />
   );
@@ -165,10 +179,10 @@ export function kindFor(query: string): Category | null {
 
 /** The Add button for one kind, on its page and when a search names it. */
 export const ADD_LABEL: Record<Category, string> = {
-  pins: 'Add a card or UPI PIN',
-  logins: 'Add a website or app password',
-  money: 'Add a bank account, deposit or loan',
-  insurance: 'Add an insurance policy',
+  pins: phrase('Add a card or UPI PIN'),
+  logins: phrase('Add a website or app password'),
+  money: phrase('Add a bank account, deposit or loan'),
+  insurance: phrase('Add an insurance policy'),
 };
 
 export function searchItems(items: Item[], query: string): Item[] {
@@ -177,10 +191,12 @@ export function searchItems(items: Item[], query: string): Item[] {
   return items.filter(i => {
     if (i.inBin) return false;
     const cat = categoryOf(i.type);
-    const hay = [itemName(i), i.title, i.issuer, i.site, TYPE_LABEL[i.type], i.type, cat ? CATEGORY_TITLE[cat] : '', cat ? KIND_WORDS[cat].join(' ') : '', i.docs?.length ? 'document documents paper papers scan' : '', ...i.facts.map(f => f[1])]
+    // Potli's own words are searched in English and in the chosen language.
+    const hay = [itemName(i), i.title, i.issuer, i.site, TYPE_LABEL[i.type], t(TYPE_LABEL[i.type]), i.type, cat ? CATEGORY_TITLE[cat] : '', cat ? t(CATEGORY_TITLE[cat]) : '', cat ? KIND_WORDS[cat].join(' ') : '', i.docs?.length ? 'document documents paper papers scan' : '', ...i.facts.map(f => f[1])]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
     return words.every(w => hay.includes(w));
   });
 }
+

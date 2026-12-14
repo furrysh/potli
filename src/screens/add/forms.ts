@@ -1,5 +1,6 @@
 import type {DraftRecord, Item, ItemType} from '../../logic/types';
 import {BANKS} from '../../data/examples';
+import {t} from '../../i18n';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -273,4 +274,14 @@ export function choiceOptions(field: Field, items: Item[]): string[] {
 export function matchChoice(typed: string, options: string[]): string {
   const t = typed.trim().replace(/\s+/g, ' ');
   return options.find(o => o !== OTHER && o.toLowerCase() === t.toLowerCase()) ?? t;
+}
+
+/**
+ * A choice as the screen shows it, in the chosen language. The English is what is
+ * saved, so every phone reads the entry the same way. "15th of every month" is
+ * built from its number.
+ */
+export function shownChoice(option: string): string {
+  const m = /^(\d{1,2})(?:st|nd|rd|th) of every month$/.exec(option);
+  return m ? t('Day {n} of every month', {n: m[1]}) : t(option);
 }

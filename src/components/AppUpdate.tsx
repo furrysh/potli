@@ -1,10 +1,11 @@
 import {useEffect, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from './useMessage';
 import {ArrowPathIcon} from '@heroicons/react/24/outline';
 import {applyUpdate, checkForUpdate, takeUpdatedFrom} from '../app/update';
 import {APP_VERSION} from '../app/version';
+import {t} from '../i18n';
 
 /**
  * Settings > About: "Check for updates". The button spins while it looks; a new
@@ -22,15 +23,15 @@ export function CheckForUpdates() {
     if (r.state === 'ready') {
       setState('updating');
       if (await applyUpdate().catch(() => false)) return;
-      showToast({body: 'Could not update just now. Try again in a minute.', type: 'error'});
-    } else if (r.state === 'latest') showToast({body: `Potli is up to date. You have the latest version, ${APP_VERSION}.`});
-    else showToast({body: 'Could not check for updates. Connect to the internet and try again.', type: 'error'});
+      showToast({body: t('Could not update just now. Try again in a minute.'), type: 'error'});
+    } else if (r.state === 'latest') showToast({body: t('Potli is up to date. You have the latest version, {version}.', {version: APP_VERSION})});
+    else showToast({body: t('Could not check for updates. Connect to the internet and try again.'), type: 'error'});
     setState('idle');
   };
 
   return (
     <Button
-      label={state === 'checking' ? 'Checking for updates…' : state === 'updating' ? 'Updating Potli…' : 'Check for updates'}
+      label={state === 'checking' ? t('Checking for updates…') : state === 'updating' ? t('Updating Potli…') : t('Check for updates')}
       size="lg"
       width="100%"
       icon={<Icon icon={ArrowPathIcon} />}
@@ -46,7 +47,7 @@ export function UpdatedNote() {
   useEffect(() => {
     const from = takeUpdatedFrom();
     if (from === null) return;
-    showToast({body: from === APP_VERSION ? `Potli is up to date. You have the latest version, ${APP_VERSION}.` : `Potli is updated to version ${APP_VERSION}.`});
+    showToast({body: from === APP_VERSION ? t('Potli is up to date. You have the latest version, {version}.', {version: APP_VERSION}) : t('Potli is updated to version {version}.', {version: APP_VERSION})});
   }, [showToast]);
   return null;
 }

@@ -170,8 +170,8 @@
     --_astryx-pre-tempo-duration-slow: 700ms;
     --_astryx-pre-tempo-duration-slow-max: 935ms;
     --_astryx-motion-tempo: 0.75;
-    --font-family-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-family-heading: Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-body: "Instrument Sans", "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-heading: Outfit, "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-family-code: "Spline Sans Mono", ui-monospace, Menlo, monospace;
     --color-syntax-keyword: light-dark(#6b187c, #efa8ff);
     --color-syntax-string: light-dark(#0b5615, #a4d6a3);
@@ -861,6 +861,7 @@
   .astryx-segmented-control-item {
     --color-text-secondary: light-dark(#474747, #c6c6c6);
     border-radius: 9999px;
+    padding-inline: 4px;
   }
 
   :is(.astryx-segmented-control-item):where(:scope[data-theme="dark"] *):where(:not(:scope [data-astryx-media] *)) {
@@ -1614,19 +1615,34 @@
   .astryx-toast {
     font-size: 18px;
     line-height: 1.45;
-    border-radius: 9999px;
+    border-radius: 28px;
+    min-height: 56px;
+    padding-block: 8px;
+    padding-inline-start: 20px;
+    padding-inline-end: 8px;
     background-color: var(--potli-inverse-surface);
     color: var(--potli-inverse-on-surface);
     --color-text-primary: var(--potli-inverse-on-surface);
     --color-accent: var(--potli-inverse-primary);
-    --color-on-accent: light-dark(#3E001E, #FFFFFF);
+    --color-on-accent: light-dark(#FFFFFF, #3E001E);
+  }
+
+  .astryx-input-clear-button {
+    min-width: 48px;
+    min-height: 48px;
+    margin-inline-end: -12px;
+  }
+
+  .astryx-input-clear-icon {
+    width: 24px;
+    height: 24px;
   }
 
   .astryx-toast-close {
-    color: var(--potli-inverse-on-surface);
-    --color-text-accent: var(--potli-inverse-on-surface);
-    --color-icon-primary: var(--potli-inverse-on-surface);
-    --color-icon-secondary: var(--potli-inverse-on-surface);
+    color: light-dark(#372E31, #FCEDF0);
+    --color-text-accent: light-dark(#372E31, #FCEDF0);
+    --color-icon-primary: light-dark(#372E31, #FCEDF0);
+    --color-icon-secondary: light-dark(#372E31, #FCEDF0);
     min-width: 48px;
     min-height: 48px;
   }
@@ -1801,8 +1817,8 @@
     --text-display-3-size: var(--font-size-3xl);
     --text-display-3-weight: var(--font-weight-normal);
     --text-display-3-leading: 1.4667;
-    --font-family-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-family-heading: Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-body: "Instrument Sans", "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-heading: Outfit, "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-family-code: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   }
   }
@@ -1877,8 +1893,8 @@
     --text-display-3-size: var(--font-size-3xl);
     --text-display-3-weight: var(--font-weight-normal);
     --text-display-3-leading: 1.3793;
-    --font-family-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-family-heading: Outfit, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-body: "Instrument Sans", "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-family-heading: Outfit, "Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-family-code: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   }
   }

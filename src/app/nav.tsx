@@ -14,7 +14,8 @@ export type Route =
   | {name: 'addPhone'}
   | {name: 'settings'}
   | {name: 'bin'}
-  | {name: 'about'};
+  | {name: 'about'}
+  | {name: 'print'; memberId: string};
 
 /** Which way the last move went, for the slide: deeper, back, or none (first screen). */
 export type NavDirection = 'push' | 'back' | 'none';

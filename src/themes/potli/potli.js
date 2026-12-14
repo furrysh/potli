@@ -92,8 +92,8 @@ export const potliTheme = {
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
     "--_astryx-motion-tempo": "0.75",
-    "--font-family-body": "\"Instrument Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
-    "--font-family-heading": "Outfit, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--font-family-body": "\"Instrument Sans\", \"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--font-family-heading": "Outfit, \"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
     "--font-family-code": "\"Spline Sans Mono\", ui-monospace, Menlo, monospace",
     "--color-syntax-keyword": "light-dark(#6b187c, #efa8ff)",
     "--color-syntax-string": "light-dark(#0b5615, #a4d6a3)",
@@ -534,7 +534,8 @@ export const potliTheme = {
         "@dark": {
           "--color-text-secondary": "#d9d2d4"
         },
-        "borderRadius": "9999px"
+        "borderRadius": "9999px",
+        "paddingInline": "4px"
       },
       "size:sm": {
         "height": "max(calc(var(--size-element-sm) - 8px), 1lh)"
@@ -789,20 +790,37 @@ export const potliTheme = {
       "base": {
         "fontSize": "18px",
         "lineHeight": "1.45",
-        "borderRadius": "9999px",
+        "borderRadius": "28px",
+        "minHeight": "56px",
+        "paddingBlock": "8px",
+        "paddingInlineStart": "20px",
+        "paddingInlineEnd": "8px",
         "backgroundColor": "var(--potli-inverse-surface)",
         "color": "var(--potli-inverse-on-surface)",
         "--color-text-primary": "var(--potli-inverse-on-surface)",
         "--color-accent": "var(--potli-inverse-primary)",
-        "--color-on-accent": "light-dark(#3E001E, #FFFFFF)"
+        "--color-on-accent": "light-dark(#FFFFFF, #3E001E)"
+      }
+    },
+    "input-clear-button": {
+      "base": {
+        "minWidth": "48px",
+        "minHeight": "48px",
+        "marginInlineEnd": "-12px"
+      }
+    },
+    "input-clear-icon": {
+      "base": {
+        "width": "24px",
+        "height": "24px"
       }
     },
     "toast-close": {
       "base": {
-        "color": "var(--potli-inverse-on-surface)",
-        "--color-text-accent": "var(--potli-inverse-on-surface)",
-        "--color-icon-primary": "var(--potli-inverse-on-surface)",
-        "--color-icon-secondary": "var(--potli-inverse-on-surface)",
+        "color": "light-dark(#372E31, #FCEDF0)",
+        "--color-text-accent": "light-dark(#372E31, #FCEDF0)",
+        "--color-icon-primary": "light-dark(#372E31, #FCEDF0)",
+        "--color-icon-secondary": "light-dark(#372E31, #FCEDF0)",
         "minWidth": "48px",
         "minHeight": "48px"
       }
@@ -960,11 +978,11 @@ export const potliTheme = {
       },
       "body": {
         "family": "Instrument Sans",
-        "fallbacks": "system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        "fallbacks": "\"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
       },
       "heading": {
         "family": "Outfit",
-        "fallbacks": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+        "fallbacks": "\"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
         "weights": {
           "1": "bold",
           "2": "semibold"

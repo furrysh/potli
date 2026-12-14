@@ -5,6 +5,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {EyeIcon, EyeSlashIcon} from '@heroicons/react/24/outline';
+import {t} from '../i18n';
 
 export const TYPED_REVEAL_SECONDS = 30;
 
@@ -70,8 +71,8 @@ export function PasswordInput({
       <StackItem size="fill">{field}</StackItem>
       <StackItem size="static">
         <Button
-          label={isShown ? 'Hide' : 'Show'}
-          aria-label={isShown ? `Hide ${label}` : `Show ${label}`}
+          label={isShown ? t('Hide') : t('Show')}
+          aria-label={isShown ? t('Hide {label}', {label}) : t('Show {label}', {label})}
           aria-pressed={isShown}
           size="lg"
           variant="secondary"
