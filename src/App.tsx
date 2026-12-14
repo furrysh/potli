@@ -25,6 +25,7 @@ import {Settings} from './screens/Settings';
 import {Bin} from './screens/Bin';
 import {About} from './screens/About';
 import {PrintList} from './screens/PrintList';
+import {RecoverySheet} from './screens/RecoverySheet';
 import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
 import {useLanguage} from './i18n';
@@ -65,6 +66,8 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
       return <About />;
     case 'print':
       return <PrintList memberId={route.memberId} />;
+    case 'recoverySheet':
+      return <RecoverySheet />;
     default:
       // A page from an older version (kept in a draft across an update) opens Home instead.
       return <Home />;

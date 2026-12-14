@@ -8,7 +8,9 @@ import {syncOnce, type SyncResult} from '../sync/engine';
 import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
 import type {DocRef} from '../logic/types';
-import type {Remote} from '../sync/remote';
+import type {PackedRemote, Remote} from '../sync/remote';
+import {heirPartIsStale, heirSnapshot, makeHeirPart} from '../sync/heir';
+import {wipe} from '../crypto/sodium';
 import {moveToOneFile} from '../sync/move';
 import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
@@ -47,6 +49,22 @@ async function otherFamiliesFiles(): Promise<string[]> {
     if (k) out.push(k.folder, k.file);
   }
   return out.filter((x): x is string => typeof x === 'string' && !!x);
+}
+
+/**
+ * Keeps the heir's copy for the Family Recovery Sheet up to date in the family file
+ * (sync/heir.ts): written again only when the sheet or the register changed.
+ */
+async function keepHeirCopy(session: Session, file: PackedRemote): Promise<void> {
+  const r = await session.load();
+  if (!r.recovery) return;
+  const snapshot = heirSnapshot({family: r.profile?.name ?? '', members: r.members, items: r.items});
+  const key = session.heirKey();
+  try {
+    if (heirPartIsStale(await file.read('heir'), snapshot, key, r.recovery.publicKey)) await file.write('heir', makeHeirPart(snapshot, key, r.recovery.publicKey));
+  } finally {
+    wipe(key);
+  }
 }
 
 function readSeen(text: string | null): Record<string, string> {
@@ -464,6 +482,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
                 setBackupNo(n.label);
                 void vault.saveSetting(BACKUP_NO_KEY, n.label);
               }
+              await keepHeirCopy(session, file).catch(() => undefined);
               await noteSeen(drive, f, at).catch(() => undefined);
               await keepMirror(drive, f).catch(() => undefined);
             }

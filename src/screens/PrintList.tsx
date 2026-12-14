@@ -13,8 +13,7 @@ import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {shownChoice} from './add/forms';
 import {t} from '../i18n';
-import {useEffect, useRef, useState} from 'react';
-import {useLook} from '../app/look';
+import {usePaper} from '../app/paper';
 
 /**
  * Plan item 5: one person's accounts, policies, nominees and where papers are kept,
@@ -28,36 +27,13 @@ export function PrintList({memberId}: {memberId: string}) {
     .filter(i => !i.inBin && i.ownerId === memberId && REGISTER_TYPES.includes(i.type))
     .sort((a, b) => REGISTER_TYPES.indexOf(a.type) - REGISTER_TYPES.indexOf(b.type));
 
-  // While printing, the paper gets only the list: no Back, look switch, Lock or Print
-  // button, and dark ink on white even when the phone uses the dark look (UI audit, 14 Dec).
-  const look = useLook();
-  const [paper, setPaper] = useState<{mode: typeof look.mode} | null>(null);
-  const setLook = useRef(look.setMode);
-  useEffect(() => {
-    setLook.current = look.setMode;
-  });
-  useEffect(() => {
-    if (!paper) return;
-    const done = () => {
-      setLook.current(paper.mode);
-      setPaper(null);
-    };
-    window.addEventListener('afterprint', done, {once: true});
-    const frame = requestAnimationFrame(() => window.print());
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('afterprint', done);
-    };
-  }, [paper]);
-  const printNow = () => {
-    setPaper({mode: look.mode});
-    if (look.isDark) look.setMode('light');
-  };
+  // While printing, the paper gets only the list (app/paper.ts).
+  const paper = usePaper();
 
   return (
-    <Screen title={t('Large-print list for {name}', {name})} isPaper={!!paper}>
+    <Screen title={t('Large-print list for {name}', {name})} isPaper={paper.isPaper}>
       <Text size="lg">{t('PINs and passwords are never printed. Keep this paper with the family papers at home.')}</Text>
-      {!paper && <Button label={t('Print')} variant="primary" size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={printNow} />}
+      {!paper.isPaper && <Button label={t('Print')} variant="primary" size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={paper.print} />}
       {mine.length === 0 && <Text size="lg">{t('Nothing saved for {name} yet.', {name})}</Text>}
       {mine.map(i => (
         <Card key={i.id} padding={4}>

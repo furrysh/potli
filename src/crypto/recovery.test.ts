@@ -1,0 +1,49 @@
+// @vitest-environment node
+import {beforeAll, describe, expect, it} from 'vitest';
+import {CODE_LENGTH, cleanRecoveryCode, groupCode, isRecoveryQr, newRecoveryCode, openWithRecovery, recoveryPublicKey, recoveryQrText, sealToRecovery} from './recovery';
+import {cryptoReady, random} from './sodium';
+
+beforeAll(cryptoReady);
+
+describe('family recovery code', () => {
+  it('is 32 letters and digits that never read two ways', () => {
+    const code = newRecoveryCode();
+    expect(code).toHaveLength(CODE_LENGTH);
+    expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{32}$/);
+    expect(newRecoveryCode()).not.toBe(code);
+  });
+
+  it('is printed in groups of four and read back however it is typed', () => {
+    const code = newRecoveryCode();
+    const printed = groupCode(code);
+    expect(printed.split(' ')).toHaveLength(8);
+    expect(cleanRecoveryCode(printed)).toBe(code);
+    expect(cleanRecoveryCode(printed.toLowerCase().replace(/ /g, '-'))).toBe(code);
+    expect(cleanRecoveryCode(code.replace(/0/g, 'O').replace(/1/g, 'l'))).toBe(code);
+    expect(cleanRecoveryCode(code.slice(1))).toBeNull();
+    expect(cleanRecoveryCode('hello')).toBeNull();
+  });
+
+  it('its QR code is told apart from an invite and reads back to the code', () => {
+    const code = newRecoveryCode();
+    const qr = recoveryQrText(code);
+    expect(isRecoveryQr(qr)).toBe(true);
+    expect(isRecoveryQr(code)).toBe(false);
+    expect(isRecoveryQr('potli-invite:abc')).toBe(false);
+    expect(cleanRecoveryCode(qr)).toBe(code);
+  });
+
+  it('opens what was sealed to it, and nothing opens with another code', () => {
+    const code = newRecoveryCode();
+    const key = random(32);
+    const sealed = sealToRecovery(key, recoveryPublicKey(code));
+    expect([...openWithRecovery(sealed, code)]).toEqual([...key]);
+    expect(() => openWithRecovery(sealed, newRecoveryCode())).toThrow();
+  });
+
+  it('always makes the same lock from the same code', () => {
+    const code = newRecoveryCode();
+    expect(recoveryPublicKey(code)).toBe(recoveryPublicKey(code));
+    expect(recoveryPublicKey(code)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+});

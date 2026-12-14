@@ -12,7 +12,21 @@ type Detector = {detect(source: CanvasImageSource): Promise<Array<{rawValue: str
  * on the phone, by the browser's own reader where there is one, else by jsQR.
  * Calls `onCode` with the first text that `accept` likes.
  */
-export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void; accept(text: string): boolean; onClose(): void}) {
+export function QrScanner({
+  onCode,
+  accept,
+  onClose,
+  hint,
+  wrongCode,
+}: {
+  onCode(text: string): void;
+  accept(text: string): boolean;
+  onClose(): void;
+  /** What to point at; the invite on a family phone unless given. */
+  hint?: string;
+  /** Shown when a QR code is read that `accept` refuses. */
+  wrongCode?: string;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
@@ -98,8 +112,8 @@ export function QrScanner({onCode, accept, onClose}: {onCode(text: string): void
             aria-label={t('Camera view')}
             style={{width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 'var(--radius-container)', background: 'var(--color-background-inverted)'}}
           />
-          <Text justify="center">{t('Point the camera at the code on your family member\'s phone.')}</Text>
-          {wrong && <Banner status="warning" title={t('That is not a Potli invite code. Ask them to open Add a phone again.')} />}
+          <Text justify="center">{hint ?? t('Point the camera at the code on your family member\'s phone.')}</Text>
+          {wrong && <Banner status="warning" title={wrongCode ?? t('That is not a Potli invite code. Ask them to open Add a phone again.')} />}
         </>
       )}
       <Button label={t('Stop the camera')} variant="secondary" size="lg" width="100%" onClick={onClose} />

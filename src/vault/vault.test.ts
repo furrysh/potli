@@ -48,6 +48,19 @@ describe('Vault', () => {
     expect(everything).not.toContain('Sharma');
   });
 
+  it('keeps the recovery sheet’s lock, and refuses anything that is not one', async () => {
+    const s = await newFamily();
+    expect((await s.load()).recovery).toBeNull();
+    const lock = 'A'.repeat(43);
+    await s.saveRecovery(lock, new Date('2026-12-14T10:00:00Z'));
+    expect((await s.load()).recovery).toEqual({publicKey: lock, madeAt: '2026-12-14T10:00:00.000Z', madeBy: s.memberId});
+    await expect(s.saveRecovery('not a lock')).rejects.toThrow();
+    expect((await s.load()).recovery?.publicKey).toBe(lock);
+    const a = s.heirKey();
+    const b = s.heirKey();
+    expect([...a]).toEqual([...b]);
+  });
+
   it('stores nothing readable on the device', async () => {
     const s = await newFamily();
     await s.saveItem(card(s.memberId, {secrets: [{label: 'PIN', value: 'SECRET-PIN-7319', kind: 'pin'}]}));
