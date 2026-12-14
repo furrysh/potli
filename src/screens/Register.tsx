@@ -92,7 +92,8 @@ export function Register() {
             </HStack>
             <List density="spacious">
               {mine.map(i => {
-                const where = fact(i, 'Where the original is');
+                // Documents save it as "Where it is kept"; the made-up examples as "Where the original is".
+                const where = fact(i, 'Where the original is') ?? fact(i, 'Where it is kept');
                 const nominee = fact(i, 'Nominee');
                 return (
                   <ListItem

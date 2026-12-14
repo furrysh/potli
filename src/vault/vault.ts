@@ -1,5 +1,5 @@
 import {open, seal, type Sealed} from '../crypto/aead';
-import {deviceIdentity, familyKeys, newSecret, openFamilyKey, sealFamilyKeyFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
+import {deviceIdentity, familyKeys, heirKeyFrom, newSecret, openFamilyKey, sealFamilyKeyFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
 import {createPasskey, unlockWithPasskey, type PasskeyRecord, type PasskeyResult} from '../crypto/passkey';
 import {DEFAULT_ITERATIONS, DEFAULT_MEMORY_KIB, passwordKey, type PasswordParams} from '../crypto/password';
 import {b64, fromB64, fromUtf8, random, utf8, wipe} from '../crypto/sodium';
@@ -33,6 +33,9 @@ const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/devic
 const MEMBERS_ID = 'family-members';
 const PROFILE_ID = 'family-profile';
 const SHELVES_ID = 'family-doc-files';
+/** The Family Recovery Sheet's public lock (never the code itself). */
+const RECOVERY_ID = 'family-recovery';
+const FAMILY_IDS = [PROFILE_ID, SHELVES_ID, RECOVERY_ID];
 const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
 export type VaultState = 'new' | 'locked';
@@ -257,6 +260,19 @@ function extendsLog(longer: DeviceEntry[], shorter: DeviceEntry[]): boolean {
   return longer.length >= shorter.length && shorter.every((e, i) => longer[i].hash === e.hash);
 }
 
+/** The Family Recovery Sheet in use: its public lock, when it was made and by whom. */
+export interface RecoveryInfo {
+  publicKey: string;
+  madeAt: string;
+  madeBy: string;
+}
+
+function cleanRecovery(body: unknown): RecoveryInfo | null {
+  const o = (body ?? {}) as Record<string, unknown>;
+  if (typeof o.publicKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(o.publicKey)) return null;
+  return {publicKey: o.publicKey, madeAt: typeof o.madeAt === 'string' ? o.madeAt : '', madeBy: typeof o.madeBy === 'string' ? o.madeBy : ''};
+}
+
 function cleanShelves(body: unknown): string[] {
   const list = (body as {shelves?: unknown})?.shelves;
   return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && DRIVE_ID.test(x)).slice(0, 8) : [];
@@ -267,6 +283,8 @@ export interface LoadResult {
   profile: FamilyProfile | null;
   /** Drive ids of the family's document files, once documents are turned on. */
   docShelves: string[];
+  /** The Family Recovery Sheet in use, if one was made. */
+  recovery: RecoveryInfo | null;
   items: Item[];
   /** Entries refused because their signature, author or permission did not check out. */
   refused: number;
@@ -389,6 +407,7 @@ export class Session {
     let members: Member[] = [];
     let profile: FamilyProfile | null = null;
     let docShelves: string[] = [];
+    let recovery: RecoveryInfo | null = null;
     const items: Item[] = [];
     let refused = 0;
     for (const key of await this.kv.keys(K.rec)) {
@@ -402,6 +421,7 @@ export class Session {
       if (env.kind === 'members') members = r.body as Member[];
       else if (env.kind === 'family' && env.id === PROFILE_ID) profile = cleanProfile(r.body);
       else if (env.kind === 'family' && env.id === SHELVES_ID) docShelves = cleanShelves(r.body);
+      else if (env.kind === 'family' && env.id === RECOVERY_ID) recovery = cleanRecovery(r.body);
       else if (env.kind === 'family') refused++;
       else {
         const item = r.body as Item;
@@ -410,7 +430,7 @@ export class Session {
         else items.push(item);
       }
     }
-    return {members, profile, docShelves, items, refused};
+    return {members, profile, docShelves, recovery, items, refused};
   }
 
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
@@ -463,6 +483,25 @@ export class Session {
     const prev = await this.current(SHELVES_ID);
     const env = sealRecord({kind: 'family', id: SHELVES_ID, version: (prev?.env.version ?? 0) + 1, body: {shelves: cleanShelves({shelves: ids})}, ...this.keys, device: this.identity});
     await this.kv.set(K.rec + SHELVES_ID, env);
+  }
+
+  /**
+   * A new Family Recovery Sheet: every family phone learns its public lock and seals
+   * the heir's copy to it from then on. The old sheet's code stops opening new copies.
+   */
+  async saveRecovery(publicKey: string, now = new Date()): Promise<void> {
+    this.live();
+    const body = cleanRecovery({publicKey, madeAt: now.toISOString(), madeBy: this.memberId});
+    if (!body) throw new Error('Not a recovery lock');
+    const prev = await this.current(RECOVERY_ID);
+    const env = sealRecord({kind: 'family', id: RECOVERY_ID, version: (prev?.env.version ?? 0) + 1, body, ...this.keys, device: this.identity});
+    await this.kv.set(K.rec + RECOVERY_ID, env);
+  }
+
+  /** The heir's copy key (sync/heir.ts). A fresh copy each time; wipe it after use. */
+  heirKey(): Uint8Array {
+    this.live();
+    return heirKeyFrom(this.familyKey);
   }
 
   /** A document's locked pages kept on this phone; `pending` until they are in Google Drive. */
@@ -561,7 +600,7 @@ export class Session {
     const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
     // The family's member list and its name and photo each live under one fixed id.
-    if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && env.id !== PROFILE_ID && env.id !== SHELVES_ID)) return 'refused';
+    if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && !FAMILY_IDS.includes(env.id))) return 'refused';
     if (env.kind === 'item') {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';

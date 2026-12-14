@@ -25,7 +25,7 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
@@ -38,8 +38,9 @@ import {isInstalled, platform} from '../app/install';
 import {t} from '../i18n';
 import {LanguagePicker} from '../components/LanguagePicker';
 import {familyLabel, otherFamilies} from '../components/FamilySwitch';
+import {Recover} from './Recover';
 
-type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint';
+type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint' | 'recover';
 
 /** A code that arrived through the QR link (…#join=potli:1:…). Read once, then removed from the address bar. */
 function codeFromLink(): string {
@@ -271,6 +272,8 @@ export function Setup() {
     />
   );
 
+  if (step === 'recover') return <Recover onBack={() => setStep('welcome')} />;
+
   if (step === 'welcome')
     return (
       <LockFrame gap={5}>
@@ -292,6 +295,8 @@ export function Setup() {
         <VStack gap={3} width="100%">
           <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
           <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
+          {/* For someone who takes over with the family's recovery sheet (architecture plan). */}
+          <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} onClick={() => setStep('recover')} />
           {/* Adding another family to this phone: a way back to the family already here. */}
           {otherFamilies(v.families).slice(0, 1).map(f => (
             <Button key={f.db} label={t('Back to {name}', {name: familyLabel(v.families, f)})} variant="ghost" size="lg" width="100%" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => void v.cancelAnotherFamily()} />

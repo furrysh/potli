@@ -38,9 +38,10 @@ export interface OneFile {
  * Parts of the one family file: the family copy, the locked documents, and
  * `seen` (when each phone last updated; shown in Family and phones) and `backups`
  * (the day's first copy number, for backup numbers). Neither holds secrets.
+ * `heir` is the heir's copy for the Family Recovery Sheet (sync/heir.ts), locked.
  */
-export type PartName = FileName | 'docs' | 'seen' | 'backups' | 'mirror';
-const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups', 'mirror'];
+export type PartName = FileName | 'docs' | 'seen' | 'backups' | 'mirror' | 'heir';
+const PARTS: string[] = [...FILE_NAMES, 'docs', 'seen', 'backups', 'mirror', 'heir'];
 
 export interface PackedFile {
   format: 'potli-copy/2';

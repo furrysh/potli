@@ -15,7 +15,8 @@ export type Route =
   | {name: 'settings'}
   | {name: 'bin'}
   | {name: 'about'}
-  | {name: 'print'; memberId: string};
+  | {name: 'print'; memberId: string}
+  | {name: 'recoverySheet'};
 
 /** Which way the last move went, for the slide: deeper, back, or none (first screen). */
 export type NavDirection = 'push' | 'back' | 'none';

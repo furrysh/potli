@@ -13,7 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {ArrowPathIcon, ChevronRightIcon, CloudIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, ChevronRightIcon, CloudIcon, DocumentTextIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
 import {Screen} from '../components/Screen';
@@ -34,7 +34,7 @@ declare const __BUILD_ID__: string;
 
 export function Settings() {
   const nav = useNav();
-  const {items, members, devices, me, saveItem, moveToBin, profile} = useStore();
+  const {items, members, devices, me, saveItem, moveToBin, profile, recovery} = useStore();
   const [isAddingExamples, setAddingExamples] = useState(false);
   const needsInstall = useNeedsInstall();
   const binCount = items.filter(i => i.inBin).length;
@@ -80,6 +80,13 @@ export function Settings() {
           description={binCount ? t('{binCount} deleted, kept for 30 days', {binCount}) : t('Empty')}
           endContent={<Icon icon={ChevronRightIcon} />}
           onClick={() => nav.go({name: 'bin'})}
+        />
+        <ListItem
+          startContent={<Icon icon={DocumentTextIcon} size="lg" />}
+          label={<Text size="lg" weight="semibold">{t('Family recovery sheet')}</Text>}
+          description={recovery ? t('Made on {date}', {date: new Date(recovery.madeAt).toLocaleDateString(dateLocale(), {day: 'numeric', month: 'short', year: 'numeric'})}) : t('Not made yet')}
+          endContent={<Icon icon={ChevronRightIcon} />}
+          onClick={() => nav.go({name: 'recoverySheet'})}
         />
       </List>
 

@@ -60,6 +60,15 @@ export function familyKeys(familyKey: Uint8Array): FamilyKeys {
   return {recordKey: subkey(familyKey, 1, 'PotliFam'), blindKey: subkey(familyKey, 2, 'PotliFam')};
 }
 
+/**
+ * The key of the heir's copy (Family Recovery Sheet): the family register and the
+ * papers' keys, never PINs or passwords. Every family phone works it out from the
+ * family key; the sheet's code opens it, and nothing else.
+ */
+export function heirKeyFrom(familyKey: Uint8Array): Uint8Array {
+  return subkey(familyKey, 3, 'PotliFam');
+}
+
 /** The family key, locked so only one device (its box key) can open it. */
 export function sealFamilyKeyFor(familyKey: Uint8Array, deviceBoxPublicKey: Uint8Array): string {
   return b64(sodium.crypto_box_seal(familyKey, deviceBoxPublicKey));

@@ -3,7 +3,7 @@ import {canChange} from '../logic/permissions';
 import {hasTwin} from '../logic/duplicates';
 import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
-import type {Session} from '../vault/vault';
+import type {RecoveryInfo, Session} from '../vault/vault';
 import {clearFamily, setFamily} from './family';
 import {t} from '../i18n';
 
@@ -19,6 +19,8 @@ interface Store {
   allMembers: Member[];
   /** The family's name and photo, if someone has set them. */
   profile: FamilyProfile | null;
+  /** The Family Recovery Sheet in use, if one was made (its public lock, never the code). */
+  recovery: RecoveryInfo | null;
   items: Item[];
   devices: ActiveDevice[];
   deviceLog: DeviceEntry[];
@@ -34,6 +36,8 @@ interface Store {
   /** Saves who is in the family (people who left are kept, see Member.leftAt). */
   saveMembers(members: Member[]): Promise<boolean>;
   saveProfile(p: FamilyProfile): Promise<boolean>;
+  /** Starts using a new Family Recovery Sheet, by its public lock. */
+  saveRecovery(publicKey: string): Promise<boolean>;
   dismissNotice(n: string): void;
   /** Re-reads everything from this phone's locked storage (after sync). */
   reload(): Promise<void>;
@@ -47,6 +51,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
   const [allMembers, setAllMembers] = useState<Member[]>([]);
   const members = useMemo(() => allMembers.filter(m => !m.leftAt), [allMembers]);
   const [profile, setProfile] = useState<FamilyProfile | null>(null);
+  const [recovery, setRecovery] = useState<RecoveryInfo | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [isLoaded, setLoaded] = useState(false);
   const me = session.memberId;
@@ -57,6 +62,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
     setFamily(me, r.members);
     setAllMembers(r.members);
     setProfile(r.profile);
+    setRecovery(r.recovery);
     setItems(r.items);
     setLoaded(true);
     if (r.refused) note(r.refused === 1 ? t('1 entry was ignored because it was not signed by a family phone.') : t('{n} entries were ignored because they were not signed by a family phone.', {n: r.refused}));
@@ -125,12 +131,27 @@ export function StoreProvider({session, children}: {session: Session; children: 
     [session, note],
   );
 
+  const saveRecovery = useCallback(
+    async (publicKey: string) => {
+      try {
+        await session.saveRecovery(publicKey);
+        setRecovery((await session.load()).recovery);
+        return true;
+      } catch {
+        note(t('Potli could not save the recovery sheet. Please try again.'));
+        return false;
+      }
+    },
+    [session, note],
+  );
+
   const value = useMemo<Store>(
     () => ({
       me,
       members,
       allMembers,
       profile,
+      recovery,
       items,
       devices: [...session.devices.values()],
       deviceLog: session.deviceLog,
@@ -143,10 +164,11 @@ export function StoreProvider({session, children}: {session: Session; children: 
       restore: id => setBin(id, false),
       saveMembers,
       saveProfile,
+      saveRecovery,
       dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
       reload,
     }),
-    [me, members, allMembers, profile, items, session, notices, saveItem, setBin, saveMembers, saveProfile, reload],
+    [me, members, allMembers, profile, recovery, items, session, notices, saveItem, setBin, saveMembers, saveProfile, saveRecovery, reload],
   );
   // Render nothing until the family list is known, so names are never wrong.
   return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;
