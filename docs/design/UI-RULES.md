@@ -71,7 +71,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Long lists that are not needed every visit (phones, Google accounts, history) | `Fold` (`src/components/Fold.tsx`): `Heading level={2}` trigger, a grey line under it, and a big raised round arrow button at the end | Starts closed. Not Astryx `Collapsible`: its small chevron was hard to press (Kshitij, 10 Dec) |
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
 | Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
-| Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
+| Short result of a tap (up to date, saved to Downloads) | `useToast()` from `src/components/useMessage.tsx` (never Astryx's own) | Errors as `type: 'error'`. One layout: icon, words, Undo pill and close cross on one centre line; 56 px high, 28 px corners |
 | Language | `LanguagePicker` (each language in its own script); in Settings it sits in its own card under `Heading level={2}` "Language" | Every screen word goes through `t()`; Astryx's own words ("Optional", clear, close) are translated in `src/app/astryxWords.tsx` |
 | A row with a date coming up | The date `Badge` goes under the row's grey line, never at the end: the chevron stays | Long names and Indian languages need the width |
 | A page made for paper (large-print list) | `Screen isPaper` while printing: no Back, look switch, Lock or Print button, light look | See `PrintList.tsx` |

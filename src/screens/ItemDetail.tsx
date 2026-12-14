@@ -10,7 +10,7 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Banner} from '@astryxdesign/core/Banner';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from '../components/useMessage';
 import {PencilSquareIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {SecretReveal, PinWarning} from '../components/SecretReveal';

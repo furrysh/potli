@@ -790,7 +790,11 @@ export const potliTheme = {
       "base": {
         "fontSize": "18px",
         "lineHeight": "1.45",
-        "borderRadius": "9999px",
+        "borderRadius": "28px",
+        "minHeight": "56px",
+        "paddingBlock": "8px",
+        "paddingInlineStart": "20px",
+        "paddingInlineEnd": "8px",
         "backgroundColor": "var(--potli-inverse-surface)",
         "color": "var(--potli-inverse-on-surface)",
         "--color-text-primary": "var(--potli-inverse-on-surface)",

@@ -1615,7 +1615,11 @@
   .astryx-toast {
     font-size: 18px;
     line-height: 1.45;
-    border-radius: 9999px;
+    border-radius: 28px;
+    min-height: 56px;
+    padding-block: 8px;
+    padding-inline-start: 20px;
+    padding-inline-end: 8px;
     background-color: var(--potli-inverse-surface);
     color: var(--potli-inverse-on-surface);
     --color-text-primary: var(--potli-inverse-on-surface);

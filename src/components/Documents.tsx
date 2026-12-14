@@ -21,7 +21,7 @@ import {canChange} from '../logic/permissions';
 import type {DocRef, Item} from '../logic/types';
 import {MAX_PAGES} from '../docs/lock';
 import {pageBytes, safeThumb, shareOrSave, thumbnail} from '../docs/pages';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from './useMessage';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
 import {t} from '../i18n';
 

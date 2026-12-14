@@ -14,7 +14,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from '../../components/useMessage';
 import {ChevronRightIcon, CheckCircleIcon, InformationCircleIcon, PlusIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Screen} from '../../components/Screen';

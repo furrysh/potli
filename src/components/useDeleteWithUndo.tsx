@@ -1,5 +1,5 @@
 import {Button} from '@astryxdesign/core/Button';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from './useMessage';
 import {useStore} from '../app/store';
 import {itemName} from './itemMeta';
 import type {Item} from '../logic/types';

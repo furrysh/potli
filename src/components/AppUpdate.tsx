@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from './useMessage';
 import {ArrowPathIcon} from '@heroicons/react/24/outline';
 import {applyUpdate, checkForUpdate, takeUpdatedFrom} from '../app/update';
 import {APP_VERSION} from '../app/version';

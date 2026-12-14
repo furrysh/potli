@@ -8,7 +8,7 @@ import {CountdownRing} from './CountdownRing';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Card} from '@astryxdesign/core/Card';
 import {RiseIn} from './Motion';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useToast} from './useMessage';
 import {EyeIcon, EyeSlashIcon, ShieldExclamationIcon, ClipboardIcon} from '@heroicons/react/24/outline';
 import type {Item} from '../logic/types';
 import {t} from '../i18n';
