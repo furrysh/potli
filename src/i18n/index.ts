@@ -33,7 +33,7 @@ export function dateLocale(): string {
 /** Kept on this phone (not in the locker), so the lock screen is in the right language too. */
 const KEY = 'potli-lang';
 
-function isLang(x: unknown): x is Lang {
+export function isLang(x: unknown): x is Lang {
   return typeof x === 'string' && x in CATALOGUES;
 }
 
@@ -65,6 +65,37 @@ showLang();
 
 export function language(): Lang {
   return current;
+}
+
+/**
+ * The open family's home language (Kshitij, 14 Dec: a family needs its own language and
+ * English for official papers). It is kept with the family's name in the family file in
+ * Google Drive, so every family phone gets it. Set by the store while Potli is unlocked;
+ * null until the family has one.
+ */
+let home: Lang | null = null;
+
+export function familyLanguage(): Lang | null {
+  return home;
+}
+
+/**
+ * Called by the store with the family's home language. A phone showing a language that is
+ * neither the family's nor English (the family changed it) moves to the family's.
+ */
+export function setFamilyLanguage(lang: Lang | null): void {
+  home = lang;
+  if (lang && current !== lang && current !== 'en') setLanguage(lang);
+  else for (const l of listeners) l();
+}
+
+/**
+ * The languages in the day-to-day switch: the family's home language and English. Before
+ * the family has one, this phone's own language and English, so nothing changes for anyone.
+ */
+export function switchLanguages(familyHome: Lang | null = home, shown: Lang = current): Lang[] {
+  const own = familyHome ?? shown;
+  return own === 'en' ? ['en'] : [own, 'en'];
 }
 
 /** Did this phone already choose a language (so setup need not ask)? */
@@ -103,4 +134,9 @@ export function useLanguage(): Lang {
     () => current,
     () => current,
   );
+}
+
+/** The family's home language from its saved details, if Potli speaks it (a newer Potli may know more). */
+export function homeOf(profile: {language?: string} | null | undefined): Lang | null {
+  return profile?.language && isLang(profile.language) ? profile.language : null;
 }

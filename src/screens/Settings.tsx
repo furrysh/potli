@@ -25,7 +25,7 @@ import {passkeysAvailable} from '../crypto/passkey';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {APP_VERSION} from '../app/version';
 import {CheckForUpdates} from '../components/AppUpdate';
-import {dateLocale, t} from '../i18n';
+import {dateLocale, homeOf, switchLanguages, t, useLanguage} from '../i18n';
 import {LanguagePicker} from '../components/LanguagePicker';
 import {FamiliesOnThisPhone} from '../components/FamilySwitch';
 import {hasSeveralFamilies} from '../vault/families';
@@ -40,6 +40,8 @@ export function Settings() {
   const binCount = items.filter(i => i.inBin).length;
   const examples = items.filter(i => i.id.startsWith('example-') && !i.inBin);
   const phones = devices.length;
+  // The family's home language and English (Kshitij, 14 Dec); changed in Family and phones.
+  const langs = switchLanguages(homeOf(profile), useLanguage());
 
   const addExamples = async () => {
     setAddingExamples(true);
@@ -58,7 +60,14 @@ export function Settings() {
       <Card padding={4}>
         <VStack gap={3}>
           <Heading level={2}>{t('Language')}</Heading>
-          <LanguagePicker />
+          {langs.length > 1 ? (
+            <LanguagePicker langs={langs} />
+          ) : (
+            <>
+              <Text color="secondary">{t('Potli is in English. Your family can add its own language in Family and phones.')}</Text>
+              <Button label={t('Choose the family’s language')} size="lg" width="100%" onClick={() => nav.go({name: 'family'})} />
+            </>
+          )}
         </VStack>
       </Card>
 

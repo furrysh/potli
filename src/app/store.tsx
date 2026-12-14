@@ -5,7 +5,7 @@ import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {RecoveryInfo, Session} from '../vault/vault';
 import {clearFamily, setFamily} from './family';
-import {t} from '../i18n';
+import {homeOf, language, setFamilyLanguage, t} from '../i18n';
 
 /**
  * The unlocked family data, decrypted in memory only. Every change is locked
@@ -70,7 +70,10 @@ export function StoreProvider({session, children}: {session: Session; children: 
 
   useEffect(() => {
     void reload();
-    return clearFamily;
+    return () => {
+      clearFamily();
+      setFamilyLanguage(null);
+    };
   }, [reload]);
 
   const saveItem = useCallback(
@@ -144,6 +147,15 @@ export function StoreProvider({session, children}: {session: Session; children: 
     },
     [session, note],
   );
+
+  // The family's home language, from the family file (Kshitij, 14 Dec). Families made before
+  // 0.3.9 have none: the first phone that opens in a language other than English sets it, so
+  // nothing changes for anyone. A phone that has not yet received the family's name waits.
+  useEffect(() => {
+    if (!isLoaded) return;
+    setFamilyLanguage(homeOf(profile));
+    if (profile && !profile.language && language() !== 'en') void saveProfile({...profile, language: language()});
+  }, [isLoaded, profile, saveProfile]);
 
   const value = useMemo<Store>(
     () => ({
