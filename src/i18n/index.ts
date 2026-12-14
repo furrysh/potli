@@ -2,6 +2,13 @@ import {useSyncExternalStore} from 'react';
 import {hi} from './hi';
 import {mr} from './mr';
 import {bn} from './bn';
+import {ta} from './ta';
+import {te} from './te';
+import {kn} from './kn';
+import {ml} from './ml';
+import {gu} from './gu';
+import {pa} from './pa';
+import {or} from './or';
 
 /**
  * Potli's languages (plan item 3). Every word on a screen goes through `t()`, written
@@ -11,7 +18,7 @@ import {bn} from './bn';
  *
  * Saved entries stay as they were typed. Only Potli's own words change.
  */
-export type Lang = 'en' | 'hi' | 'mr' | 'bn';
+export type Lang = 'en' | 'hi' | 'mr' | 'bn' | 'ta' | 'te' | 'kn' | 'ml' | 'gu' | 'pa' | 'or';
 export type Catalogue = Record<string, string>;
 
 export const LANGS: Array<{code: Lang; name: string; english: string}> = [
@@ -19,11 +26,20 @@ export const LANGS: Array<{code: Lang; name: string; english: string}> = [
   {code: 'hi', name: 'हिन्दी', english: 'Hindi'},
   {code: 'mr', name: 'मराठी', english: 'Marathi'},
   {code: 'bn', name: 'বাংলা', english: 'Bengali'},
+  {code: 'ta', name: 'தமிழ்', english: 'Tamil'},
+  {code: 'te', name: 'తెలుగు', english: 'Telugu'},
+  {code: 'kn', name: 'ಕನ್ನಡ', english: 'Kannada'},
+  {code: 'ml', name: 'മലയാളം', english: 'Malayalam'},
+  {code: 'gu', name: 'ગુજરાતી', english: 'Gujarati'},
+  {code: 'pa', name: 'ਪੰਜਾਬੀ', english: 'Punjabi'},
+  {code: 'or', name: 'ଓଡ଼ିଆ', english: 'Odia'},
 ];
 
-const CATALOGUES: Record<Lang, Catalogue> = {en: {}, hi, mr, bn};
+const CATALOGUES: Record<Lang, Catalogue> = {en: {}, hi, mr, bn, ta, te, kn, ml, gu, pa, or};
 /** For speech (the scanner's spoken directions) and the page's lang attribute. */
-export const SPEECH: Record<Lang, string> = {en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN'};
+export const SPEECH: Record<Lang, string> = {
+  en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', gu: 'gu-IN', pa: 'pa-IN', or: 'or-IN',
+};
 
 /** Dates and times written the way the chosen language writes them. */
 export function dateLocale(): string {
@@ -33,7 +49,7 @@ export function dateLocale(): string {
 /** Kept on this phone (not in the locker), so the lock screen is in the right language too. */
 const KEY = 'potli-lang';
 
-function isLang(x: unknown): x is Lang {
+export function isLang(x: unknown): x is Lang {
   return typeof x === 'string' && x in CATALOGUES;
 }
 
@@ -65,6 +81,37 @@ showLang();
 
 export function language(): Lang {
   return current;
+}
+
+/**
+ * The open family's home language (Kshitij, 14 Dec: a family needs its own language and
+ * English for official papers). It is kept with the family's name in the family file in
+ * Google Drive, so every family phone gets it. Set by the store while Potli is unlocked;
+ * null until the family has one.
+ */
+let home: Lang | null = null;
+
+export function familyLanguage(): Lang | null {
+  return home;
+}
+
+/**
+ * Called by the store with the family's home language. A phone showing a language that is
+ * neither the family's nor English (the family changed it) moves to the family's.
+ */
+export function setFamilyLanguage(lang: Lang | null): void {
+  home = lang;
+  if (lang && current !== lang && current !== 'en') setLanguage(lang);
+  else for (const l of listeners) l();
+}
+
+/**
+ * The languages in the day-to-day switch: the family's home language and English. Before
+ * the family has one, this phone's own language and English, so nothing changes for anyone.
+ */
+export function switchLanguages(familyHome: Lang | null = home, shown: Lang = current): Lang[] {
+  const own = familyHome ?? shown;
+  return own === 'en' ? ['en'] : [own, 'en'];
 }
 
 /** Did this phone already choose a language (so setup need not ask)? */
@@ -103,4 +150,9 @@ export function useLanguage(): Lang {
     () => current,
     () => current,
   );
+}
+
+/** The family's home language from its saved details, if Potli speaks it (a newer Potli may know more). */
+export function homeOf(profile: {language?: string} | null | undefined): Lang | null {
+  return profile?.language && isLang(profile.language) ? profile.language : null;
 }

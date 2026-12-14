@@ -83,7 +83,9 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 
 - Type scale, ratio 1.125 from an 18 px floor: body 18, large 20, h3 20, h2 22, h1 26, display 32.
   Fonts: Outfit (headings), Instrument Sans (text), Spline Sans Mono (codes and PINs), and the logo's Mukta (Hindi,
-  Marathi) and Hind Siliguri (Bengali) for those scripts' letters, all self-hosted.
+  Marathi) and Hind Siliguri (Bengali) for those scripts' letters; Mukta Malar (Tamil), Hind Guntur (Telugu),
+  Noto Sans Kannada, Noto Sans Malayalam, Mukta Vaani (Gujarati), Mukta Mahee (Punjabi) and Noto Sans Oriya (Odia)
+  for the other home languages, all self-hosted.
 - Spacing comes from Astryx steps: page margin `padding={5}` (20 px), card `padding={4}`, section gap 4, inside gap 2–3.
 - Shapes: buttons are pills, cards 20 px, fields 14 px, chips 16 px.
 

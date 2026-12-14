@@ -92,8 +92,8 @@ export const potliTheme = {
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
     "--_astryx-motion-tempo": "0.75",
-    "--font-family-body": "\"Instrument Sans\", \"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
-    "--font-family-heading": "Outfit, \"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--font-family-body": "\"Instrument Sans\", \"Mukta\", \"Hind Siliguri\", \"Mukta Malar\", \"Hind Guntur\", \"Noto Sans Kannada\", \"Noto Sans Malayalam\", \"Mukta Vaani\", \"Mukta Mahee\", \"Noto Sans Oriya\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "--font-family-heading": "Outfit, \"Mukta\", \"Hind Siliguri\", \"Mukta Malar\", \"Hind Guntur\", \"Noto Sans Kannada\", \"Noto Sans Malayalam\", \"Mukta Vaani\", \"Mukta Mahee\", \"Noto Sans Oriya\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
     "--font-family-code": "\"Spline Sans Mono\", ui-monospace, Menlo, monospace",
     "--color-syntax-keyword": "light-dark(#6b187c, #efa8ff)",
     "--color-syntax-string": "light-dark(#0b5615, #a4d6a3)",
@@ -978,11 +978,11 @@ export const potliTheme = {
       },
       "body": {
         "family": "Instrument Sans",
-        "fallbacks": "\"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        "fallbacks": "\"Mukta\", \"Hind Siliguri\", \"Mukta Malar\", \"Hind Guntur\", \"Noto Sans Kannada\", \"Noto Sans Malayalam\", \"Mukta Vaani\", \"Mukta Mahee\", \"Noto Sans Oriya\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
       },
       "heading": {
         "family": "Outfit",
-        "fallbacks": "\"Mukta\", \"Hind Siliguri\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+        "fallbacks": "\"Mukta\", \"Hind Siliguri\", \"Mukta Malar\", \"Hind Guntur\", \"Noto Sans Kannada\", \"Noto Sans Malayalam\", \"Mukta Vaani\", \"Mukta Mahee\", \"Noto Sans Oriya\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
         "weights": {
           "1": "bold",
           "2": "semibold"

@@ -35,8 +35,8 @@ import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
-import {t} from '../i18n';
-import {LanguagePicker} from '../components/LanguagePicker';
+import {language, t} from '../i18n';
+import {PhoneLanguageChooser} from '../components/LanguagePicker';
 import {familyLabel, otherFamilies} from '../components/FamilySwitch';
 import {Recover} from './Recover';
 
@@ -237,7 +237,7 @@ export function Setup() {
     if (passwordProblem(pw)) return;
     setBusy(true);
     try {
-      await v.createFamily({name, relation, deviceName: phone.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto}});
+      await v.createFamily({name, relation, deviceName: phone.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto, ...(language() !== 'en' ? {language: language()} : {})}});
       setPw('');
       setStep('fingerprint');
     } catch {
@@ -286,7 +286,7 @@ export function Setup() {
             {t('Your family\'s PINs, passwords and important papers, locked on this phone. Works without internet.')}
           </Text>
         </VStack>
-        <LanguagePicker />
+        <PhoneLanguageChooser />
         {needsInstall && (
           <Card padding={4} width="100%">
             <InstallSteps level={2} />

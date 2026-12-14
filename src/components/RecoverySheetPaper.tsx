@@ -7,15 +7,15 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {QrCode} from './QrCode';
 import {groupCode, recoveryQrText} from '../crypto/recovery';
 import {folderName} from '../google/drive';
-import {dateLocale, language, t, type Lang} from '../i18n';
+import {dateLocale, switchLanguages, t, type Lang} from '../i18n';
 
 /**
  * The Family Recovery Sheet as it is printed (architecture plan): the code in
  * letters and as a QR code, where to keep the paper, and the steps for the person
- * who takes over, in the family's language and in English.
+ * who takes over, in the family's home language and in English.
  */
-export function RecoverySheetPaper({code, family, madeAt}: {code: string; family: string; madeAt: Date}) {
-  const langs: Lang[] = language() === 'en' ? ['en'] : [language(), 'en'];
+export function RecoverySheetPaper({code, family, madeAt, home}: {code: string; family: string; madeAt: Date; /** The family's home language (Kshitij, 14 Dec), whatever this phone shows. */ home: Lang | null}) {
+  const langs = switchLanguages(home);
   const folder = folderName(family);
   const site = location.host;
   return (

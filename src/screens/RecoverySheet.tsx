@@ -16,7 +16,7 @@ import {useNav} from '../app/nav';
 import {usePaper} from '../app/paper';
 import {useHoldOpen} from '../app/lock';
 import {newRecoveryCode, recoveryPublicKey} from '../crypto/recovery';
-import {dateLocale, t} from '../i18n';
+import {dateLocale, t, homeOf} from '../i18n';
 
 /** How long Potli stays open while the code is on screen. */
 const HOLD_MS = 15 * 60_000;
@@ -114,7 +114,7 @@ export function RecoverySheet() {
           )}
         </>
       )}
-      {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} />}
+      {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} />}
       {!paper.isPaper && (
         <Card padding={4}>
           <VStack gap={3}>

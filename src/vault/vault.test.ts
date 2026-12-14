@@ -48,6 +48,16 @@ describe('Vault', () => {
     expect(everything).not.toContain('Sharma');
   });
 
+  it('keeps the family’s home language with its name, and only a short code', async () => {
+    const s = await newFamily();
+    await s.saveProfile({name: 'Sharma family', language: 'mr'});
+    expect((await s.load()).profile).toEqual({name: 'Sharma family', language: 'mr'});
+    await s.saveProfile({name: 'Sharma family', language: 'not a language'});
+    expect((await s.load()).profile).toEqual({name: 'Sharma family'});
+    await s.saveProfile({name: '', language: 'ta'});
+    expect((await s.load()).profile).toEqual({name: '', language: 'ta'});
+  });
+
   it('keeps the recovery sheet’s lock, and refuses anything that is not one', async () => {
     const s = await newFamily();
     expect((await s.load()).recovery).toBeNull();

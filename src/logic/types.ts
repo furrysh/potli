@@ -85,6 +85,11 @@ export interface FamilyProfile {
   name: string;
   /** A small JPEG as a data: URL (about 320 px square), or none. */
   photo?: string;
+  /**
+   * The family's home language (a code such as 'hi'), shown beside English on every family
+   * phone. 'en' means English only. None for families made before 0.3.9 until one is chosen.
+   */
+  language?: string;
 }
 
 /** Keeps only a sane name and a small JPEG/WebP data URL, whatever arrived. */
@@ -93,7 +98,9 @@ export function cleanProfile(p: unknown): FamilyProfile | null {
   const o = p as Record<string, unknown>;
   const name = typeof o.name === 'string' ? o.name.trim().slice(0, 40) : '';
   const photo = typeof o.photo === 'string' && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(o.photo) && o.photo.length <= 200_000 ? o.photo : undefined;
-  return name || photo ? {name, ...(photo ? {photo} : {})} : null;
+  // A short language code only; the screens use it only if Potli speaks that language.
+  const language = typeof o.language === 'string' && /^[a-z]{2,3}$/.test(o.language) ? o.language : undefined;
+  return name || photo || language ? {name, ...(photo ? {photo} : {}), ...(language ? {language} : {})} : null;
 }
 
 export interface Member {

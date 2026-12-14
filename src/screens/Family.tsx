@@ -25,7 +25,8 @@ import {memberName} from '../app/family';
 import type {DriveAccess} from '../google/drive';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {Member} from '../logic/types';
-import {dateLocale, t} from '../i18n';
+import {dateLocale, homeOf, LANGS, setLanguage, t, type Lang} from '../i18n';
+import {LanguageChooser} from '../components/LanguagePicker';
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -137,6 +138,10 @@ export function Family() {
     <Screen title={t('Family and phones')} loadingKey="family">
       <Card padding={4}>
         <FamilyNameAndPhoto />
+      </Card>
+
+      <Card padding={4}>
+        <FamilyLanguage />
       </Card>
 
       {logProblem === null ? (
@@ -279,7 +284,7 @@ function FamilyNameAndPhoto() {
   const [name, setName] = useState(profile?.name ?? '');
   const [saved, setSaved] = useState<string | null>(null);
   const changed = name.trim() !== (profile?.name ?? '');
-  const setPhoto = (photo: string | undefined) => void saveProfile({name: profile?.name ?? '', photo}).then(ok => setSaved(ok ? (photo ? t('New family photo saved.') : t('Family photo removed.')) : null));
+  const setPhoto = (photo: string | undefined) => void saveProfile({...profile, name: profile?.name ?? '', photo}).then(ok => setSaved(ok ? (photo ? t('New family photo saved.') : t('Family photo removed.')) : null));
   return (
     <VStack gap={3}>
       <FamilyPhotoInput name={profile?.name || name} photo={profile?.photo} onChange={setPhoto} />
@@ -290,10 +295,35 @@ function FamilyNameAndPhoto() {
           variant="primary"
           size="lg"
           width="100%"
-          onClick={() => void saveProfile({name, photo: profile?.photo}).then(ok => { setSaved(ok ? t('Family name saved.') : null); if (ok) void sync.renameFolder(name); })}
+          onClick={() => void saveProfile({...profile, name}).then(ok => { setSaved(ok ? t('Family name saved.') : null); if (ok) void sync.renameFolder(name); })}
         />
       )}
       {saved && <Banner status="success" title={t('{saved} Other family phones get it at their next update.', {saved})} />}
+    </VStack>
+  );
+}
+
+/**
+ * The family's home language (Kshitij, 14 Dec): every family phone shows it and English, and
+ * the recovery sheet prints its steps in both. Kept in the family file, like the family name,
+ * and any family member may change it.
+ */
+function FamilyLanguage() {
+  const {profile, saveProfile} = useStore();
+  const home = homeOf(profile) ?? 'en';
+  const [saved, setSaved] = useState(false);
+  const choose = (lang: Lang) =>
+    void saveProfile({...profile, name: profile?.name ?? '', language: lang}).then(ok => {
+      setSaved(ok);
+      if (ok && lang !== 'en') setLanguage(lang);
+    });
+  const name = LANGS.find(l => l.code === home)?.name ?? '';
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>{t('Family’s language')}</Heading>
+      <Text color="secondary">{home === 'en' ? t('Potli shows English only. Choose your family’s own language to show it beside English on every family phone.') : t('Every family phone can show {name} or English. The recovery sheet prints its steps in both.', {name})}</Text>
+      <LanguageChooser value={home} onChange={choose} sheetTitle={t('Family’s language')} buttonLabel={home === 'en' ? t('Choose the family’s language') : t('Change from {name}', {name})} english={t('English only')} />
+      {saved && <Banner status="success" title={t('{saved} Other family phones get it at their next update.', {saved: t('Family’s language saved.')})} />}
     </VStack>
   );
 }

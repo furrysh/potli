@@ -860,4 +860,12 @@ export const hi: Catalogue = {
   "Where the original is": "मूल कहाँ रखा है",
   "Windows computer": "Windows कंप्यूटर",
   "computer": "कंप्यूटर",
+  "Potli is in English. Your family can add its own language in Family and phones.": "Potli अंग्रेज़ी में है। आपका परिवार “परिवार और फ़ोन” में अपनी भाषा जोड़ सकता है।",
+  "Choose the family’s language": "परिवार की भाषा चुनें",
+  "Family’s language": "परिवार की भाषा",
+  "Potli shows English only. Choose your family’s own language to show it beside English on every family phone.": "Potli अभी केवल अंग्रेज़ी में है। अपने परिवार की भाषा चुनें, ताकि हर फ़ोन पर वह अंग्रेज़ी के साथ दिखे।",
+  "Every family phone can show {name} or English. The recovery sheet prints its steps in both.": "परिवार का हर फ़ोन {name} या अंग्रेज़ी में दिख सकता है। रिकवरी शीट पर तरीका दोनों भाषाओं में छपता है।",
+  "Change from {name}": "{name} की जगह दूसरी भाषा चुनें",
+  "English only": "केवल अंग्रेज़ी",
+  "Family’s language saved.": "परिवार की भाषा सेव हो गई।",
 };
