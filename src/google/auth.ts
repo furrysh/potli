@@ -19,6 +19,7 @@ export type GooglePurpose =
   | {kind: 'doc'; itemId: string}
   | {kind: 'share'; email: string}
   | {kind: 'addPhone'}
+  | {kind: 'recovery'}
   | {kind: 'join'; code: string; name: string; deviceName: string};
 
 export type GoogleResult = GoogleAccess | {failed: Extract<GoogleReply, {ok: false}>['reason']};
@@ -85,7 +86,7 @@ const WOKE = 'potli-google-woke';
  */
 export async function wakeGoogle(gapMs = 5 * 60_000): Promise<boolean> {
   try {
-    if (!googleAccount() || arrival || sessionStorage.getItem(PENDING_KEY) || location.hash.includes('join=')) return false;
+    if (!googleAccount() || arrival || sessionStorage.getItem(PENDING_KEY) || location.hash.includes('join=') || location.hash.includes('recover=')) return false;
     if (Date.now() - Number(sessionStorage.getItem(WOKE) ?? 0) < gapMs) return false;
     if (!navigator.onLine) return false;
     // Only leave the app when Google can be reached right now.

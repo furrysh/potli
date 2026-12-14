@@ -9,7 +9,7 @@ import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
 import {lockDoc, unlockDoc} from '../docs/lock';
 import type {DocRef} from '../logic/types';
 import type {PackedRemote, Remote} from '../sync/remote';
-import {heirPartIsStale, heirSnapshot, makeHeirPart} from '../sync/heir';
+import {heirLinkCopy, heirPartIsStale, heirSnapshot, makeHeirPart} from '../sync/heir';
 import {wipe} from '../crypto/sodium';
 import {moveToOneFile} from '../sync/move';
 import {numberBackup, readBackupDay} from '../sync/backupNo';
@@ -33,6 +33,17 @@ const MIRROR_KEY = 'mirrorKept';
 let prunedAt = 0;
 /** How often each phone notes in the family file that it is still in touch. */
 const SEEN_EVERY_MS = 12 * 60 * 60_000;
+/**
+ * The recovery sheet's link copy that this phone's Google account made (only that
+ * account can write it): its Drive id, when it was made or reused for a sheet, and
+ * a mark of what was last written there.
+ */
+const RECOVERY_FILE_KEY = 'recoveryFile';
+interface RecoveryFileKept {
+  file: string;
+  at: number;
+  mark?: string;
+}
 /** Old files are looked for at most once an hour (one Drive listing). */
 let tidiedAt = 0;
 
@@ -53,18 +64,36 @@ async function otherFamiliesFiles(): Promise<string[]> {
 
 /**
  * Keeps the heir's copy for the Family Recovery Sheet up to date in the family file
- * (sync/heir.ts): written again only when the sheet or the register changed.
+ * (sync/heir.ts): written again only when the sheet or the register changed. The
+ * phone whose Google account made the sheet's link copy keeps that up to date too,
+ * and moves it to the Drive bin once a newer sheet has its own.
  */
-async function keepHeirCopy(session: Session, file: PackedRemote): Promise<void> {
+async function keepHeirCopy(session: Session, vault: Vault, drive: Drive, file: PackedRemote): Promise<void> {
   const r = await session.load();
   if (!r.recovery) return;
   const snapshot = heirSnapshot({family: r.profile?.name ?? '', members: r.members, items: r.items});
-  const key = session.heirKey();
+  const key = session.heirKey(r.recovery.publicKey);
   try {
     if (heirPartIsStale(await file.read('heir'), snapshot, key, r.recovery.publicKey)) await file.write('heir', makeHeirPart(snapshot, key, r.recovery.publicKey));
   } finally {
     wipe(key);
   }
+  const kept = (await vault.setting<RecoveryFileKept>(RECOVERY_FILE_KEY)) ?? null;
+  if (!kept) return;
+  if (r.recovery.file !== kept.file) {
+    // A newer sheet (made on another phone, or without a link) replaced the one this copy was for.
+    if (Date.parse(r.recovery.madeAt) > kept.at) {
+      await drive.trash(kept.file).catch(() => undefined);
+      await vault.saveSetting(RECOVERY_FILE_KEY, null);
+    }
+    return;
+  }
+  const heir = await file.read('heir');
+  if (!heir) return;
+  const link = heirLinkCopy(heir, await file.read('docs'), snapshot.items.flatMap(i => (i.docs ?? []).map(d => d.id)));
+  if (link.mark === kept.mark) return;
+  await drive.update(kept.file, link.text);
+  await vault.saveSetting(RECOVERY_FILE_KEY, {...kept, mark: link.mark} satisfies RecoveryFileKept);
 }
 
 function readSeen(text: string | null): Record<string, string> {
@@ -222,6 +251,12 @@ interface SyncApi {
   keepBackup(): Promise<'ok' | 'same-account' | 'failed'>;
   /** Makes the second backup the family copy (when the first is lost). May go to Google to pick it. */
   switchToBackup(): Promise<boolean>;
+  /**
+   * The Drive file for a new recovery sheet's link: this phone's own from before, or
+   * a new one, open to anyone with its id. Null when Google refused (some work and
+   * school accounts do not allow links); the sheet then works the older way.
+   */
+  recoveryFile(): Promise<string | null>;
 }
 
 const Ctx = createContext<SyncApi | null>(null);
@@ -339,7 +374,9 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         const allSeen = [...session.devices.keys()].every(id => map[id]);
         const k = keptRef.current;
         const all = await drive.ownPotliFiles();
-        const {inFolder, elsewhere} = leftovers(all, f, allSeen, [...(k ? [k.file, k.folder] : []), ...(await otherFamiliesFiles())]);
+        // The recovery sheet's link copy stays, wherever it is (a phone of the same account may have made it).
+        const linkCopies = [(await session.load()).recovery?.file ?? '', (await vault.setting<RecoveryFileKept>(RECOVERY_FILE_KEY))?.file ?? ''].filter(Boolean);
+        const {inFolder, elsewhere} = leftovers(all, f, allSeen, [...(k ? [k.file, k.folder] : []), ...linkCopies, ...(await otherFamiliesFiles())]);
         for (const x of [...inFolder, ...quietSince(elsewhere, all, Date.now())]) await drive.trash(x.id).catch(() => undefined);
         if (inFolder.length && (f.files || f.docs?.length)) {
           const tidy: DriveFiles = {folder: f.folder, main: f.main};
@@ -482,7 +519,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
                 setBackupNo(n.label);
                 void vault.saveSetting(BACKUP_NO_KEY, n.label);
               }
-              await keepHeirCopy(session, file).catch(() => undefined);
+              await keepHeirCopy(session, vault, drive, file).catch(() => undefined);
               await noteSeen(drive, f, at).catch(() => undefined);
               await keepMirror(drive, f).catch(() => undefined);
             }
@@ -651,7 +688,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const [backFrom, setBackFrom] = useState<GooglePurpose['kind'] | null>(null);
   useEffect(() => {
     if (!loaded) return;
-    const a = takeArrival('connect', 'sync', 'wake', 'share', 'addPhone', 'access', 'docs', 'doc');
+    const a = takeArrival('connect', 'sync', 'wake', 'share', 'addPhone', 'recovery', 'access', 'docs', 'doc');
     if (!a) return;
     // The quiet renewal on opening shows nothing if Google wanted to ask something.
     if ('failed' in a.result && a.purpose.kind === 'wake') return;
@@ -756,6 +793,33 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     }
   }, [files, session, vault, myName, shareMirror]);
 
+  const recoveryFile = useCallback(async (): Promise<string | null> => {
+    const token = await driveToken(false);
+    if (!token || !files?.main) return null;
+    const drive = new Drive(token);
+    const kept = (await vault.setting<RecoveryFileKept>(RECOVERY_FILE_KEY)) ?? null;
+    try {
+      if (kept && (await drive.isLive(kept.file))) {
+        await drive.shareWithAnyone(kept.file);
+        await vault.saveSetting(RECOVERY_FILE_KEY, {file: kept.file, at: Date.now()} satisfies RecoveryFileKept);
+        return kept.file;
+      }
+    } catch {
+      return null;
+    }
+    let file = '';
+    try {
+      // In the family folder on the phone that made it; joined phones cannot add files there.
+      file = await drive.createFile('potli-recovery', files.folder, '');
+      await drive.shareWithAnyone(file);
+      await vault.saveSetting(RECOVERY_FILE_KEY, {file, at: Date.now()} satisfies RecoveryFileKept);
+      return file;
+    } catch {
+      if (file) await drive.trash(file).catch(() => undefined);
+      return null;
+    }
+  }, [files, vault]);
+
   const switchToBackup = useCallback(async () => {
     if (!files || !backup) return false;
     if (kept && kept.file === backup.file) {
@@ -775,7 +839,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [files, backup, kept, vault, saveFiles]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, recoveryFile, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

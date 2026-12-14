@@ -39,6 +39,35 @@ describe('Drive', () => {
   });
 });
 
+describe('the recovery sheet’s link copy', () => {
+  it('is made where asked (or in My Drive), and opened to anyone with the link, not findable', async () => {
+    const {f, calls} = fakeFetch();
+    const drive = new Drive('TOKEN', f);
+    await drive.createFile('potli-recovery', '', '');
+    expect(calls[0].body).not.toContain('parents');
+    await drive.createFile('potli-recovery', 'FOLDER', '');
+    expect(calls[1].body).toContain('"parents":["FOLDER"]');
+    await drive.shareWithAnyone('f1');
+    const share = calls[2];
+    expect(share.url).toContain('/files/f1/permissions');
+    expect(JSON.parse(share.body)).toEqual({role: 'reader', type: 'anyone', allowFileDiscovery: false});
+  });
+
+  it('downloads with no sign-in, sending only the site so the key works', async () => {
+    const seen: Array<{url: string; init: RequestInit}> = [];
+    const f = (async (url: string, init: RequestInit) => {
+      seen.push({url, init});
+      return url.includes('/GONE') ? new Response('', {status: 404}) : new Response('locked');
+    }) as unknown as typeof fetch;
+    expect(await Drive.readPublic('F1', 'KEY', f)).toBe('locked');
+    expect(await Drive.readPublic('GONE', 'KEY', f)).toBeNull();
+    expect(seen[0].url).toBe('https://www.googleapis.com/drive/v3/files/F1?alt=media&key=KEY');
+    expect(seen[0].init.headers).toBeUndefined();
+    expect(seen[0].init.referrerPolicy).toBe('strict-origin');
+    expect(seen[0].init.credentials).toBe('omit');
+  });
+});
+
 describe('who can open the family copy', () => {
   const ids = {folder: 'FOLDER', files: {family: 'F1', inbox: 'F2'}} as unknown as import('./drive').DriveFiles;
   const perms: Record<string, Array<Record<string, string>>> = {

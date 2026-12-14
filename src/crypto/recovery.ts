@@ -57,10 +57,34 @@ export function groupCode(code: string): string {
 }
 
 /**
+ * A sheet's QR code can be a link (Kshitij, 14 Dec): any phone camera opens it, and
+ * Potli downloads the family's locked copy from Google Drive and opens it with the
+ * code, with no Google account and no file to find. The code sits after the # so it
+ * is never sent to any website; the file id beside it opens nothing by itself.
+ */
+const LINK_MARK = '#recover=';
+const FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
+
+/** What a sheet's QR code or link holds: the code, and the copy's Drive file when there is a link. */
+export function readRecoveryQr(input: string): {code: string; file?: string} | null {
+  const text = input.trim();
+  const at = text.indexOf(LINK_MARK);
+  if (at >= 0) {
+    const [code, file] = text.slice(at + LINK_MARK.length).split('.');
+    const clean = cleanRecoveryCode(code ?? '');
+    if (!clean) return null;
+    return file && FILE_ID.test(file) ? {code: clean, file} : {code: clean};
+  }
+  const clean = cleanRecoveryCode(text);
+  return clean ? {code: clean} : null;
+}
+
+/**
  * A typed or scanned code, cleaned: spaces and dashes go, small letters count, and
  * O, I and L are read as 0, 1 and 1. Null if it is not 32 of the right characters.
  */
 export function cleanRecoveryCode(input: string): string | null {
+  if (input.includes(LINK_MARK)) return readRecoveryQr(input)?.code ?? null;
   const s = input.trim().startsWith(QR_PREFIX) ? input.trim().slice(QR_PREFIX.length) : input;
   const code = s
     .toUpperCase()
@@ -70,13 +94,15 @@ export function cleanRecoveryCode(input: string): string | null {
   return decode(code) ? code : null;
 }
 
-export function recoveryQrText(code: string): string {
-  return QR_PREFIX + code;
+/** The QR code's text: a link to this Potli (`site`) when the family's copy has one, else the code alone. */
+export function recoveryQrText(code: string, link?: {site: string; file: string}): string {
+  return link ? `${link.site}${LINK_MARK}${code}.${link.file}` : QR_PREFIX + code;
 }
 
-/** True for what a scan of the sheet's QR code gives. */
+/** True for what a scan of the sheet's QR code gives (older sheets hold the code alone). */
 export function isRecoveryQr(text: string): boolean {
-  return text.startsWith(QR_PREFIX) && cleanRecoveryCode(text) !== null;
+  const t = text.trim();
+  return (t.startsWith(QR_PREFIX) || t.includes(LINK_MARK)) && readRecoveryQr(t) !== null;
 }
 
 /** The lock and key the code stands for. The same code always gives the same pair. */

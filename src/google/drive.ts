@@ -49,7 +49,7 @@ export class Drive {
   async createFile(name: string, parentId: string, text: string): Promise<string> {
     const boundary = `potli${crypto.getRandomValues(new Uint32Array(2)).join('')}`;
     const body =
-      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name, parents: [parentId], mimeType: 'application/octet-stream'})}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name, ...(parentId ? {parents: [parentId]} : {}), mimeType: 'application/octet-stream'})}\r\n` +
       `--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n${text}\r\n--${boundary}--`;
     const res = await this.call(`${UPLOAD}/files?uploadType=multipart&fields=id`, {method: 'POST', headers: {'Content-Type': `multipart/related; boundary=${boundary}`}, body});
     return ((await res.json()) as {id: string}).id;
@@ -114,6 +114,43 @@ export class Drive {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({role: 'writer', type: 'user', emailAddress: email.trim()}),
     });
+  }
+
+  /**
+   * Lets anyone with the file's id download it, without a Google account: used only
+   * for the recovery sheet's link copy, which is locked so that only the sheet's code
+   * opens it. Not findable in search. Google Workspace accounts may refuse (403).
+   */
+  async shareWithAnyone(fileId: string): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(fileId)}/permissions?fields=id`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({role: 'reader', type: 'anyone', allowFileDiscovery: false}),
+    });
+  }
+
+  /** Is the file still there and not in the bin? */
+  async isLive(fileId: string): Promise<boolean> {
+    try {
+      const res = await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=trashed`);
+      return !((await res.json()) as {trashed?: boolean}).trashed;
+    } catch (e) {
+      if (e instanceof DriveError && (e.status === 404 || e.status === 403)) return false;
+      throw e;
+    }
+  }
+
+  /**
+   * Downloads a file anyone with its id may read, with no Google sign-in: the
+   * recovery sheet's link copy, on the phone of the person who takes over. Google
+   * wants the app's API key, which works only from Potli's own website (it checks
+   * the address the request comes from, so that much is sent). Null if it is gone.
+   */
+  static async readPublic(fileId: string, apiKey: string, fetcher: typeof fetch = (...a) => fetch(...a)): Promise<string | null> {
+    const res = await fetcher(`${API}/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(apiKey)}`, {referrerPolicy: 'strict-origin', cache: 'no-store', credentials: 'omit'});
+    if (res.status === 404) return null;
+    if (!res.ok) throw new DriveError(res.status, `Google Drive answered ${res.status}`);
+    return await res.text();
   }
 
   async permissions(fileId: string): Promise<Permission[]> {
