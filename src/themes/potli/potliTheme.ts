@@ -425,7 +425,7 @@ export const potliTheme = defineTheme({
       base: {borderRadius: '9999px', paddingInline: '4px'},
       selected: {fontWeight: '700', backgroundColor: 'var(--color-accent)', color: 'var(--color-on-accent)'},
     },
-    /* Toast: dark pill; Undo is bold text in the pill's own light colour. */
+    /* Toast: dark pill, Undo a light pill with dark plum text. */
     toast: {
       base: {
         fontSize: '18px',
@@ -435,11 +435,11 @@ export const potliTheme = defineTheme({
         color: 'var(--potli-inverse-on-surface)',
         '--color-text-primary': 'var(--potli-inverse-on-surface)',
         '--color-accent': 'var(--potli-inverse-primary)',
-        '--color-on-accent': 'light-dark(#3E001E, #FFFFFF)',
-        /* Undo is a ghost button in the toast's own light text colour: Astryx paints its own
-           solid action buttons white inside a toast, which hid a white-text Undo, and the
-           toast's inner part switches light-dark() colours to their dark side (UI audit, 14 Dec). */
-        '--color-text-accent': 'currentColor',
+        /* Undo is a solid pill: Astryx paints a toast's action buttons white, and the toast's
+           inner part switches light-dark() colours to their dark side, which made the text white
+           on white. The inner part flips the look, so the pair reads inverted here: dark plum on
+           the white pill in the light look, white on the dark pill in the dark look (UI audit, 14 Dec). */
+        '--color-on-accent': 'light-dark(#FFFFFF, #3E001E)',
       },
     },
     /* The × that empties a box (search on Home): a full 48 px touch area and a bigger cross (UI audit, 14 Dec). */
@@ -451,7 +451,8 @@ export const potliTheme = defineTheme({
     },
     /* Its close button: the toast's own light text colour, with a full 48 px touch area. */
     'toast-close': {
-      base: {color: 'var(--potli-inverse-on-surface)', '--color-text-accent': 'var(--potli-inverse-on-surface)', '--color-icon-primary': 'var(--potli-inverse-on-surface)', '--color-icon-secondary': 'var(--potli-inverse-on-surface)', minWidth: '48px', minHeight: '48px'},
+      /* The toast's inner part flips the look, so the pair is written inverted (as Undo's text above). */
+      base: {color: 'light-dark(#372E31, #FCEDF0)', '--color-text-accent': 'light-dark(#372E31, #FCEDF0)', '--color-icon-primary': 'light-dark(#372E31, #FCEDF0)', '--color-icon-secondary': 'light-dark(#372E31, #FCEDF0)', minWidth: '48px', minHeight: '48px'},
     },
     /* Overlay (only the family photo's pencil): the pencil may sit past the round photo's edge. */
     overlay: {base: {overflow: 'visible', borderRadius: '0'}},

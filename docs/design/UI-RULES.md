@@ -57,7 +57,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE; Erase leaves a signed note so the other phones take this phone off the list (src/sync/leaving.ts), and a phone that joins again replaces its old entry on Allow |
 | Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
 | Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
-| Undo after a delete | `useDeleteWithUndo` (toast with Undo) | Undo in a toast is `Button variant="ghost" size="lg"`: a solid button turns white on white there |
+| Undo after a delete | `useDeleteWithUndo` (toast with Undo) | Undo in a toast is `Button variant="primary" size="lg"`: a light pill with dark plum text (set in the theme's `toast`) |
 | Choices from a sheet | `BottomSheet` with full-width buttons, Cancel last as ghost | See `FamilyPhotoInput.tsx` |
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
 | Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide shown as a `CountdownRing`: round, seconds in the middle, red for the last 5) | Never show a secret without a tap. Ring like authenticator apps (Kshitij, 10 Dec) |

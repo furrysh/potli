@@ -795,8 +795,7 @@ export const potliTheme = {
         "color": "var(--potli-inverse-on-surface)",
         "--color-text-primary": "var(--potli-inverse-on-surface)",
         "--color-accent": "var(--potli-inverse-primary)",
-        "--color-on-accent": "light-dark(#3E001E, #FFFFFF)",
-        "--color-text-accent": "currentColor"
+        "--color-on-accent": "light-dark(#FFFFFF, #3E001E)"
       }
     },
     "input-clear-button": {
@@ -814,10 +813,10 @@ export const potliTheme = {
     },
     "toast-close": {
       "base": {
-        "color": "var(--potli-inverse-on-surface)",
-        "--color-text-accent": "var(--potli-inverse-on-surface)",
-        "--color-icon-primary": "var(--potli-inverse-on-surface)",
-        "--color-icon-secondary": "var(--potli-inverse-on-surface)",
+        "color": "light-dark(#372E31, #FCEDF0)",
+        "--color-text-accent": "light-dark(#372E31, #FCEDF0)",
+        "--color-icon-primary": "light-dark(#372E31, #FCEDF0)",
+        "--color-icon-secondary": "light-dark(#372E31, #FCEDF0)",
         "minWidth": "48px",
         "minHeight": "48px"
       }
