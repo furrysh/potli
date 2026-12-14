@@ -39,7 +39,7 @@ export function RecoverySheet() {
   const {recovery, saveRecovery, profile} = useStore();
   const sync = useSync();
   const nav = useNav();
-  const [code, setCode] = useState<string | null>(null);
+  const [code, setCode] = useState<{code: string; madeAt: Date} | null>(null);
   const [holdUntil, setHoldUntil] = useState<number | null>(null);
   const [isAsking, setAsking] = useState(false);
   const [isSaving, setSaving] = useState(false);
@@ -53,16 +53,17 @@ export function RecoverySheet() {
 
   const make = () => {
     setPrinted(false);
-    setCode(newRecoveryCode());
+    setCode({code: newRecoveryCode(), madeAt: new Date()});
     setHoldUntil(Date.now() + HOLD_MS);
   };
 
   const print = async () => {
     if (!code) return;
     setAsking(false);
-    if (recovery?.publicKey !== recoveryPublicKey(code)) {
+    const lock = recoveryPublicKey(code.code);
+    if (recovery?.publicKey !== lock) {
       setSaving(true);
-      const ok = await saveRecovery(recoveryPublicKey(code));
+      const ok = await saveRecovery(lock);
       setSaving(false);
       if (!ok) return;
       void sync.syncNow(false);
@@ -70,7 +71,7 @@ export function RecoverySheet() {
     paper.print();
   };
 
-  const isSaved = !!code && recovery?.publicKey === recoveryPublicKey(code);
+  const isSaved = !!code && recovery?.publicKey === recoveryPublicKey(code.code);
 
   return (
     <Screen title={t('Family recovery sheet')} isPaper={paper.isPaper}>
@@ -113,7 +114,7 @@ export function RecoverySheet() {
           )}
         </>
       )}
-      {code && <RecoverySheetPaper code={code} family={family} madeAt={new Date()} />}
+      {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} />}
       {!paper.isPaper && (
         <Card padding={4}>
           <VStack gap={3}>

@@ -130,8 +130,10 @@ export function openHeirPart(text: string, code: string): HeirCopy {
 }
 
 export class HeirOpenError extends Error {
-  constructor(readonly problem: HeirOpenProblem) {
+  readonly problem: HeirOpenProblem;
+  constructor(problem: HeirOpenProblem) {
     super(problem);
+    this.problem = problem;
   }
 }
 
