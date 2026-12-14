@@ -24,7 +24,6 @@ export function SetupFrame({
   stepNote,
   children,
   footer,
-  isPaper,
 }: {
   title: string;
   onBack?: () => void;
@@ -33,8 +32,6 @@ export function SetupFrame({
   stepNote?: string;
   children: ReactNode;
   footer?: ReactNode;
-  /** Only while printing: leaves Back, the step bar and the buttons off the paper. */
-  isPaper?: boolean;
 }) {
   return (
     <Layout
@@ -43,7 +40,7 @@ export function SetupFrame({
       header={
         <LayoutHeader padding={5} role="banner">
           <HStack gap={3} vAlign="center">
-            {onBack && !isPaper && (
+            {onBack && (
               <StackItem size="static">
                 <Button label={t('Back')} size="lg" variant="secondary" icon={<Icon icon={ArrowLeftIcon} />} isDisabled={isBackDisabled} onClick={onBack} />
               </StackItem>
@@ -57,7 +54,7 @@ export function SetupFrame({
       content={
         <LayoutContent role="main" padding={5}>
           <VStack gap={6} paddingBlockEnd={10} minHeight="calc(100dvh - 140px)">
-            {step && !isPaper && (
+            {step && (
               <VStack gap={2}>
                 <HStack gap={2} vAlign="center">
                   <StackItem size="fill">
@@ -72,7 +69,7 @@ export function SetupFrame({
             <StackItem size="fill">
               <VStack gap={5}>{children}</VStack>
             </StackItem>
-            {footer && !isPaper && <VStack gap={3}>{footer}</VStack>}
+            {footer && <VStack gap={3}>{footer}</VStack>}
           </VStack>
         </LayoutContent>
       }
