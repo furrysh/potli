@@ -2,6 +2,13 @@ import {useSyncExternalStore} from 'react';
 import {hi} from './hi';
 import {mr} from './mr';
 import {bn} from './bn';
+import {ta} from './ta';
+import {te} from './te';
+import {kn} from './kn';
+import {ml} from './ml';
+import {gu} from './gu';
+import {pa} from './pa';
+import {or} from './or';
 
 /**
  * Potli's languages (plan item 3). Every word on a screen goes through `t()`, written
@@ -11,7 +18,7 @@ import {bn} from './bn';
  *
  * Saved entries stay as they were typed. Only Potli's own words change.
  */
-export type Lang = 'en' | 'hi' | 'mr' | 'bn';
+export type Lang = 'en' | 'hi' | 'mr' | 'bn' | 'ta' | 'te' | 'kn' | 'ml' | 'gu' | 'pa' | 'or';
 export type Catalogue = Record<string, string>;
 
 export const LANGS: Array<{code: Lang; name: string; english: string}> = [
@@ -19,11 +26,20 @@ export const LANGS: Array<{code: Lang; name: string; english: string}> = [
   {code: 'hi', name: 'हिन्दी', english: 'Hindi'},
   {code: 'mr', name: 'मराठी', english: 'Marathi'},
   {code: 'bn', name: 'বাংলা', english: 'Bengali'},
+  {code: 'ta', name: 'தமிழ்', english: 'Tamil'},
+  {code: 'te', name: 'తెలుగు', english: 'Telugu'},
+  {code: 'kn', name: 'ಕನ್ನಡ', english: 'Kannada'},
+  {code: 'ml', name: 'മലയാളം', english: 'Malayalam'},
+  {code: 'gu', name: 'ગુજરાતી', english: 'Gujarati'},
+  {code: 'pa', name: 'ਪੰਜਾਬੀ', english: 'Punjabi'},
+  {code: 'or', name: 'ଓଡ଼ିଆ', english: 'Odia'},
 ];
 
-const CATALOGUES: Record<Lang, Catalogue> = {en: {}, hi, mr, bn};
+const CATALOGUES: Record<Lang, Catalogue> = {en: {}, hi, mr, bn, ta, te, kn, ml, gu, pa, or};
 /** For speech (the scanner's spoken directions) and the page's lang attribute. */
-export const SPEECH: Record<Lang, string> = {en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN'};
+export const SPEECH: Record<Lang, string> = {
+  en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', gu: 'gu-IN', pa: 'pa-IN', or: 'or-IN',
+};
 
 /** Dates and times written the way the chosen language writes them. */
 export function dateLocale(): string {

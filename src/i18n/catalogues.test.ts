@@ -2,6 +2,13 @@ import {describe, expect, test} from 'vitest';
 import {hi} from './hi';
 import {mr} from './mr';
 import {bn} from './bn';
+import {ta} from './ta';
+import {te} from './te';
+import {kn} from './kn';
+import {ml} from './ml';
+import {gu} from './gu';
+import {pa} from './pa';
+import {or} from './or';
 import {examplePhrases, formPhrases, marks, phrasesIn} from './keys';
 import {phoneLanguage, t} from './index';
 
@@ -18,6 +25,13 @@ describe.each([
   ['Hindi', hi],
   ['Marathi', mr],
   ['Bengali', bn],
+  ['Tamil', ta],
+  ['Telugu', te],
+  ['Kannada', kn],
+  ['Malayalam', ml],
+  ['Gujarati', gu],
+  ['Punjabi', pa],
+  ['Odia', or],
 ])('%s', (_, catalogue) => {
   const phrases = allPhrases();
 
@@ -47,6 +61,8 @@ test('puts values in and falls back to English', () => {
 
 test('picks the phone language when Potli speaks it', () => {
   expect(phoneLanguage(['mr-IN', 'en-IN'])).toBe('mr');
-  expect(phoneLanguage(['ta-IN', 'bn-IN'])).toBe('bn');
+  expect(phoneLanguage(['ta-IN', 'bn-IN'])).toBe('ta');
+  expect(phoneLanguage(['as-IN', 'bn-IN'])).toBe('bn');
+  expect(phoneLanguage(['or-IN'])).toBe('or');
   expect(phoneLanguage(['fr-FR'])).toBe('en');
 });

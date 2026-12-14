@@ -12,7 +12,9 @@ import {neutralTheme} from '@astryxdesign/theme-neutral';
  *    No drop shadows and no textures behind text.
  *  - Every button and segmented choice is a full pill; cards 20 px, fields 14 px.
  *  - Fonts: Outfit (headings), Instrument Sans (everything else), Mukta and
- *    Hind Siliguri for Hindi/Marathi and Bengali letters,
+ *    Hind Siliguri for Hindi/Marathi and Bengali letters; Mukta Malar, Hind Guntur,
+ *    Noto Sans Kannada, Noto Sans Malayalam, Mukta Vaani, Mukta Mahee and Noto Sans
+ *    Oriya for Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi and Odia letters,
  *    Spline Sans Mono (PINs and codes).
  *  - Type: Kshitij's rule is no text under 18 px. Stitch's body is 17 px, so the
  *    whole scale is set on a major-second modular scale (x1.125) starting at
@@ -118,9 +120,10 @@ export const potliTheme = defineTheme({
   typography: {
     scale: {base: 18, ratio: 1.125},
     /* Mukta (Devanagari) and Hind Siliguri (Bengali) are the brand fonts of the Potli logo;
-       they draw only the Hindi, Marathi and Bengali letters (UI audit, 14 Dec). */
-    body: {family: 'Instrument Sans', fallbacks: '"Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif'},
-    heading: {family: 'Outfit', fallbacks: '"Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
+       they draw only the Hindi, Marathi and Bengali letters (UI audit, 14 Dec). The fonts
+       after them draw only their own script's letters, for the other home languages. */
+    body: {family: 'Instrument Sans', fallbacks: '"Mukta", "Hind Siliguri", "Mukta Malar", "Hind Guntur", "Noto Sans Kannada", "Noto Sans Malayalam", "Mukta Vaani", "Mukta Mahee", "Noto Sans Oriya", system-ui, -apple-system, "Segoe UI", sans-serif'},
+    heading: {family: 'Outfit', fallbacks: '"Mukta", "Hind Siliguri", "Mukta Malar", "Hind Guntur", "Noto Sans Kannada", "Noto Sans Malayalam", "Mukta Vaani", "Mukta Mahee", "Noto Sans Oriya", system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
   },
   radius: {base: 14, multiplier: 1},
   /* Quick and calm, no overshoot (Stitch). Also times Astryx's springs, such as the screen slide. */

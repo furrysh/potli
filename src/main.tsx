@@ -9,6 +9,8 @@ import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/spline-sans-mono/600.css';
 // Hindi and Marathi (Mukta) and Bengali (Hind Siliguri): Potli's brand fonts for these scripts.
+// The other Indian scripts use Mukta's sisters where there is one (Tamil, Gujarati, Gurmukhi),
+// Hind Guntur for Telugu, and Noto Sans for Kannada, Malayalam and Odia.
 // Only the script's own letters, loaded when a screen shows them.
 import '@fontsource/mukta/devanagari-400.css';
 import '@fontsource/mukta/devanagari-600.css';
@@ -16,6 +18,27 @@ import '@fontsource/mukta/devanagari-700.css';
 import '@fontsource/hind-siliguri/bengali-400.css';
 import '@fontsource/hind-siliguri/bengali-600.css';
 import '@fontsource/hind-siliguri/bengali-700.css';
+import '@fontsource/mukta-malar/tamil-400.css';
+import '@fontsource/mukta-malar/tamil-600.css';
+import '@fontsource/mukta-malar/tamil-700.css';
+import '@fontsource/hind-guntur/telugu-400.css';
+import '@fontsource/hind-guntur/telugu-600.css';
+import '@fontsource/hind-guntur/telugu-700.css';
+import '@fontsource/noto-sans-kannada/kannada-400.css';
+import '@fontsource/noto-sans-kannada/kannada-600.css';
+import '@fontsource/noto-sans-kannada/kannada-700.css';
+import '@fontsource/noto-sans-malayalam/malayalam-400.css';
+import '@fontsource/noto-sans-malayalam/malayalam-600.css';
+import '@fontsource/noto-sans-malayalam/malayalam-700.css';
+import '@fontsource/mukta-vaani/gujarati-400.css';
+import '@fontsource/mukta-vaani/gujarati-600.css';
+import '@fontsource/mukta-vaani/gujarati-700.css';
+import '@fontsource/mukta-mahee/gurmukhi-400.css';
+import '@fontsource/mukta-mahee/gurmukhi-600.css';
+import '@fontsource/mukta-mahee/gurmukhi-700.css';
+import '@fontsource/noto-sans-oriya/oriya-400.css';
+import '@fontsource/noto-sans-oriya/oriya-600.css';
+import '@fontsource/noto-sans-oriya/oriya-700.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
 import {wakeGoogle, PENDING_KEY} from './google/auth';
