@@ -1,90 +1,131 @@
-// Walk every Potli screen and screenshot it. Usage: node tour.cjs <url> <outdir> [dark]
+// Walk every Potli screen and screenshot it. Usage: node tour.cjs <url> <outdir> [light|dark] [en|hi|mr|bn]
 const {chromium} = require('playwright');
-const [url, out, mode] = process.argv.slice(2);
+const fs = require('fs');
+const [url, out, mode = 'light', lang = 'en'] = process.argv.slice(2);
+fs.mkdirSync(out, {recursive: true});
+const cat = {};
+if (lang !== 'en') {
+  const src = fs.readFileSync(require('path').join(__dirname, '../../src/i18n', `${lang}.ts`), 'utf8');
+  for (const m of src.matchAll(/^\s*("(?:[^"\\]|\\.)*"):\s*("(?:[^"\\]|\\.)*"),?\s*$/gm)) cat[JSON.parse(m[1])] = JSON.parse(m[2]);
+}
+const T = s => cat[s] || s;
+const report = {small: {}, contrast: {}, targets: {}, overflow: {}, errors: []};
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, colorScheme: mode === 'dark' ? 'dark' : 'light', bypassCSP: true});
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, colorScheme: mode, bypassCSP: true, locale: 'en-IN'});
+  await ctx.addInitScript(l => { try { if (!localStorage.getItem('potli-lang')) localStorage.setItem('potli-lang', l); } catch {} }, lang);
   const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
+  page.on('pageerror', e => report.errors.push('PAGEERROR ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') report.errors.push(m.text().slice(0, 200)); });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   const {authenticatorId} = await cdp.send('WebAuthn.addVirtualAuthenticator', {options: {protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true}});
-  const axe = require('fs').readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-  const small = {}, contrast = {};
+  const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const add = (o, k, n) => (o[k] ??= []).includes(n) || o[k].push(n);
   const shot = async n => {
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(500);
     await page.screenshot({path: `${out}/${n}.png`, fullPage: true});
     const r = await page.evaluate(() => {
-      const out = [];
+      const small = [], targets = [], overflow = [];
+      const vis = el => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width && b.height && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[aria-hidden=true]'); };
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (w.nextNode()) {
         const t = w.currentNode.textContent.trim(); if (!t) continue;
-        const el = w.currentNode.parentElement; const cs = getComputedStyle(el);
-        const b = el.getBoundingClientRect(); if (!b.width || cs.visibility === 'hidden') continue;
-        if (parseFloat(cs.fontSize) < 18) out.push(`${cs.fontSize} "${t.slice(0, 30)}"`);
+        const el = w.currentNode.parentElement; if (!vis(el)) continue;
+        const cs = getComputedStyle(el);
+        if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath.includes('inset(50%')) continue;
+        if (parseFloat(cs.fontSize) < 18) small.push(`${cs.fontSize} "${t.slice(0, 40)}"`);
+        if (el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && el.clientWidth) overflow.push(`clipped "${t.slice(0, 40)}"`);
       }
-      return [...new Set(out)];
+      for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role=button], [role=switch], [role=radio], [role=tab], [role=checkbox], [role=link]')) {
+        if (!vis(el)) continue;
+        const b = el.getBoundingClientRect();
+        if (el.type === 'hidden') continue;
+        if ((b.width < 48 || b.height < 48) && !(el.tagName === 'INPUT' && ['radio', 'checkbox'].includes(el.type))) {
+          const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('name') || el.tagName).trim().slice(0, 40);
+          targets.push(`${Math.round(b.width)}x${Math.round(b.height)} ${el.tagName.toLowerCase()} "${name}"`);
+        }
+      }
+      if (document.documentElement.scrollWidth > innerWidth + 1) overflow.push(`PAGE scrolls sideways (${document.documentElement.scrollWidth}px)`);
+      return {small: [...new Set(small)], targets: [...new Set(targets)], overflow: [...new Set(overflow)]};
     });
-    for (const x of r) (small[x] ??= []).push(n);
+    for (const k of ['small', 'targets', 'overflow']) for (const x of r[k]) add(report[k], x, n);
     await page.addScriptTag({content: axe}).catch(() => {});
-    const res = await page.evaluate(async () => (await window.axe.run(document, {runOnly: ['color-contrast']})).violations.flatMap(v => v.nodes.map(x => x.target.join(' ') + ' :: ' + x.any.map(a => a.message).join('').slice(0, 120)))).catch(e => ['axe failed ' + e.message]);
-    for (const x of res) (contrast[x] ??= []).push(n);
+    const res = await page.evaluate(async () => (await window.axe.run(document, {runOnly: ['color-contrast']})).violations.flatMap(v => v.nodes.map(x => x.target.join(' ') + ' :: ' + x.any.map(a => a.message).join('').slice(0, 140)))).catch(e => ['axe failed ' + e.message]);
+    for (const x of res) add(report.contrast, x, n);
   };
-  const btn = (name, exact) => page.getByRole('button', {name, exact}).first();
+  const btn = (name, exact) => page.getByRole('button', {name: T(name), exact}).first();
+  const step = async (label, fn) => { try { await fn(); } catch (e) { report.errors.push(`STEP ${label}: ${e.message.split('\n')[0]}`); } };
   await page.goto(url);
-  await page.waitForTimeout(400); await shot('01-splash');
-  await btn('Start a new family Potli').waitFor({timeout: 10000});
+  await page.waitForTimeout(300); await shot('01-splash');
+  await btn('Start a new family Potli').waitFor({timeout: 15000});
   await shot('02-welcome');
+  await step('join', async () => {
+    await btn("Join my family's Potli").click(); await shot('03-join');
+    const stuck = page.getByRole('button', {name: T('Stuck on iPhone?')}).first();
+    if (await stuck.count()) { await stuck.click(); await shot('03b-join-stuck-open'); }
+    await btn('Back').click();
+  });
   await btn('Start a new family Potli').click();
-  await page.getByLabel('Your name').fill('Asha');
-  await page.getByLabel('Family name').fill('Sharma family');
-  await shot('03-about-you');
+  await page.getByLabel(T('Your name')).first().fill('Asha');
+  await page.getByLabel(T('Family name')).first().fill('Sharma family');
+  await shot('04-about-you');
   await btn('Next').click();
-  await page.getByRole('textbox', {name: 'Your password'}).fill('lotus kettle rain mango');
-  await page.getByRole('textbox', {name: 'Type it again'}).fill('lotus kettle rain');
-  await shot('04-password');
-  await page.getByRole('textbox', {name: 'Type it again'}).fill('lotus kettle rain mango');
+  await page.getByLabel(T('Your password')).first().fill('lotus kettle');
+  await shot('05-password-short');
+  await page.getByLabel(T('Your password')).first().fill('lotus kettle rain mango');
   await btn('Next').click();
-  await btn('Turn on fingerprint unlock').waitFor({timeout: 30000});
-  await shot('05-fingerprint');
+  await btn('Turn on fingerprint unlock').waitFor({timeout: 40000});
+  await shot('06-fingerprint');
   await btn('Turn on fingerprint unlock').click();
-  await page.getByText('Settings', {exact: true}).first().waitFor({timeout: 10000});
-  await page.getByText('Settings', {exact: true}).first().click();
-  await btn('Add made-up examples').click();
   await page.waitForTimeout(1500);
+  await shot('09-home-empty');
+  await page.getByText(T('Settings'), {exact: true}).first().click();
+  await step('examples', async () => { await btn('Add made-up examples').click(); await page.waitForTimeout(1500); });
   await shot('20-settings');
-  await btn('Bin').click(); await shot('22-bin'); await btn('Back').click();
-  await btn('About Potli').click(); await shot('23-about'); await btn('Back').click();
+  await step('bin', async () => { await btn('Bin').click(); await shot('22-bin'); await btn('Back').click(); });
+  await step('about', async () => { await btn('About Potli').click(); await shot('23-about'); await btn('Back').click(); });
+  await step('erase', async () => {
+    const e = page.getByRole('button', {name: new RegExp('^' + T('Erase Potli from this phone'))}).first();
+    await e.scrollIntoViewIfNeeded(); await e.click(); await shot('24-erase-dialog'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  });
   await btn('Back').click();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(700);
   await shot('10-home');
-  await page.getByRole('searchbox').fill('sbi'); await shot('11-search');
-  // Kinds live in search now: typing a kind lists it and offers to add one of that kind.
-  await page.getByRole('searchbox').fill('card'); await shot('12-kind-search');
-  await page.getByRole('listitem').filter({hasText: /card/i}).first().click().catch(()=>{});
-  await page.waitForTimeout(500); await shot('13-entry');
-  await page.getByRole('button', {name: /^Show/}).first().click().catch(()=>{}); await shot('14-entry-shown');
-  await btn('Back').click();
-  await page.getByRole('searchbox').fill('bank'); await page.waitForTimeout(500);
-  await page.getByRole('listitem').first().click().catch(()=>{}); await shot('15-entry-bank');
-  await btn('Delete').click().catch(()=>{}); await shot('16-delete-dialog');
-  await btn('Keep it').click().catch(()=>{});
-  await btn('Back').click(); await page.getByRole('searchbox').fill('');
-  await page.getByText('Add something new', {exact: true}).first().click({force: true}); await shot('30-add-type');
-  await page.getByText('Card PIN').first().click(); await shot('31-add-identity');
-  await btn('Back').click();
-  await page.getByText('Family Potli', {exact: true}).first().click(); await shot('40-register'); await btn('Back').click();
-  await page.getByText('Family and phones', {exact: true}).first().click(); await shot('41-family');
-  await btn('Add a phone or laptop').click(); await shot('42-add-phone'); await btn('Back').click(); await btn('Back').click();
-  await cdp.send('WebAuthn.removeVirtualAuthenticator', {authenticatorId});
-  await btn('Lock').click(); await page.waitForTimeout(1200); await shot('50-lock');
-  await btn('Use my password instead').click().catch(()=>{});
-  await page.getByRole('textbox', {name: 'Your password'}).fill('wrong words here').catch(()=>{});
-  await btn('Unlock', true).click().catch(()=>{}); await page.waitForTimeout(2500); await shot('51-lock-wrong');
-  console.log('errors:', errors.slice(0, 10));
-  console.log('SMALL TEXT'); for (const [k, v] of Object.entries(small)) console.log(' ', k, '<-', v.join(','));
-  console.log('CONTRAST'); for (const [k, v] of Object.entries(contrast)) console.log(' ', k, '<-', v.join(','));
+  await step('coming', async () => { const o = page.getByRole('button', {name: T('Open'), exact: true}).first(); if (await o.count()) { await o.click(); await shot('10b-coming-up-open'); await btn('Back').click(); } else report.errors.push('no Coming up banner on Home'); });
+  await step('search', async () => {
+    await page.getByRole('searchbox').fill('sbi'); await shot('11-search');
+    await page.getByRole('searchbox').fill('insurance'); await shot('12-kind-search');
+    await page.getByRole('searchbox').fill('card');
+    await page.getByText(/debit card/i).first().click();
+    await page.waitForTimeout(500); await shot('13-entry');
+    await page.getByRole('button', {name: new RegExp(T('Show'))}).first().click(); await shot('14-entry-shown');
+    await btn('Back').click(); await page.getByRole('searchbox').fill('');
+  });
+  await step('add', async () => {
+    await page.getByText(T('Add something new'), {exact: true}).first().click({force: true}); await shot('30-add-type');
+    await page.getByText(T('Card PIN')).first().click(); await shot('31-add-card');
+    await btn('Back').click(); await btn('Back').click().catch(() => {});
+  });
+  await step('register', async () => {
+    await page.getByText(T('Family Potli'), {exact: true}).first().click(); await shot('40-register');
+    const p = page.getByRole('button', {name: /large-print|बड़े|मोठ|বড়/i}).first();
+    if (await p.count()) { await p.scrollIntoViewIfNeeded(); await shot('40b-register-print-button'); await p.click(); await shot('43-print-list'); await page.emulateMedia({media: 'print'}); await page.screenshot({path: `${out}/43b-print-media.png`, fullPage: true}); await page.emulateMedia({media: 'screen'}); await btn('Back').click(); }
+    else report.errors.push('no print button found on register');
+    await btn('Back').click();
+  });
+  await step('family', async () => {
+    await page.getByText(T('Family and phones'), {exact: true}).first().click(); await shot('41-family');
+    await btn('Add a phone or laptop').click(); await shot('42-add-phone'); await btn('Back').click(); await btn('Back').click();
+  });
+  await step('lock', async () => {
+    await cdp.send('WebAuthn.removeVirtualAuthenticator', {authenticatorId});
+    await btn('Lock').click(); await page.waitForTimeout(1500); await shot('50-lock');
+    await page.getByText(T('Use my password instead')).first().click({timeout: 5000}).catch(() => {}); await page.waitForTimeout(600); await shot('50b-lock-password');
+    await page.getByLabel(T('Your password')).first().fill('wrong words here');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(3000); await shot('51-lock-wrong');
+  });
+  fs.writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
+  console.log(JSON.stringify(report, null, 1));
   await browser.close();
-})().catch(e => { console.error('FAIL', e.message); process.exit(1); });
+})().catch(e => { fs.writeFileSync(`${out}/report.json`, JSON.stringify({...report, fatal: e.message}, null, 1)); console.error('FAIL', e.message, JSON.stringify(report.errors)); process.exit(1); });

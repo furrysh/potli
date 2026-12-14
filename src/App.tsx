@@ -28,6 +28,7 @@ import {PrintList} from './screens/PrintList';
 import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
 import {useLanguage} from './i18n';
+import {AstryxWords} from './app/astryxWords';
 
 /** The open screen, sliding in from the side it came from (components/Motion.tsx). */
 function CurrentScreen() {
@@ -151,7 +152,9 @@ export default function App() {
     <Theme theme={themes[defaultThemeSlug]} mode={look}>
       <LookProvider mode={look} setMode={setLook}>
         <VaultProvider>
-          <Gate isSplash={isSplash} />
+          <AstryxWords>
+            <Gate isSplash={isSplash} />
+          </AstryxWords>
         </VaultProvider>
       </LookProvider>
     </Theme>

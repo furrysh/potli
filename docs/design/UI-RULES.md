@@ -57,7 +57,7 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Erase, Delete, anything that can't be undone | `Button variant="destructive"` (solid red), then confirm with `AlertDialog` | Erase also needs typing ERASE; Erase leaves a signed note so the other phones take this phone off the list (src/sync/leaving.ts), and a phone that joins again replaces its old entry on Allow |
 | Status messages | `Banner status="success|info|warning|error"` | One sentence. Success after saving, error with what to do next |
 | Small state | `Badge` (`success` "This phone", `warning`, `error`, `neutral`) | Counts and short states only |
-| Undo after a delete | `useDeleteWithUndo` (toast with Undo) | |
+| Undo after a delete | `useDeleteWithUndo` (toast with Undo) | Undo in a toast is `Button variant="ghost" size="lg"`: a solid button turns white on white there |
 | Choices from a sheet | `BottomSheet` with full-width buttons, Cancel last as ghost | See `FamilyPhotoInput.tsx` |
 | On/off | `Switch` with a label and a grey line saying what "off" means | |
 | Secrets | `SecretReveal` (hidden by default, Show, 30 s auto-hide shown as a `CountdownRing`: round, seconds in the middle, red for the last 5) | Never show a secret without a tap. Ring like authenticator apps (Kshitij, 10 Dec) |
@@ -72,6 +72,9 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 | Person or family | `Avatar` (filled plum initials) / `FamilyBadge` | |
 | Change a photo | `Overlay` (no scrim, bottom end) holding a primary `IconButton` pencil over a 180 px `Avatar`; the pencil opens the `BottomSheet` | See `FamilyPhotoInput.tsx`. Never a button inside the avatar (nested controls) |
 | Short result of a tap (up to date, saved to Downloads) | `useToast()` | Errors as `type: 'error'` |
+| Language | `LanguagePicker` (each language in its own script); in Settings it sits in its own card under `Heading level={2}` "Language" | Every screen word goes through `t()`; Astryx's own words ("Optional", clear, close) are translated in `src/app/astryxWords.tsx` |
+| A row with a date coming up | The date `Badge` goes under the row's grey line, never at the end: the chevron stays | Long names and Indian languages need the width |
+| A page made for paper (large-print list) | `Screen isPaper` while printing: no Back, look switch, Lock or Print button, light look | See `PrintList.tsx` |
 | New version of Potli | No question: Check for updates installs it at once (button spins, "Updating Potli…"), toast after unlocking | Kshitij, 10 Dec |
 | Scanning a paper | `PaperScanner`: dark full screen, a frame that takes the paper's own shape once seen (upright, sideways, card, long receipt; white corners, green when well placed), paper found by the learned finder (scanic-ml, served by Potli and kept on the phone for offline use), sharpest of 4 frames kept, ONE instruction at a time from `docs/guide.ts` with a big arrow over the camera, spoken aloud (speaker `IconButton` turns voice off, kept on this phone), a buzz when the photo is taken by itself | Directions for older hands (Kshitij, 10 Dec) |
 | Take a document out of Potli | "Share or save" button: phone share sheet, else downloads (`shareOrSave` in `docs/pages.ts`) | |
@@ -79,7 +82,8 @@ Inside a frame, stack the content with `VStack gap={4}` between sections and `ga
 ## 5. Type, spacing and shape (set in the theme, don't override)
 
 - Type scale, ratio 1.125 from an 18 px floor: body 18, large 20, h3 20, h2 22, h1 26, display 32.
-  Fonts: Outfit (headings), Instrument Sans (text), Spline Sans Mono (codes and PINs), all self-hosted.
+  Fonts: Outfit (headings), Instrument Sans (text), Spline Sans Mono (codes and PINs), and the logo's Mukta (Hindi,
+  Marathi) and Hind Siliguri (Bengali) for those scripts' letters, all self-hosted.
 - Spacing comes from Astryx steps: page margin `padding={5}` (20 px), card `padding={4}`, section gap 4, inside gap 2–3.
 - Shapes: buttons are pills, cards 20 px, fields 14 px, chips 16 px.
 

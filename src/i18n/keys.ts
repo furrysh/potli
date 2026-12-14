@@ -1,4 +1,5 @@
 import {FORMS, MONTHS, factLabelOf, type Field} from '../screens/add/forms';
+import {initialItems} from '../data/examples';
 
 /**
  * Every English phrase Potli shows, for the language check (catalogues.test.ts).
@@ -23,6 +24,14 @@ export function formPhrases(): string[] {
     for (const f of form.secrets) field(f, true);
   }
   return [...out];
+}
+
+/** Codes that read the same in every language. */
+const CODES = new Set(['BO ID', 'IFSC', 'UPI ID']);
+
+/** The labels on the made-up examples ("Starts with", "Expires"), shown with `t()` on an entry. */
+export function examplePhrases(): string[] {
+  return [...new Set(initialItems.flatMap(i => i.facts.map(([k]) => k)))].filter(k => !CODES.has(k));
 }
 
 const CALL = /\b(?:t|tr|phrase)\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g;

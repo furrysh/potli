@@ -11,7 +11,8 @@ import {neutralTheme} from '@astryxdesign/theme-neutral';
  *  - Depth comes from stepping between surface tones plus a 1 px hairline.
  *    No drop shadows and no textures behind text.
  *  - Every button and segmented choice is a full pill; cards 20 px, fields 14 px.
- *  - Fonts: Outfit (headings), Instrument Sans (everything else),
+ *  - Fonts: Outfit (headings), Instrument Sans (everything else), Mukta and
+ *    Hind Siliguri for Hindi/Marathi and Bengali letters,
  *    Spline Sans Mono (PINs and codes).
  *  - Type: Kshitij's rule is no text under 18 px. Stitch's body is 17 px, so the
  *    whole scale is set on a major-second modular scale (x1.125) starting at
@@ -116,8 +117,10 @@ export const potliTheme = defineTheme({
   }),
   typography: {
     scale: {base: 18, ratio: 1.125},
-    body: {family: 'Instrument Sans', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif'},
-    heading: {family: 'Outfit', fallbacks: 'system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
+    /* Mukta (Devanagari) and Hind Siliguri (Bengali) are the brand fonts of the Potli logo;
+       they draw only the Hindi, Marathi and Bengali letters (UI audit, 14 Dec). */
+    body: {family: 'Instrument Sans', fallbacks: '"Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif'},
+    heading: {family: 'Outfit', fallbacks: '"Mukta", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif', weight: 'semibold', weights: {1: 'bold', 2: 'semibold'}},
   },
   radius: {base: 14, multiplier: 1},
   /* Quick and calm, no overshoot (Stitch). Also times Astryx's springs, such as the screen slide. */
@@ -417,11 +420,12 @@ export const potliTheme = defineTheme({
     'segmented-control': {
       base: {borderRadius: '9999px', backgroundColor: 'var(--color-background-muted)'},
     },
+    /* Narrow side padding so all four language names fit whole on a 390 px phone, even inside a card (UI audit, 14 Dec). */
     'segmented-control-item': {
-      base: {borderRadius: '9999px'},
+      base: {borderRadius: '9999px', paddingInline: '4px'},
       selected: {fontWeight: '700', backgroundColor: 'var(--color-accent)', color: 'var(--color-on-accent)'},
     },
-    /* Toast: dark pill, Undo in the light plum. */
+    /* Toast: dark pill; Undo is bold text in the pill's own light colour. */
     toast: {
       base: {
         fontSize: '18px',
@@ -432,7 +436,18 @@ export const potliTheme = defineTheme({
         '--color-text-primary': 'var(--potli-inverse-on-surface)',
         '--color-accent': 'var(--potli-inverse-primary)',
         '--color-on-accent': 'light-dark(#3E001E, #FFFFFF)',
+        /* Undo is a ghost button in the toast's own light text colour: Astryx paints its own
+           solid action buttons white inside a toast, which hid a white-text Undo, and the
+           toast's inner part switches light-dark() colours to their dark side (UI audit, 14 Dec). */
+        '--color-text-accent': 'currentColor',
       },
+    },
+    /* The × that empties a box (search on Home): a full 48 px touch area and a bigger cross (UI audit, 14 Dec). */
+    'input-clear-button': {
+      base: {minWidth: '48px', minHeight: '48px', marginInlineEnd: '-12px'},
+    },
+    'input-clear-icon': {
+      base: {width: '24px', height: '24px'},
     },
     /* Its close button: the toast's own light text colour, with a full 48 px touch area. */
     'toast-close': {

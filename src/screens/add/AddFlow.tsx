@@ -230,7 +230,7 @@ export function AddFlow({category}: {category?: Category} = {}) {
     setExtras([]);
     setOpened([]);
     setStep('done');
-    showToast({body: t('{name} saved.', {name: itemName(item)}), endContent: <Button label={t('Undo')} variant="primary" onClick={() => moveToBin(item.id)} />});
+    showToast({body: t('{name} saved.', {name: itemName(item)}), endContent: <Button label={t('Undo')} variant="ghost" size="lg" onClick={() => moveToBin(item.id)} />});
   };
 
   const stepNo = steps.indexOf(step) + 1;

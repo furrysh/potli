@@ -8,6 +8,14 @@ import '@fontsource/instrument-sans/700.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/spline-sans-mono/600.css';
+// Hindi and Marathi (Mukta) and Bengali (Hind Siliguri): Potli's brand fonts for these scripts.
+// Only the script's own letters, loaded when a screen shows them.
+import '@fontsource/mukta/devanagari-400.css';
+import '@fontsource/mukta/devanagari-600.css';
+import '@fontsource/mukta/devanagari-700.css';
+import '@fontsource/hind-siliguri/bengali-400.css';
+import '@fontsource/hind-siliguri/bengali-600.css';
+import '@fontsource/hind-siliguri/bengali-700.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
 import {wakeGoogle, PENDING_KEY} from './google/auth';

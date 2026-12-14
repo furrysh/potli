@@ -28,6 +28,7 @@ export function Screen({
   children,
   loadingKey,
   skeleton,
+  isPaper,
 }: {
   title: string;
   /** Icon chip before the title, e.g. the kind of entry. */
@@ -38,6 +39,8 @@ export function Screen({
   children: ReactNode;
   loadingKey?: string;
   skeleton?: ReactNode;
+  /** Only while printing: leaves Back, the look switch and Lock off the paper. */
+  isPaper?: boolean;
 }) {
   const nav = useNav();
   const isLoading = useFirstOpen(loadingKey ?? title, loadingKey ? 450 : 0);
@@ -49,6 +52,7 @@ export function Screen({
       height="auto"
       contentWidth={CONTENT_WIDTH}
       header={
+        isPaper ? undefined : (
         <LayoutHeader padding={5} role="banner">
           <HStack gap={2} vAlign="center">
             {isHome ? (
@@ -82,6 +86,7 @@ export function Screen({
             <Button label={t('Lock')} size="lg" variant="primary" icon={<Icon icon={LockClosedIcon} />} onClick={lock} />
           </HStack>
         </LayoutHeader>
+        )
       }
       content={
         <LayoutContent role="main" padding={5}>

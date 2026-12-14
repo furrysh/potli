@@ -46,8 +46,8 @@ export const initialItems: Item[] = [
   {id: 'i12', type: 'demat', title: 'Zerodha DEMAT account', ownerId: 'dad', issuer: 'Zerodha', boId: '1208160000123456', nominee: 'Mom',
     facts: [['Broker', 'Zerodha (CDSL)'], ['BO ID', '1208 1600 0012 3456'], ['Linked bank', 'HDFC savings'], ['Nominee', 'Mom']],
     secrets: [txt('Client ID', 'PR1234'), pin('TPIN', '246810')]},
-  {id: 'i13', type: 'insurance', title: 'LIC life policy', ownerId: 'dad', issuer: 'LIC', policyNumber: '912345678', nominee: 'Mom', dueSoon: 'Premium due 15 Dec',
-    facts: [['Type', 'Life'], ['Policy number', '912345678'], ['Sum assured', '₹10,00,000'], ['Premium', '₹24,500 every year, due 15 Dec'], ['Nominee', 'Mom'], ['Agent', 'Mr Joshi (practice)']],
+  {id: 'i13', type: 'insurance', title: 'LIC life policy', ownerId: 'dad', issuer: 'LIC', policyNumber: '912345678', nominee: 'Mom',
+    facts: [['Type', 'Life'], ['Policy number', '912345678'], ['Sum assured', '₹10,00,000'], ['Premium', '₹24,500 every year'], ['Premium due', '15 Dec'], ['Nominee', 'Mom'], ['Agent', 'Mr Joshi (practice)']],
     secrets: []},
   {id: 'i14', type: 'insurance', title: 'Star Health family policy', ownerId: 'son', issuer: 'Star Health', policyNumber: 'P/111/2026/000123',
     facts: [['Type', 'Health, whole family'], ['Covers', 'Mom, Dad, Rohan, Meera'], ['Sum insured', '₹5,00,000'], ['Renews', '02 Mar 2027'], ['Nominee', 'Not added']],
@@ -74,8 +74,20 @@ export const initialItems: Item[] = [
  * Made-up examples a family can load to try Potli (Settings). They all belong
  * to the person trying it, because only an owner can add their own entries.
  */
-export function exampleItems(ownerId: string): Item[] {
-  return initialItems.map(i => ({...i, id: `example-${i.id}`, ownerId, caretakerId: undefined, title: `${i.title} (example)`}));
+export function exampleItems(ownerId: string, today = new Date()): Item[] {
+  // The LIC premium falls due 12 days after the examples are added, so "Coming up" shows on Home.
+  const due = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 12);
+  const dueDay = `${due.getDate()} ${MONTH_NAMES[due.getMonth()]}`;
+  return initialItems.map(i => ({
+    ...i,
+    id: `example-${i.id}`,
+    ownerId,
+    caretakerId: undefined,
+    title: `${i.title} (example)`,
+    facts: i.facts.map(([k, v]): [string, string] => [k, k === 'Premium due' ? dueDay : v]),
+  }));
 }
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const BANKS = ['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of Maharashtra', 'Bank of Baroda', 'Canara Bank', 'Punjab National Bank', 'Union Bank of India', 'India Post', 'Other'];

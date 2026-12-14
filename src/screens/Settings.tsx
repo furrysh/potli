@@ -54,7 +54,10 @@ export function Settings() {
       )}
 
       <Card padding={4}>
-        <LanguagePicker />
+        <VStack gap={3}>
+          <Heading level={2}>{t('Language')}</Heading>
+          <LanguagePicker />
+        </VStack>
       </Card>
 
       <Card padding={4}>

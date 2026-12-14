@@ -5,6 +5,7 @@ import {createSwipe} from '@astryxdesign/core/Swipe';
 import {useMemo} from 'react';
 import {EyeIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/VStack';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
@@ -142,9 +143,18 @@ export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => voi
       itemKey={item.id}
       swipe={swipe}
       label={<Text size="lg" weight="semibold">{itemName(item)}</Text>}
-      description={t(TYPE_LABEL[item.type])}
+      description={
+        due ? (
+          <VStack gap={1} hAlign="start">
+            <Text type="supporting" color="secondary">{t(TYPE_LABEL[item.type])}</Text>
+            <Badge variant="warning" label={due} />
+          </VStack>
+        ) : (
+          t(TYPE_LABEL[item.type])
+        )
+      }
       startContent={<ItemBadge item={item} />}
-      endContent={due ? <Badge variant="warning" label={due} /> : <Icon icon={ChevronRightIcon} />}
+      endContent={<Icon icon={ChevronRightIcon} />}
       onClick={onOpen}
     />
   );

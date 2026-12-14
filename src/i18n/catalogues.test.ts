@@ -2,14 +2,14 @@ import {describe, expect, test} from 'vitest';
 import {hi} from './hi';
 import {mr} from './mr';
 import {bn} from './bn';
-import {formPhrases, marks, phrasesIn} from './keys';
+import {examplePhrases, formPhrases, marks, phrasesIn} from './keys';
 import {phoneLanguage, t} from './index';
 
 // Every source file except tests and this folder, read as text.
 const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!./**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>;
 
 function allPhrases(): string[] {
-  const out = new Set(formPhrases());
+  const out = new Set([...formPhrases(), ...examplePhrases()]);
   for (const src of Object.values(sources)) for (const p of phrasesIn(src)) out.add(p);
   return [...out].sort();
 }
