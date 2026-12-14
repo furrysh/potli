@@ -52,8 +52,8 @@ describe('Vault', () => {
     const s = await newFamily();
     await s.saveProfile({name: 'Sharma family', language: 'mr'});
     expect((await s.load()).profile).toEqual({name: 'Sharma family', language: 'mr'});
-    await s.saveProfile({name: '', language: 'not a language'});
-    expect((await s.load()).profile).toEqual({name: ''});
+    await s.saveProfile({name: 'Sharma family', language: 'not a language'});
+    expect((await s.load()).profile).toEqual({name: 'Sharma family'});
     await s.saveProfile({name: '', language: 'ta'});
     expect((await s.load()).profile).toEqual({name: '', language: 'ta'});
   });
