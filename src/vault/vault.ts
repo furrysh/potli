@@ -1,5 +1,5 @@
 import {open, seal, type Sealed} from '../crypto/aead';
-import {deviceIdentity, familyKeys, heirKeyFrom, newSecret, openFamilyKey, sealFamilyKeyFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
+import {deviceIdentity, familyKeyId, familyKeys, heirKeyFrom, newSecret, openFamilyKey, openKeyRing, openKeysFor, sameKey, sealFamilyKeyFor, sealKeyRing, sealKeysFor, sign, type DeviceIdentity, type FamilyKeys} from '../crypto/keys';
 import {createPasskey, unlockWithPasskey, type PasskeyRecord, type PasskeyResult} from '../crypto/passkey';
 import {DEFAULT_ITERATIONS, DEFAULT_MEMORY_KIB, passwordKey, type PasswordParams} from '../crypto/password';
 import {b64, fromB64, fromUtf8, random, utf8, wipe} from '../crypto/sodium';
@@ -26,6 +26,8 @@ interface DeviceFile {
   passkey?: PasskeyRecord;
   /** The family key, sealed so only this device's box key opens it. */
   familyKey: string;
+  /** The family's older keys (it gets a new one each time a phone is removed), sealed the same way. */
+  olderKeys?: string;
 }
 
 const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:', draft: 'draft'};
@@ -220,8 +222,9 @@ export class Vault {
   private async startSession(deviceSecret: Uint8Array, file: DeviceFile): Promise<Session> {
     const id = deviceIdentity(deviceSecret);
     const fk = openFamilyKey(fromB64(file.familyKey), id);
+    const older = file.olderKeys ? openKeysFor(file.olderKeys, id) : [];
     const log = (await this.kv.get<DeviceEntry[]>(K.log)) ?? [];
-    return new Session(this.kv, deviceSecret, id, fk, file.memberId, file.deviceName, log);
+    return new Session(this.kv, deviceSecret, id, fk, file.memberId, file.deviceName, log, older);
   }
 
   /** Turns fingerprint unlock off on this phone: only the password opens Potli then. */
@@ -305,17 +308,22 @@ export class Session {
   private deviceSecret: Uint8Array;
   private keys: FamilyKeys;
   private familyKey: Uint8Array;
+  /** The family's earlier keys, newest first: entries made before a phone was removed open with these. */
+  private olderKeys: Uint8Array[];
+  private olderRecordKeys: Uint8Array[];
   readonly identity: DeviceIdentity;
   readonly memberId: string;
   readonly deviceName: string;
   deviceLog: DeviceEntry[];
 
-  constructor(kv: KV, deviceSecret: Uint8Array, identity: DeviceIdentity, familyKey: Uint8Array, memberId: string, deviceName: string, deviceLog: DeviceEntry[]) {
+  constructor(kv: KV, deviceSecret: Uint8Array, identity: DeviceIdentity, familyKey: Uint8Array, memberId: string, deviceName: string, deviceLog: DeviceEntry[], olderKeys: Uint8Array[] = []) {
     this.kv = kv;
     this.deviceSecret = deviceSecret;
     this.identity = identity;
     this.familyKey = familyKey;
     this.keys = familyKeys(familyKey);
+    this.olderKeys = olderKeys;
+    this.olderRecordKeys = olderKeys.map(k => familyKeys(k).recordKey);
     this.memberId = memberId;
     this.deviceName = deviceName;
     this.deviceLog = deviceLog;
@@ -364,8 +372,9 @@ export class Session {
 
   /**
    * Takes a phone out of the family (lost, sold, or Potli deleted from it).
-   * Signed by this phone; at the next update the family copy stops carrying
-   * the family key for it, and every phone ignores anything new it sends.
+   * Signed by this phone. The family gets a new family key at once, which only the
+   * phones still on the list receive at the next update, so the removed phone can
+   * open nothing added or changed from now on; every phone ignores anything new it sends.
    */
   async removeDevice(deviceId: string): Promise<DeviceEntry[]> {
     this.live();
@@ -378,7 +387,103 @@ export class Session {
       this.identity,
     );
     if (!(await this.adoptDeviceLog(log))) throw new Error('Could not remove that phone.');
+    await this.newFamilyKey();
     return log;
+  }
+
+  /** A fresh family key; the one in use joins the older keys. Takes effect for everything locked from now on. */
+  private async newFamilyKey(): Promise<void> {
+    await this.useKeys(newSecret(), [this.familyKey, ...this.olderKeys]);
+  }
+
+  /** Makes `current` the family key and keeps `older` (duplicates and `current` dropped), here and in this phone's file. */
+  private async useKeys(current: Uint8Array, older: Uint8Array[]): Promise<void> {
+    const keep: Uint8Array[] = [];
+    for (const k of older) if (!sameKey(k, current) && !keep.some(x => sameKey(x, k))) keep.push(k);
+    const file = await this.kv.get<DeviceFile>(K.device);
+    if (!file) throw new Error('No device file');
+    await this.kv.set(K.device, {...file, familyKey: sealFamilyKeyFor(current, this.identity.boxPublicKey), olderKeys: sealKeysFor(keep, this.identity.boxPublicKey)});
+    const dropped = [this.familyKey, ...this.olderKeys].filter(k => !sameKey(k, current) && !keep.some(x => x === k));
+    wipe(this.keys.recordKey, this.keys.blindKey, ...this.olderRecordKeys, ...dropped);
+    this.familyKey = current;
+    this.olderKeys = keep;
+    this.keys = familyKeys(current);
+    this.olderRecordKeys = keep.map(k => familyKeys(k).recordKey);
+  }
+
+  /** Has the family's key ever changed (a phone was removed)? Then the family copy carries the key ring. */
+  get keyChanged(): boolean {
+    return this.olderKeys.length > 0;
+  }
+
+  /** The short name of the family key in use. */
+  keyId(): string {
+    this.live();
+    return familyKeyId(this.familyKey);
+  }
+
+  /** The older keys, locked with the one in use, for the family copy. */
+  keyRing(): Sealed {
+    this.live();
+    return sealKeyRing(this.familyKey, this.olderKeys);
+  }
+
+  /**
+   * Compares the family key in the family copy with this phone's, and takes the
+   * newer one. `write`: the family copy should be written again (it lacks keys this
+   * phone has, or still holds an older key); `resealAll`: every phone's sealed key in
+   * it is out of date. `waiting`: the copy uses a key this phone has not received yet
+   * (another family phone puts it back at its next update).
+   */
+  async takeFamilyKey(copy: {sealedForMe?: string; keyId?: string; ring?: Sealed}): Promise<{state: 'same' | 'adopted' | 'waiting'; write: boolean; resealAll: boolean}> {
+    this.live();
+    const has = (k: Uint8Array) => sameKey(k, this.familyKey) || this.olderKeys.some(o => sameKey(o, k));
+    const ringWith = (k: Uint8Array): Uint8Array[] | null => {
+      if (!copy.ring) return null;
+      try {
+        return openKeyRing(k, copy.ring);
+      } catch {
+        return null;
+      }
+    };
+    let k: Uint8Array | null = null;
+    if (copy.sealedForMe)
+      try {
+        k = openFamilyKey(fromB64(copy.sealedForMe), this.identity);
+      } catch {
+        k = null;
+      }
+    if (!k) {
+      const mine = this.keyId();
+      if (copy.keyId && copy.keyId !== mine) return {state: 'waiting', write: false, resealAll: false};
+      return {state: 'same', write: this.keyChanged && copy.keyId !== mine, resealAll: false};
+    }
+    if (copy.keyId && copy.keyId !== familyKeyId(k)) {
+      wipe(k);
+      return {state: 'waiting', write: false, resealAll: false};
+    }
+    const ring = ringWith(k);
+    const learned = (ring ?? []).filter(x => !has(x));
+    if (sameKey(k, this.familyKey)) {
+      wipe(k);
+      if (learned.length) await this.useKeys(this.familyKey, [...this.olderKeys, ...learned]);
+      const ringHasAll = !!ring && this.olderKeys.every(o => ring.some(r => sameKey(r, o)));
+      return {state: 'same', write: this.keyChanged && (!ringHasAll || copy.keyId !== this.keyId()), resealAll: false};
+    }
+    if (has(k)) {
+      // The copy still hands out an older key (written before this phone's change reached it).
+      wipe(k);
+      if (learned.length) await this.useKeys(this.familyKey, [...this.olderKeys, ...learned]);
+      return {state: 'same', write: true, resealAll: true};
+    }
+    // A newer key from another family phone. If that phone did not know this phone's own
+    // newest key (both removed a phone at the same time), the family gets one more new key,
+    // so a phone either of them removed has neither.
+    const forked = !(ring ?? []).some(x => sameKey(x, this.familyKey));
+    await this.useKeys(k, [...(ring ?? []), this.familyKey, ...this.olderKeys]);
+    if (forked) await this.newFamilyKey();
+    const ringHasAll = !!ring && this.olderKeys.every(o => ring.some(r => sameKey(r, o)));
+    return {state: 'adopted', write: forked || !ringHasAll, resealAll: forked};
   }
 
   /**
@@ -402,6 +507,11 @@ export class Session {
     if (this.closed) throw new Error('Potli is locked');
   }
 
+  /** The record key in use first, then the older ones. */
+  private recordKeys(): Uint8Array[] {
+    return [this.keys.recordKey, ...this.olderRecordKeys];
+  }
+
   async load(): Promise<LoadResult> {
     this.live();
     let members: Member[] = [];
@@ -413,7 +523,7 @@ export class Session {
     for (const key of await this.kv.keys(K.rec)) {
       const env = await this.kv.get<Envelope>(key);
       if (!env) continue;
-      const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
+      const r = openRecord<unknown>(env, this.recordKeys(), this.signers);
       if (!r.ok) {
         refused++;
         continue;
@@ -436,7 +546,7 @@ export class Session {
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
     const env = await this.kv.get<Envelope>(K.rec + id);
     if (!env) return null;
-    const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
+    const r = openRecord<unknown>(env, this.recordKeys(), this.signers);
     return r.ok ? {env, body: r.body, authorMember: r.authorMember} : null;
   }
 
@@ -445,7 +555,7 @@ export class Session {
     for (const key of await this.kv.keys(K.rec)) {
       const env = await this.kv.get<Envelope>(key);
       if (!env || env.kind !== 'item' || env.id === item.id) continue;
-      const r = openRecord<Item>(env, this.keys.recordKey, this.signers);
+      const r = openRecord<Item>(env, this.recordKeys(), this.signers);
       if (r.ok && !r.body.inBin && r.body.ownerId === item.ownerId && isSame(r.body, item)) return true;
     }
     return false;
@@ -521,12 +631,15 @@ export class Session {
     const sealed = await this.kv.get<Sealed>(K.draft);
     await this.kv.del(K.draft);
     if (!sealed) return null;
-    try {
-      const {at, draft} = JSON.parse(fromUtf8(open(this.keys.recordKey, sealed, `potli/draft/v1:${this.identity.deviceId}`))) as {at: number; draft: T};
-      return now - at <= maxAgeMs ? draft : null;
-    } catch {
-      return null;
+    for (const key of this.recordKeys()) {
+      try {
+        const {at, draft} = JSON.parse(fromUtf8(open(key, sealed, `potli/draft/v1:${this.identity.deviceId}`))) as {at: number; draft: T};
+        return now - at <= maxAgeMs ? draft : null;
+      } catch {
+        // Locked before the family key changed: try the older key.
+      }
     }
+    return null;
   }
 
   async keepDoc(id: string, sealed: Sealed, pending: boolean): Promise<void> {
@@ -597,14 +710,14 @@ export class Session {
     this.live();
     const mine = await this.kv.get<Envelope>(K.rec + env.id);
     if (mine && !isNewer(env, mine)) return 'same-or-older';
-    const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
+    const r = openRecord<unknown>(env, this.recordKeys(), this.signers);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
     // The family's member list and its name and photo each live under one fixed id.
     if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && !FAMILY_IDS.includes(env.id))) return 'refused';
     if (env.kind === 'item') {
       const item = r.body as Item;
       if (item.id !== env.id) return 'refused';
-      const before = mine ? openRecord<Item>(mine, this.keys.recordKey, this.signers) : null;
+      const before = mine ? openRecord<Item>(mine, this.recordKeys(), this.signers) : null;
       const was = before?.ok ? before.body : undefined;
       if (!changeAllowed(was, item, r.authorMember, !!was && (await this.hasTwin(was)))) return 'refused';
     }
@@ -641,6 +754,6 @@ export class Session {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    wipe(this.deviceSecret, this.familyKey, this.keys.recordKey, this.keys.blindKey, this.identity.signSecretKey, this.identity.boxSecretKey);
+    wipe(this.deviceSecret, this.familyKey, this.keys.recordKey, this.keys.blindKey, this.identity.signSecretKey, this.identity.boxSecretKey, ...this.olderKeys, ...this.olderRecordKeys);
   }
 }

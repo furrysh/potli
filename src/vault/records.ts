@@ -57,9 +57,11 @@ export type Opened<T> = {ok: true; body: T; authorMember: string} | {ok: false; 
 
 /**
  * Checks the author's signature against the family's signed device list, then
- * opens the box. Anything that fails is refused, never shown.
+ * opens the box. Anything that fails is refused, never shown. With several record
+ * keys (the family key changed when a phone was removed), the newest is tried first:
+ * an entry stays locked with the key of the day it was made.
  */
-export function openRecord<T>(e: Envelope, recordKey: Uint8Array, devices: Map<string, ActiveDevice>): Opened<T> {
+export function openRecord<T>(e: Envelope, recordKeys: Uint8Array | Uint8Array[], devices: Map<string, ActiveDevice>): Opened<T> {
   const author = devices.get(e.author);
   if (!author) return {ok: false, reason: 'unknown-device'};
   const {sig, ...unsigned} = e;
@@ -70,12 +72,20 @@ export function openRecord<T>(e: Envelope, recordKey: Uint8Array, devices: Map<s
     good = false;
   }
   if (!good) return {ok: false, reason: 'bad-signature'};
-  try {
-    const body = JSON.parse(fromUtf8(open(recordKey, e.box, context(e)))) as T;
-    return {ok: true, body, authorMember: author.memberId};
-  } catch {
-    return {ok: false, reason: 'cannot-open'};
+  for (const key of Array.isArray(recordKeys) ? recordKeys : [recordKeys]) {
+    let plain: Uint8Array;
+    try {
+      plain = open(key, e.box, context(e));
+    } catch {
+      continue;
+    }
+    try {
+      return {ok: true, body: JSON.parse(fromUtf8(plain)) as T, authorMember: author.memberId};
+    } catch {
+      return {ok: false, reason: 'cannot-open'};
+    }
   }
+  return {ok: false, reason: 'cannot-open'};
 }
 
 /**
