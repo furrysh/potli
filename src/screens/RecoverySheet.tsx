@@ -9,7 +9,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {DocumentTextIcon, PrinterIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
-import {RecoverySheetPaper} from '../components/RecoverySheetPaper';
+import {RecoverySheetPage, RecoverySheetPaper} from '../components/RecoverySheetPaper';
 import {useStore} from '../app/store';
 import {useSync} from '../app/sync';
 import {useNav} from '../app/nav';
@@ -73,57 +73,54 @@ export function RecoverySheet() {
 
   const isSaved = !!code && recovery?.publicKey === recoveryPublicKey(code.code);
 
+  // While printing, the paper gets only the A4 sheet.
+  if (paper.isPaper && code) return <RecoverySheetPage code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} />;
+
   return (
-    <Screen title={t('Family recovery sheet')} isPaper={paper.isPaper}>
-      {!paper.isPaper && (
+    <Screen title={t('Family recovery sheet')}>
+      <Text size="lg">{t('If the family cannot open Potli one day, this paper lets someone you trust see the family’s accounts, policies, nominees and scanned papers. It never opens PINs or passwords.')}</Text>
+      {recovery && !code && <Banner status="info" title={t('Your family made a recovery sheet on {date}.', {date: madeOn(recovery.madeAt)})} description={t('Making a new sheet stops the old paper from working.')} />}
+      {!connected && <Banner status="warning" title={t('Connect Google Drive first')} description={t('The recovery sheet works with the family’s Potli file in Google Drive. Connect it in Settings.')} />}
+      {!code && (
+        <Button
+          label={recovery ? t('Make a new sheet') : t('Make the recovery sheet')}
+          variant="primary"
+          size="lg"
+          width="100%"
+          icon={<Icon icon={DocumentTextIcon} />}
+          isDisabled={!connected}
+          onClick={make}
+        />
+      )}
+      {code && !printed && (
         <>
-          <Text size="lg">{t('If the family cannot open Potli one day, this paper lets someone you trust see the family’s accounts, policies, nominees and scanned papers. It never opens PINs or passwords.')}</Text>
-          {recovery && !code && <Banner status="info" title={t('Your family made a recovery sheet on {date}.', {date: madeOn(recovery.madeAt)})} description={t('Making a new sheet stops the old paper from working.')} />}
-          {!connected && <Banner status="warning" title={t('Connect Google Drive first')} description={t('The recovery sheet works with the family’s Potli file in Google Drive. Connect it in Settings.')} />}
-          {!code && (
-            <Button
-              label={recovery ? t('Make a new sheet') : t('Make the recovery sheet')}
-              variant="primary"
-              size="lg"
-              width="100%"
-              icon={<Icon icon={DocumentTextIcon} />}
-              isDisabled={!connected}
-              onClick={make}
-            />
-          )}
-          {code && !printed && (
-            <>
-              <Banner status="warning" title={t('Print this sheet now. The code is shown only once.')} />
-              <Button
-                label={t('Print')}
-                variant="primary"
-                size="lg"
-                width="100%"
-                icon={<Icon icon={PrinterIcon} />}
-                isLoading={isSaving}
-                onClick={() => (recovery && !isSaved ? setAsking(true) : void print())}
-              />
-            </>
-          )}
-          {printed && (
-            <>
-              <Banner status="success" title={t('The recovery sheet is ready. Keep the paper safe, away from the phones.')} />
-              <Button label={t('Print again')} size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={() => void print()} />
-              <Button label={t('Done')} variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
-            </>
-          )}
+          <Banner status="warning" title={t('Print this sheet now. The code is shown only once.')} />
+          <Button
+            label={t('Print')}
+            variant="primary"
+            size="lg"
+            width="100%"
+            icon={<Icon icon={PrinterIcon} />}
+            isLoading={isSaving}
+            onClick={() => (recovery && !isSaved ? setAsking(true) : void print())}
+          />
+        </>
+      )}
+      {printed && (
+        <>
+          <Banner status="success" title={t('The recovery sheet is ready. Keep the paper safe, away from the phones.')} />
+          <Button label={t('Print again')} size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={() => void print()} />
+          <Button label={t('Done')} variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
         </>
       )}
       {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} />}
-      {!paper.isPaper && (
-        <Card padding={4}>
-          <VStack gap={3}>
-            <Heading level={2}>{t('One more step in your Google account')}</Heading>
-            <Text size="lg">{t('The person who takes over also needs the family’s Potli file. Google can send it to them if the Google account that keeps it is not used for some months.')}</Text>
-            <Text size="lg">{t('In that Google account, open myaccount.google.com/inactive and follow the steps. Add the person you trust, and choose to share Google Drive with them.')}</Text>
-          </VStack>
-        </Card>
-      )}
+      <Card padding={4}>
+        <VStack gap={3}>
+          <Heading level={2}>{t('One more step in your Google account')}</Heading>
+          <Text size="lg">{t('The person who takes over also needs the family’s Potli file. Google can send it to them if the Google account that keeps it is not used for some months.')}</Text>
+          <Text size="lg">{t('In that Google account, open myaccount.google.com/inactive and follow the steps. Add the person you trust, and choose to share Google Drive with them.')}</Text>
+        </VStack>
+      </Card>
       <AlertDialog
         isOpen={isAsking}
         onOpenChange={setAsking}

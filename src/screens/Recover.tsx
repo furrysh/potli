@@ -18,6 +18,7 @@ import {TYPE_LABEL} from '../components/itemMeta';
 import {REGISTER_TYPES} from '../logic/dueText';
 import {shownChoice} from './add/forms';
 import {usePaper} from '../app/paper';
+import {PaperEntry, PaperHead, PaperPages, type PaperBlock} from '../components/PaperPages';
 import {cryptoReady} from '../crypto/sodium';
 import type {Sealed} from '../crypto/aead';
 import {cleanRecoveryCode, isRecoveryQr} from '../crypto/recovery';
@@ -157,10 +158,54 @@ function Recovered({copy, papers, onClose}: {copy: HeirCopy; papers: Map<string,
   const known = new Set(copy.people.map(p => p.id));
   const people = [...copy.people, ...(copy.items.some(i => !known.has(i.ownerId)) ? [{id: '', name: t('Others'), relation: ''}] : [])];
 
+  const groups = people
+    .map(p => ({person: p, items: copy.items.filter(i => (p.id ? i.ownerId === p.id : !known.has(i.ownerId))).sort(order)}))
+    .filter(g => g.items.length > 0);
+  const about = (p: (typeof people)[number]) =>
+    'caretaker' in p && p.caretaker ? t('No phone. {n} helps.', {n: p.caretaker}) : p.relation;
+
+  // While printing, the paper gets only the list, on A4 sheets. Each person's name
+  // stays on the same sheet as their first entry.
+  if (paper.isPaper) {
+    const title = copy.family || t('Family list');
+    const lines = copy.updatedAt ? [t('Last updated by a family phone on {date}.', {date: shortDate(copy.updatedAt)})] : [];
+    const blocks: PaperBlock[] = [
+      {key: 'about', node: <Text size="lg">{t('Potli helps the family find what exists. It does not make anyone a legal heir: banks, depositories and insurers pay out through nominees and succession papers.')}</Text>},
+      ...groups.flatMap(({person: p, items}) =>
+        items.map((i, n) => {
+          const entry = (
+            <PaperEntry
+              title={i.title}
+              kind={TYPE_LABEL[i.type] ? t(TYPE_LABEL[i.type]) : undefined}
+              facts={i.facts.map(([k, v]): [string, string] => [t(k), shownChoice(v)])}
+            >
+              {i.docs?.length ? <Text size="lg">{t('Scanned papers: {names}', {names: i.docs.map(d => d.name).join(', ')})}</Text> : null}
+            </PaperEntry>
+          );
+          return {
+            key: i.id,
+            node:
+              n === 0 ? (
+                <VStack gap={3}>
+                  <VStack gap={1}>
+                    <Heading level={2}>{p.name}</Heading>
+                    {about(p) && <Text size="lg" color="secondary">{about(p)}</Text>}
+                  </VStack>
+                  {entry}
+                </VStack>
+              ) : (
+                entry
+              ),
+          };
+        }),
+      ),
+    ];
+    return <PaperPages head={(page, pages) => <PaperHead title={title} lines={lines} page={page} pages={pages} />} blocks={blocks} />;
+  }
+
   return (
     <SetupFrame
       title={copy.family || t('Family list')}
-      isPaper={paper.isPaper}
       footer={
         <>
           <Button label={t('Print the family list')} variant="primary" size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={paper.print} />
@@ -170,18 +215,14 @@ function Recovered({copy, papers, onClose}: {copy: HeirCopy; papers: Map<string,
     >
       {copy.updatedAt && <Text size="lg" color="secondary">{t('Last updated by a family phone on {date}.', {date: shortDate(copy.updatedAt)})}</Text>}
       <Text size="lg">{t('Potli helps the family find what exists. It does not make anyone a legal heir: banks, depositories and insurers pay out through nominees and succession papers.')}</Text>
-      {!paper.isPaper && <Banner status="info" title={t('Read only. PINs and passwords are never here. Nothing is kept on this phone.')} />}
+      <Banner status="info" title={t('Read only. PINs and passwords are never here. Nothing is kept on this phone.')} />
       {paperProblem && <Banner status="error" title={paperProblem} />}
-      {people.map(p => {
-        const theirs = copy.items.filter(i => (p.id ? i.ownerId === p.id : !known.has(i.ownerId))).sort(order);
-        if (!theirs.length) return null;
+      {groups.map(({person: p, items: theirs}) => {
         return (
           <VStack key={p.id || 'others'} gap={3}>
             <VStack gap={1}>
               <Heading level={2}>{p.name}</Heading>
-              {(p.relation || ('caretaker' in p && p.caretaker)) && (
-                <Text size="lg" color="secondary">{'caretaker' in p && p.caretaker ? t('No phone. {n} helps.', {n: p.caretaker}) : p.relation}</Text>
-              )}
+              {about(p) && <Text size="lg" color="secondary">{about(p)}</Text>}
             </VStack>
             {theirs.map(i => (
               <Card key={i.id} padding={4}>
@@ -199,13 +240,7 @@ function Recovered({copy, papers, onClose}: {copy: HeirCopy; papers: Map<string,
                       ))}
                     </MetadataList>
                   )}
-                  {i.docs?.length ? (
-                    paper.isPaper ? (
-                      <Text size="lg">{t('Scanned papers: {names}', {names: i.docs.map(d => d.name).join(', ')})}</Text>
-                    ) : (
-                      i.docs.map(d => <Button key={d.id} label={t('Open {name}', {name: d.name})} size="lg" width="100%" icon={<Icon icon={DocumentTextIcon} />} onClick={() => view(d)} />)
-                    )
-                  ) : null}
+                  {i.docs?.map(d => <Button key={d.id} label={t('Open {name}', {name: d.name})} size="lg" width="100%" icon={<Icon icon={DocumentTextIcon} />} onClick={() => view(d)} />)}
                 </VStack>
               </Card>
             ))}
