@@ -15,7 +15,7 @@ import {Fold} from '../components/Fold';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {createSwipe} from '@astryxdesign/core/Swipe';
-import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, TrashIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
+import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, TrashIcon, ShieldCheckIcon, ShieldExclamationIcon, ExclamationTriangleIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {useStore} from '../app/store';
@@ -156,6 +156,7 @@ export function Family() {
       )}
 
       <Button label={t('Add a phone or laptop')} variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
+      {devices.length > 1 && <Button label={t('A phone is lost')} size="lg" width="100%" icon={<Icon icon={ExclamationTriangleIcon} />} onClick={() => nav.go({name: 'lostPhone'})} />}
       {removed && <Banner status={removed.ok ? 'success' : 'error'} title={removed.text} />}
 
       {members.map(m => {

@@ -2,10 +2,11 @@ import type {Item} from './types';
 
 /**
  * "Coming up" (plan item 4): the dates the add forms already save (a premium due
- * every year, a card's expiry month, a deposit's maturity) turned into one short
+ * every year, a card's expiry month, a deposit's maturity, a passport's or
+ * licence's last valid day) turned into one short
  * line on Home and a badge on the entry. Works on the phone alone, no internet.
  */
-export type DueKind = 'premium' | 'expires' | 'matures';
+export type DueKind = 'premium' | 'expires' | 'matures' | 'renew';
 
 export interface Due {
   itemId: string;
@@ -22,10 +23,14 @@ const LABELS: Record<DueKind, string[]> = {
   premium: ['premium due'],
   expires: ['expiry month and year', 'expires'],
   matures: ['matures on', 'matures'],
+  renew: ['valid until'],
 };
 
 /** How many days ahead "Coming up" looks. */
 export const COMING_UP_DAYS = 30;
+
+/** A passport or licence takes weeks to renew, so it shows 90 days ahead. */
+export const RENEW_DAYS = 90;
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -73,14 +78,14 @@ export function datesOf(item: Item, today: Date): Due[] {
   return out.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
-/** What falls due in the next 30 days (from today, inclusive), soonest first. Entries in the Bin are left out. */
+/** What falls due in the next 30 days (90 for a renewal; from today, inclusive), soonest first. Entries in the Bin are left out. */
 export function comingUp(items: Item[], today: Date, days = COMING_UP_DAYS): Due[] {
   const from = startOfDay(today).getTime();
-  const to = from + days * 86_400_000;
+  const to = (d: Due) => from + (d.kind === 'renew' ? Math.max(days, RENEW_DAYS) : days) * 86_400_000;
   return items
     .filter(i => !i.inBin)
     .flatMap(i => datesOf(i, today))
-    .filter(d => d.date.getTime() >= from && d.date.getTime() <= to)
+    .filter(d => d.date.getTime() >= from && d.date.getTime() <= to(d))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 

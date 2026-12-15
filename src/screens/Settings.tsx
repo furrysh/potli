@@ -312,7 +312,7 @@ function SecondBackup() {
       {b ? (
         <Text>{t('{n}. Copied {n2}. If the first Google account is ever lost, the family switches to it and nothing is lost.', {n: sync.keepsBackup ? t('In your Google Drive, kept up to date from this phone') : t('In {by}’s Google Drive', {by: b.by}), n2: when(Date.parse(b.at))})}</Text>
       ) : ownsMain ? (
-        <Text>{t('The family copy is in your Google Drive. Ask another family member to open Settings, then Advanced options, on their phone and tap “Keep a second backup”, so losing one Google account loses nothing.')}</Text>
+        <Text>{t('The family copy is in your Google Drive. The second backup starts by itself on the next family phone that uses another Google account, so losing one account loses nothing.')}</Text>
       ) : (
         <>
           <Text>{t('The family copy is in one Google account. Keep a second copy in your Google Drive, so losing one account loses nothing. It is locked the same way.')}</Text>
@@ -335,6 +335,7 @@ function SwitchToBackup() {
     <VStack gap={3}>
       <Heading level={2}>{t('Second backup')}</Heading>
       <Banner status="error" title={t('The family copy in Google Drive cannot be reached.')} description={sync.keepsBackup ? t('If its Google account is lost or closed, switch to the second backup in your Google Drive.') : t('If its Google account is lost or closed, switch to the second backup in {name}’s Google Drive.', {name: b.by})} />
+      <Text color="secondary">{t('If it stays out of reach for 3 days, Potli moves the family to the second backup by itself.')}</Text>
       <Button label={t('Switch to the second backup')} variant="primary" size="lg" width="100%" onClick={() => setAsking(true)} />
       <AlertDialog
         isOpen={isAsking}

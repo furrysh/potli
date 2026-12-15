@@ -34,6 +34,7 @@ import {dueText} from '../logic/dueText';
 import {comingUp} from '../logic/comingUp';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Card} from '@astryxdesign/core/Card';
+import {CalendarNudge, LostPhoneNudge} from '../components/HomeNudges';
 import {t} from '../i18n';
 
 
@@ -63,10 +64,12 @@ export function Home() {
         <Banner
           status="info"
           title={`${t('Coming up')}: ${itemName(next)} · ${dueText(upcoming[0])}`}
-          description={upcoming.length > 1 ? (upcoming.length === 2 ? t('1 more date in the next 30 days.') : t('{n} more dates in the next 30 days.', {n: upcoming.length - 1})) : undefined}
+          description={upcoming.length > 1 ? (upcoming.length === 2 ? t('1 more date coming up.') : t('{n} more dates coming up.', {n: upcoming.length - 1})) : undefined}
           endContent={<Button label={t('Open')} onClick={() => nav.go({name: 'item', id: next.id})} />}
         />
       )}
+      <LostPhoneNudge />
+      <CalendarNudge />
       {sync.backFrom === 'connect' && sync.googleMessage && <Banner status={sync.googleMessage.ok ? 'success' : 'error'} title={sync.googleMessage.text} />}
       {sync.driveOff && (
         <Banner
@@ -74,6 +77,14 @@ export function Home() {
           title={t('Keep a safe copy in Google Drive')}
           description={t('Right now everything is only on this phone. With a safe copy, nothing is lost if the phone is.')}
           endContent={<Button label={t('Keep a safe copy')} onClick={() => void sync.connect(true).catch(() => false)} />}
+        />
+      )}
+      {sync.backupMoved && !sync.files?.next && (
+        <Banner
+          status="warning"
+          title={t('The family copy moved to the second backup')}
+          description={t('The first one has been out of reach for days. Google asks you to select the new one once.')}
+          endContent={<Button label={t('Continue')} onClick={() => void sync.switchToBackup()} />}
         />
       )}
       {(sync.docs === 'needs-pick' || !!sync.files?.next) && (

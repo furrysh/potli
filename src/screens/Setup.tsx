@@ -504,7 +504,7 @@ export function Setup() {
                 v.enter();
               }}
             />
-            <Button label={t('Not now')} variant="ghost" size="lg" width="100%" onClick={v.enter} />
+            <Button label={t('I have no Google account')} variant="ghost" size="lg" width="100%" onClick={v.enter} />
           </>
         }
       >

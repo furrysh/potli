@@ -19,6 +19,7 @@ export function dueText(due: Due, today = new Date()): string {
   const date = dayText(due.date, today);
   if (due.kind === 'premium') return t('Premium due {date}', {date});
   if (due.kind === 'expires') return t('Expires {date}', {date});
+  if (due.kind === 'renew') return t('Renew by {date}', {date});
   return t('Matures {date}', {date});
 }
 
