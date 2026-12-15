@@ -108,7 +108,11 @@ export function RecoverySheet() {
       )}
       {printed && (
         <>
-          <Banner status="success" title={t('The recovery sheet is ready. Keep the paper safe, away from the phones.')} />
+          <Banner
+            status="success"
+            title={t('The recovery sheet is ready. Keep the paper safe, away from the phones.')}
+            description={t('Keep it as safe as a passport: anyone with this paper, or a photo of it, can open the family’s list. Do not photograph it or send it to anyone.')}
+          />
           <Button label={t('Print again')} size="lg" width="100%" icon={<Icon icon={PrinterIcon} />} onClick={() => void print()} />
           <Button label={t('Done')} variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
         </>

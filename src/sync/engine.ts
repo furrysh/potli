@@ -91,6 +91,7 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
   let copy = 0;
   // Fingerprints of the entries actually in the bundles (the index may promise more, see below).
   const inBundles = new Set<string>();
+  let untrusted = false;
 
   if (fam) {
     const check = checkFamilyFile(fam);
@@ -102,9 +103,14 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     // The phone list may only grow from what this phone already trusts.
     if (fam.deviceLog.length > session.deviceLog.length && !(await session.adoptDeviceLog(fam.deviceLog))) return {ok: false, problem: 'bad-device-list'};
     if (!session.devices.has(session.identity.deviceId)) return {ok: false, problem: 'not-on-list'};
+    copy = fam.copy;
+    // A copy written by a removed phone, or one that carries an older or different
+    // phone list, is not read: this phone writes the copy again from what it trusts.
+    untrusted = !session.trustsCopy(fam.deviceLog, fam.signer);
+  }
+  if (fam && !untrusted) {
     sealedKeys = fam.sealedKeys;
     remoteIndex = fam.index;
-    copy = fam.copy;
 
     const bundles = await Promise.all(Array.from({length: BUNDLES}, (_, i) => remote.read(`bundle-${i}` as FileName)));
     for (const b of bundles) {
@@ -136,6 +142,7 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
 
   const changed =
     !fam ||
+    untrusted ||
     fam.deviceLog.length !== session.deviceLog.length ||
     // Two phones writing at once can leave an index that lists a change its bundle lacks;
     // then every phone would skip that change for good. Write the bundles again to mend it.

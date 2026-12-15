@@ -67,7 +67,15 @@ describe('master password', () => {
   });
   it('asks for four words or 16 characters', () => {
     expect(passwordProblem('one two three')).not.toBeNull();
-    expect(passwordProblem('lotus kettle rain mango')).toBeNull();
+    expect(passwordProblem('cotton meadow silver bridge')).toBeNull();
+    expect(passwordProblem('घर नदी आम चाय')).toBeNull();
+    expect(passwordProblem('a quiet evening by the river')).toBeNull();
+    // Easy to guess on a computer, even though they are long enough (security audit finding 9).
+    expect(passwordProblem('lotus kettle rain mango')).not.toBeNull();
+    expect(passwordProblem('a a a a')).not.toBeNull();
+    expect(passwordProblem('rain rain rain rain')).not.toBeNull();
+    expect(passwordProblem('1111111111111111')).not.toBeNull();
+    expect(passwordProblem('aaaa bbbb aaaa bbbb')).not.toBeNull();
   });
   it('gives the same key for the same password and salt (small memory in tests)', async () => {
     const salt = random(16);

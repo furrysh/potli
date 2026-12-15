@@ -1,6 +1,7 @@
 import {DRIVE_SCOPE, GOOGLE, googleReady} from './config';
 import {decodeAsk, REPLY_KEY, type GoogleAsk, type GoogleReply} from './channel';
 import {fullPagePick, googleAnswer, pickedFiles} from './onepick';
+import {isFramed, showFramedNote} from '../app/framed';
 
 /* Google's scripts (not bundled; loaded only on this page). Minimal typings. */
 interface TokenResponse {
@@ -165,4 +166,6 @@ async function main() {
   open();
 }
 
-main().catch(() => current && reply({nonce: current.nonce, ok: false, reason: 'failed'}));
+// Never inside another website's page (security audit finding 8). Kept in English: this page loads no translations.
+if (isFramed()) showFramedNote('Potli only opens in its own tab. Open potli.furrysh.com directly.');
+else main().catch(() => current && reply({nonce: current.nonce, ok: false, reason: 'failed'}));

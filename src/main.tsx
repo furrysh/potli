@@ -43,16 +43,21 @@ import App from './App';
 import {registerOfflineCopy} from './app/install';
 import {wakeGoogle, PENDING_KEY} from './google/auth';
 import {updateOnOpen} from './app/update';
+import {isFramed, showFramedNote} from './app/framed';
+import {t} from './i18n';
 
 // A new release that came in the background takes over first (app/update.ts), then Google is renewed.
 const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && (await updateOnOpen())) || (await wakeGoogle());
-void leave().then(leaving => {
-  if (leaving) return;
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
-});
-
-if (import.meta.env.PROD) registerOfflineCopy();
+// Inside another website's page, Potli does not start at all (security audit finding 8).
+if (isFramed()) showFramedNote(t('Potli only opens in its own tab. Open potli.furrysh.com directly.'));
+else {
+  void leave().then(leaving => {
+    if (leaving) return;
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  });
+  if (import.meta.env.PROD) registerOfflineCopy();
+}

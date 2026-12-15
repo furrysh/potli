@@ -31,10 +31,19 @@ export function cleanPassword(password: string): string {
   return password.normalize('NFC').trim().toLowerCase().split(/\s+/).join(' ');
 }
 
-/** At least four words or 16 characters: easy to remember, slow to guess. */
+const EXAMPLE = 'lotus kettle rain mango';
+
+/**
+ * At least four different real words, or 16 characters that are not mostly the
+ * same few: easy to remember, slow to guess. Someone who copies a phone's storage
+ * can guess passwords on their own computers without the three-try limit
+ * (security audit finding 9), so "a a a a", "1111111111111111" and the example
+ * itself are refused.
+ */
 export function passwordProblem(password: string): string | null {
   const p = cleanPassword(password);
-  const words = p.split(' ').filter(Boolean);
-  if (words.length >= 4 || p.length >= 16) return null;
+  if (p === EXAMPLE) return 'Use at least four words, for example: lotus kettle rain mango (but choose your own).';
+  const words = new Set(p.split(' ').filter(w => [...w].length >= 2));
+  if (words.size >= 4 || ([...p].length >= 16 && new Set(p.replace(/ /g, '')).size >= 8)) return null;
   return 'Use at least four words, for example: lotus kettle rain mango (but choose your own).';
 }

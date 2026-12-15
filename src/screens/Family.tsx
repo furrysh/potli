@@ -14,6 +14,7 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {Fold} from '../components/Fold';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Dialog} from '@astryxdesign/core/Dialog';
+import {BottomSheet} from '@astryxdesign/core/BottomSheet';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 import {DevicePhoneMobileIcon, EnvelopeIcon, PlusIcon, TrashIcon, ShieldCheckIcon, ShieldExclamationIcon, UserPlusIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
@@ -58,6 +59,12 @@ export function Family() {
   const [relation, setRelation] = useState('');
   const [removing, setRemoving] = useState<ActiveDevice | null>(null);
   const [removed, setRemoved] = useState<{ok: boolean; text: string} | null>(null);
+  // Who just left the family, so their Google account can be taken off the backup too (security audit finding 3).
+  const [driveFor, setDriveFor] = useState<string | null>(null);
+  const askDrive = (name: string) => {
+    if (sync.people === null) void sync.loadPeople(false);
+    setDriveFor(name);
+  };
 
   const addManaged = async () => {
     if (!name.trim()) return;
@@ -104,6 +111,7 @@ export function Family() {
     const person = members.find(m => m.id === d.memberId);
     const goes = ok && !left && !!person && person.id !== me && !person.caretakerId;
     if (goes) await leave(person.id);
+    if (goes) askDrive(person.name);
     setRemoved(
       ok
         ? {ok: true, text: goes ? t('{deviceName} is out of the family, and so is {name}, who has no other phone. If {name2} should no longer open the backup at all, remove their Google account below.', {deviceName: d.deviceName, name: person.name, name2: person.name}) : t('{deviceName} is out of the family.', {deviceName: d.deviceName})}
@@ -131,6 +139,7 @@ export function Family() {
     let ok = true;
     for (const d of theirs) ok = (await sync.removePhone(d.deviceId)) && ok;
     ok = ok && (await leave(m.id));
+    if (ok && theirs.length) askDrive(m.name);
     setRemoved(ok ? {ok: true, text: !theirs.length ? t('{name} is off the family list.', {name: m.name}) : theirs.length === 1 ? t('{name} is off the family list, with their phone.', {name: m.name}) : t('{name} is off the family list, with their {n} phones.', {name: m.name, n: theirs.length})} : {ok: false, text: t('Could not remove {name}. Try again.', {name: m.name})});
   };
 
@@ -272,6 +281,7 @@ export function Family() {
           onKeep={closeLeaving}
         />
       )}
+      {driveFor && <RemoveGoogleSheet name={driveFor} onDone={text => { setDriveFor(null); if (text) setRemoved(text); }} />}
       {removing && <RemovePhoneDialog phone={removing} owner={memberName(removing.memberId)} onRemove={() => void removePhone(removing)} onKeep={closeRemove} />}
     </Screen>
   );
@@ -470,6 +480,41 @@ function GoogleAccounts() {
       )}
     </VStack>
     </Fold>
+  );
+}
+
+/**
+ * After someone leaves the family, their Google account can still open the locked
+ * backup in Google Drive. This asks straight away whether to take it off too, so it
+ * is not forgotten (security audit finding 3). Potli cannot tell which Gmail
+ * address is theirs, so it lists them and the person chooses.
+ */
+function RemoveGoogleSheet({name, onDone}: {name: string; onDone(result: {ok: boolean; text: string} | null): void}) {
+  const sync = useSync();
+  const [isBusy, setBusy] = useState(false);
+  const accounts = (sync.people ?? []).filter(a => a.kind === 'user' && a.role !== 'owner');
+  const remove = async (a: DriveAccess) => {
+    setBusy(true);
+    const ok = await sync.removePerson(a);
+    setBusy(false);
+    const who = accessLabel(a).title;
+    onDone(ok ? {ok: true, text: t('{name} can no longer open the family backup.', {name: who})} : {ok: false, text: t('Could not remove {name}. Only the person who keeps the backup, or someone who can update it, can remove people.', {name: who})});
+  };
+  return (
+    <BottomSheet label={t('Stop {name} opening the family backup in Google Drive too?', {name})} isOpen onOpenChange={o => !o && onDone(null)} height="auto">
+      <VStack gap={3}>
+        <Text size="lg">{t('Their Google account can still open the locked backup. Choose their Gmail address to take it off.')}</Text>
+        {sync.peopleProblem && <Banner status="error" title={sync.peopleProblem} />}
+        {sync.people === null ? (
+          <Button label={t('Show Google accounts')} size="lg" width="100%" icon={<Icon icon={UsersIcon} />} onClick={() => void sync.loadPeople(true)} />
+        ) : accounts.length ? (
+          accounts.map(a => <Button key={a.key} label={accessLabel(a).title} variant="danger-soft" size="lg" width="100%" isLoading={isBusy} icon={<Icon icon={EnvelopeIcon} />} onClick={() => void remove(a)} />)
+        ) : (
+          <Text color="secondary">{t('No one else has a Gmail address on the backup.')}</Text>
+        )}
+        <Button label={t('Keep their Google access')} variant="ghost" size="lg" width="100%" onClick={() => onDone(null)} />
+      </VStack>
+    </BottomSheet>
   );
 }
 
