@@ -47,6 +47,7 @@ export function NavProvider({children}: {children: ReactNode}) {
     if (a?.kind === 'doc') return [{name: 'home'}, {name: 'item', id: a.itemId}];
     if (a?.kind === 'docs' && a.home) return [{name: 'home'}];
     if (a?.kind === 'connect' && a.home) return [{name: 'home'}];
+    if (kind === 'recovery') return [{name: 'home'}, {name: 'settings'}, {name: 'recoverySheet'}];
     if (kind === 'addPhone') return [{name: 'home'}, {name: 'family'}, {name: 'addPhone'}];
     if (kind === 'connect' || kind === 'share' || kind === 'sync' || kind === 'access' || kind === 'docs') return [{name: 'home'}, {name: 'settings'}];
     return [{name: 'home'}];

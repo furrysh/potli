@@ -27,6 +27,8 @@ import {About} from './screens/About';
 import {PrintList} from './screens/PrintList';
 import {RecoverySheet} from './screens/RecoverySheet';
 import {LostPhone} from './screens/LostPhone';
+import {Recover} from './screens/Recover';
+import {takeRecoveryLink} from './app/recoveryLink';
 import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
 import {useLanguage} from './i18n';
@@ -123,7 +125,11 @@ function Gate({isSplash}: {isSplash: boolean}) {
   const v = useVault();
   // A new language re-draws every screen below, keeping the open page and the unlocked locker.
   useLanguage();
-  if (isSplash || v.phase === 'starting') return <Splash />;
+  // A recovery sheet's link opens the family list for the person who takes over, on any phone.
+  const [heirLink, setHeirLink] = useState(takeRecoveryLink);
+  if (isSplash) return <Splash />;
+  if (heirLink) return <Recover start={heirLink} onBack={() => setHeirLink(null)} />;
+  if (v.phase === 'starting') return <Splash />;
   if (v.phase === 'broken') return <Broken />;
   if (v.phase === 'erased') return <ErasedScreen />;
   if (v.phase === 'new') return <Setup />;

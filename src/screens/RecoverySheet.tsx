@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Card} from '@astryxdesign/core/Card';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -11,7 +11,7 @@ import {DocumentTextIcon, PrinterIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {RecoverySheetPage, RecoverySheetPaper} from '../components/RecoverySheetPaper';
 import {useStore} from '../app/store';
-import {useSync} from '../app/sync';
+import {ensureGoogle, useSync} from '../app/sync';
 import {useNav} from '../app/nav';
 import {usePaper} from '../app/paper';
 import {useHoldOpen} from '../app/lock';
@@ -27,9 +27,9 @@ function madeOn(iso: string): string {
 }
 
 /**
- * The Family Recovery Sheet (architecture plan): one printed page with a code that,
- * together with the family's Potli file from Google Drive, lets someone outside the
- * family open the register and the scanned papers if the family cannot. The code can
+ * The Family Recovery Sheet (architecture plan): one printed page with a code and a
+ * QR link that let someone outside the family open the register and the scanned
+ * papers if the family cannot (older sheets also need the family's Potli file). The code can
  * never open PINs or passwords: it only opens a separate copy without them.
  *
  * The code exists only on this screen and on the paper. It is saved (as its public
@@ -39,7 +39,8 @@ export function RecoverySheet() {
   const {recovery, saveRecovery, profile} = useStore();
   const sync = useSync();
   const nav = useNav();
-  const [code, setCode] = useState<{code: string; madeAt: Date} | null>(null);
+  const [code, setCode] = useState<{code: string; madeAt: Date; file?: string} | null>(null);
+  const [isMaking, setMaking] = useState(false);
   const [holdUntil, setHoldUntil] = useState<number | null>(null);
   const [isAsking, setAsking] = useState(false);
   const [isSaving, setSaving] = useState(false);
@@ -51,11 +52,29 @@ export function RecoverySheet() {
   const connected = sync.status.state === 'idle' || sync.status.state === 'working' || sync.status.state === 'problem';
   const family = profile?.name ?? '';
 
-  const make = () => {
+  /**
+   * The sheet's QR code is a link (Kshitij, 14 Dec) to a small locked copy in Google
+   * Drive, so Potli first makes or reuses that file (a quick visit to Google when the
+   * pass has run out, and back here). If Google refuses a link, the sheet works the
+   * older way, with the family's Potli file.
+   */
+  const make = async () => {
+    if (!ensureGoogle(5, {kind: 'recovery'})) return;
+    setMaking(true);
+    const file = await sync.recoveryFile().catch(() => null);
+    setMaking(false);
     setPrinted(false);
-    setCode({code: newRecoveryCode(), madeAt: new Date()});
+    setCode({code: newRecoveryCode(), madeAt: new Date(), ...(file ? {file} : {})});
     setHoldUntil(Date.now() + HOLD_MS);
   };
+
+  // Back from Google after pressing Make: carry on.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (sync.backFrom !== 'recovery' || resumed.current || code) return;
+    resumed.current = true;
+    void make();
+  });
 
   const print = async () => {
     if (!code) return;
@@ -63,7 +82,7 @@ export function RecoverySheet() {
     const lock = recoveryPublicKey(code.code);
     if (recovery?.publicKey !== lock) {
       setSaving(true);
-      const ok = await saveRecovery(lock);
+      const ok = await saveRecovery(lock, code.file);
       setSaving(false);
       if (!ok) return;
       void sync.syncNow(false);
@@ -74,7 +93,7 @@ export function RecoverySheet() {
   const isSaved = !!code && recovery?.publicKey === recoveryPublicKey(code.code);
 
   // While printing, the paper gets only the A4 sheet.
-  if (paper.isPaper && code) return <RecoverySheetPage code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} />;
+  if (paper.isPaper && code) return <RecoverySheetPage code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} file={code.file} />;
 
   return (
     <Screen title={t('Family recovery sheet')}>
@@ -89,12 +108,14 @@ export function RecoverySheet() {
           width="100%"
           icon={<Icon icon={DocumentTextIcon} />}
           isDisabled={!connected}
-          onClick={make}
+          isLoading={isMaking}
+          onClick={() => void make()}
         />
       )}
       {code && !printed && (
         <>
           <Banner status="warning" title={t('Print this sheet now. The code is shown only once.')} />
+          {!code.file && <Banner status="info" title={t('Google did not allow a link for the family’s list, so the person who takes over will also need the family’s Potli file from Google Drive.')} />}
           <Button
             label={t('Print')}
             variant="primary"
@@ -113,7 +134,7 @@ export function RecoverySheet() {
           <Button label={t('Done')} variant="primary" size="lg" width="100%" onClick={() => nav.back()} />
         </>
       )}
-      {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} />}
+      {code && <RecoverySheetPaper code={code.code} family={family} madeAt={code.madeAt} home={homeOf(profile)} file={code.file} />}
       <Card padding={4}>
         <VStack gap={3}>
           <Heading level={2}>{t('One more step in your Google account')}</Heading>
