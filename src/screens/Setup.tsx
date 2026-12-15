@@ -25,12 +25,12 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
 import {BrandMark, LockFrame} from '../components/LockFrame';
-import {passwordProblem} from '../crypto/password';
+import {passwordProblem, suggestPassword} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
@@ -270,14 +270,20 @@ export function Setup() {
     }
   };
 
+  // Potli chooses the four words, so nobody has to invent a password (Kshitij, 15 Dec).
+  useEffect(() => {
+    if ((step === 'password' || step === 'join-password') && !pw) setPw(suggestPassword());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
   const pwHint = (
     <Banner
       status="info"
       icon={<Icon icon={PencilSquareIcon} />}
-      title={t('Pick four simple words with spaces')}
-      description={t('Like mango rain blue table. Write them on paper and keep it somewhere safe at home.')}
+      title={t('Potli chose four words for your password')}
+      description={t('Write them on paper and keep it somewhere safe at home. You can change them if you like.')}
     />
   );
+  const otherWords = <Button label={t('Suggest other words')} size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => setPw(suggestPassword())} />;
 
   if (step === 'recover') return <Recover onBack={() => setStep('welcome')} />;
 
@@ -429,7 +435,9 @@ export function Setup() {
             ))}
           </HStack>
         )}
-        <PasswordInput isAlwaysShown label={t('Your password')} description={t('Four simple words with spaces, written on paper.')} value={pw} onChange={setPw} hasAutoFocus />
+        {pwHint}
+        <PasswordInput isAlwaysShown label={t('Your password')} description={t('Four simple words with spaces, written on paper.')} value={pw} onChange={setPw} />
+        {otherWords}
         {pwProblem && <Banner status="warning" title={pwProblem} />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>
@@ -479,7 +487,8 @@ export function Setup() {
         }
       >
         {pwHint}
-        <PasswordInput isAlwaysShown label={t('Your password')} description={t('At least four words.')} value={pw} onChange={setPw} hasAutoFocus />
+        <PasswordInput isAlwaysShown label={t('Your password')} description={t('At least four words.')} value={pw} onChange={setPw} />
+        {otherWords}
         {pwProblem && <Banner status="warning" title={pwProblem} />}
         {problem && <Banner status="error" title={problem} />}
       </SetupFrame>

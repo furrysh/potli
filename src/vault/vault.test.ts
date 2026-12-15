@@ -63,7 +63,7 @@ describe('Vault', () => {
     expect((await s.load()).recovery).toBeNull();
     const lock = 'A'.repeat(43);
     await s.saveRecovery(lock, undefined, new Date('2026-12-14T10:00:00Z'));
-    expect((await s.load()).recovery).toEqual({publicKey: lock, madeAt: '2026-12-14T10:00:00.000Z', madeBy: s.memberId});
+    expect((await s.load()).recovery).toEqual({publicKey: lock, madeAt: '2026-12-14T10:00:00.000Z', madeBy: s.memberId, madeOnDevice: s.identity.deviceId});
     await expect(s.saveRecovery('not a lock')).rejects.toThrow();
     expect((await s.load()).recovery?.publicKey).toBe(lock);
     const a = s.heirKey(lock);

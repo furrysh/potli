@@ -115,13 +115,23 @@ export async function sendJoinRequest(remote: Remote, inv: Invite, request: Join
 
 /** Family phone: find the request made with this invite's secret, if it has arrived. */
 export async function findJoinRequest(remote: Remote, inv: Invite, now = Date.now()): Promise<JoinRequest | null> {
-  if (now > inv.expires) return null;
+  return (await findJoinRequests(remote, inv, now))[0] ?? null;
+}
+
+/**
+ * Every request made with this invite's secret, one per phone. More than one
+ * means someone else also has the code (a photo of the screen, a copied code):
+ * the family phone then allows neither (security audit finding 6).
+ */
+export async function findJoinRequests(remote: Remote, inv: Invite, now = Date.now()): Promise<JoinRequest[]> {
+  if (now > inv.expires) return [];
   const inbox = await readInbox(remote);
+  const out: JoinRequest[] = [];
   for (const r of inbox.requests) {
     const expected = mac(inv.secret, r.request);
-    if (expected.length === r.mac.length && sodium.memcmp(fromB64(expected), fromB64(r.mac))) return r.request;
+    if (expected.length === r.mac.length && sodium.memcmp(fromB64(expected), fromB64(r.mac)) && !out.some(x => x.deviceId === r.request.deviceId)) out.push(r.request);
   }
-  return null;
+  return out;
 }
 
 /**
