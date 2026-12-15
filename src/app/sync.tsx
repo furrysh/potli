@@ -17,6 +17,7 @@ import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
 import type {Session, Vault} from '../vault/vault';
 import {readLeaving, leaveNote, leaveNoteValid, type LeaveNote} from '../sync/leaving';
+import {accountNote, accountsToRemove, readAccounts, verifiedAccounts} from '../sync/accounts';
 import {waitingCount, type SyncedIndex} from '../sync/waiting';
 import {t} from '../i18n';
 import {phrase} from '../i18n/phrase';
@@ -163,9 +164,12 @@ function readSeen(text: string | null): Record<string, string> {
 }
 
 let access: GoogleAccess | null = null; // memory only (gone when Potli closes); opens only the locked family file
+/** This phone's Gmail address, once Google has said it (written, signed, in the family file's "seen" part). */
+let myEmail: string | null = null;
 
 export function forgetGoogle(): void {
   access = null;
+  myEmail = null;
 }
 
 export function rememberGoogle(a: GoogleAccess): void {
@@ -174,7 +178,11 @@ export function rememberGoogle(a: GoogleAccess): void {
   rememberGoogleAccount();
   void new Drive(a.token)
     .whoAmI()
-    .then(email => email && rememberGoogleAccount(email))
+    .then(email => {
+      if (!email) return;
+      myEmail = email.trim().toLowerCase();
+      rememberGoogleAccount(email);
+    })
     .catch(() => undefined);
 }
 
@@ -286,6 +294,13 @@ interface SyncApi {
   /** Read the list; `interactive` allows going to Google sign-in. */
   loadPeople(interactive: boolean): Promise<void>;
   removePerson(a: DriveAccess): Promise<boolean>;
+  /**
+   * Takes the Google accounts of phones that just left off the backup, by itself:
+   * each phone's own signed note says its Gmail address, and an address that a
+   * phone staying in the family also uses is kept. 'ask' when Potli cannot tell
+   * (a phone on an older Potli, no signal): then the family chooses.
+   */
+  removeGoogleOf(gone: {deviceId: string; signPublicKey: string}[]): Promise<'removed' | 'none' | 'ask'>;
   /** Documents on this phone not yet in Google Drive. */
   waitingDocs: number;
   /** Entries added, changed or deleted on this phone since the family copy last took them. */
@@ -399,6 +414,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
    * family uses the one file, the phone that made the folder clears out the old files.
    */
   const syncNowRef = useRef<((interactive: boolean) => Promise<unknown>) | null>(null);
+  /** Every phone's checked Gmail address seen this time Potli was open, kept after a phone leaves. */
+  const accountsSeen = useRef<Record<string, string>>({});
   const noteSeen = useCallback(
     async (drive: Drive, f: DriveFiles, at: number) => {
       const file = oneFile(drive, f.main!);
@@ -422,10 +439,21 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const before = leaving.length;
       leaving = leaving.filter(n => session.devices.has(n.deviceId));
       for (const id of Object.keys(map)) if (!session.devices.has(id)) delete map[id];
-      const mine = map[session.identity.deviceId];
-      if (!mine || at - Date.parse(mine) > SEEN_EVERY_MS || leaving.length !== before) {
-        map[session.identity.deviceId] = new Date(at).toISOString();
-        await file.write('seen', JSON.stringify(leaving.length ? {...map, leaving} : map));
+      // Each phone's Gmail address, so a person's Google access can go when they leave.
+      if (!myEmail) myEmail = (await drive.whoAmI().catch(() => '')).trim().toLowerCase() || null;
+      let accounts = readAccounts(text).filter(n => session.devices.has(n.deviceId));
+      const known = verifiedAccounts(accounts, session.devices);
+      Object.assign(accountsSeen.current, known);
+      const me = session.identity.deviceId;
+      const accountsBefore = readAccounts(text).length;
+      if (myEmail && known[me] !== myEmail) {
+        accounts = [...accounts.filter(n => n.deviceId !== me), accountNote(me, myEmail, at, b => session.signAsDevice(b))];
+        accountsSeen.current[me] = myEmail;
+      }
+      const mine = map[me];
+      if (!mine || at - Date.parse(mine) > SEEN_EVERY_MS || leaving.length !== before || accounts.length !== accountsBefore || (myEmail && known[me] !== myEmail)) {
+        map[me] = new Date(at).toISOString();
+        await file.write('seen', JSON.stringify({...map, ...(leaving.length ? {leaving} : {}), ...(accounts.length ? {accounts} : {})}));
       }
       if (removed) {
         onChanged();
@@ -621,7 +649,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const text = await file.read('seen');
       const note: LeaveNote = leaveNote(session.identity.deviceId, Date.now(), b => session.signAsDevice(b));
       const others = readLeaving(text).filter(n => n.deviceId !== note.deviceId);
-      await file.write('seen', JSON.stringify({...readSeen(text), leaving: [...others, note]}));
+      const accounts = readAccounts(text);
+      await file.write('seen', JSON.stringify({...readSeen(text), ...(accounts.length ? {accounts} : {}), leaving: [...others, note]}));
     })();
     // Never hold up Erase for long: with no signal, the phone is taken off when it joins again.
     await Promise.race([work.catch(() => undefined), new Promise(r => setTimeout(r, 12_000))]);
@@ -735,6 +764,31 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       }
     },
     [files, loadPeople],
+  );
+  const removeGoogleOf = useCallback(
+    async (gone: {deviceId: string; signPublicKey: string}[]): Promise<'removed' | 'none' | 'ask'> => {
+      if (!files?.main || !gone.length || !tokenValid()) return 'ask';
+      const drive = new Drive(access!.token);
+      try {
+        // Read the notes afresh, checked against the leaving phones' keys too.
+        const keys = new Map<string, {signPublicKey: string}>(session.devices);
+        for (const g of gone) keys.set(g.deviceId, g);
+        const known = {...accountsSeen.current, ...verifiedAccounts(readAccounts(await oneFile(drive, files.main).read('seen')), keys)};
+        const leavingIds = gone.map(g => g.deviceId);
+        const staying = [...session.devices.keys()].filter(id => !leavingIds.includes(id));
+        const {emails, unknown} = accountsToRemove(leavingIds, known, staying);
+        if (unknown) return 'ask';
+        const me = myEmail ?? known[session.identity.deviceId];
+        const take = (await listAccess(drive, files)).filter(a => a.kind === 'user' && a.role !== 'owner' && emails.includes(a.email) && a.email !== me);
+        for (const a of take) await removeAccess(drive, files, a);
+        return take.length ? 'removed' : 'none';
+      } catch {
+        return 'ask';
+      } finally {
+        await loadPeople(false);
+      }
+    },
+    [files, session, loadPeople],
   );
 
   const shareWith = useCallback(
@@ -929,7 +983,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [files, backup, kept, vault, saveFiles, lookAgainSoon]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson, removeGoogleOf}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

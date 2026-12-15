@@ -25,7 +25,7 @@ import {useHoldOpen} from '../app/lock';
 import type {DriveFiles} from '../google/drive';
 import {peekArrival} from '../google/auth';
 import {useVault} from '../app/vault';
-import {findJoinRequest, inviteCode, newInvite, readInviteCode, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
+import {findJoinRequests, inviteCode, newInvite, readInviteCode, SHOW_WORDS, wordsFor, type Invite} from '../sync/invite';
 import type {JoinRequest} from '../vault/vault';
 import {t} from '../i18n';
 
@@ -38,7 +38,7 @@ const GOOGLE_MINUTES = 40;
 interface AddPhoneDraft {
   code: string;
 }
-type Step = 'start' | 'code' | 'allow' | 'adding' | 'done' | 'refused';
+type Step = 'start' | 'code' | 'allow' | 'adding' | 'done' | 'refused' | 'two';
 
 function newMemberId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, '0')).join('');
@@ -130,17 +130,23 @@ export function AddPhone() {
     void start();
   });
 
+  // Keeps looking while Allow is on screen too: a second phone answering the same
+  // code means someone else has it, and then neither is allowed.
   useEffect(() => {
-    if (step !== 'code' || !invite || isExpired) return;
+    if ((step !== 'code' && step !== 'allow') || !invite || (step === 'code' && isExpired)) return;
     let alive = true;
     const tick = async () => {
       if (!alive || polling.current) return;
       polling.current = true;
       try {
         const r = await sync.remote(false);
-        const req = r ? await findJoinRequest(r, invite) : null;
-        if (alive && req && !devices.some(d => d.deviceId === req.deviceId)) {
-          setRequest(req);
+        const reqs = (r ? await findJoinRequests(r, invite) : []).filter(q => !devices.some(d => d.deviceId === q.deviceId));
+        if (!alive) return;
+        if (reqs.length > 1) {
+          setRequest(null);
+          setStep('two');
+        } else if (reqs.length === 1 && step === 'code') {
+          setRequest(reqs[0]);
           setStep('allow');
         }
       } catch {
@@ -304,6 +310,13 @@ export function AddPhone() {
             )}
           </VStack>
         </Dialog>
+      )}
+
+      {step === 'two' && (
+        <VStack gap={3}>
+          <Banner status="error" title={t('Two phones answered this code, so neither was added.')} description={t('Someone else may have the code, from a photo or a copy. Make a new code, and show it only to the phone beside you.')} />
+          <Button label={t('Make a new code')} variant="primary" size="lg" width="100%" onClick={() => void start(true)} />
+        </VStack>
       )}
 
       {step === 'refused' && (

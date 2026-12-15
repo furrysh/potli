@@ -295,6 +295,8 @@ export interface RecoveryInfo {
   publicKey: string;
   madeAt: string;
   madeBy: string;
+  /** The phone that made it, from the entry's signature (not from what the entry says). */
+  madeOnDevice?: string;
   /** The Drive file anyone with the sheet's link can download: the heir's copy and papers, locked. */
   file?: string;
 }
@@ -366,6 +368,22 @@ export class Session {
   removedFrom(log: DeviceEntry[]): boolean {
     const check = verifyDeviceLog(log);
     return check.ok && extendsLog(log, this.deviceLog) && !check.active.has(this.identity.deviceId) && check.known.has(this.identity.deviceId);
+  }
+
+  /**
+   * Whether a family copy can be trusted: it was signed by a phone still in the
+   * family, and its phone list is one this phone already has (or the start of
+   * it). A removed phone could otherwise keep writing copies that carry the
+   * phone list from before it was removed.
+   */
+  trustsCopy(log: DeviceEntry[], signer: string): boolean {
+    return this.devices.has(signer) && extendsLog(this.deviceLog, log);
+  }
+
+  /** When a phone was taken out of the family, if it was. */
+  private removedAt(deviceId: string): string | null {
+    for (const e of this.deviceLog) if (e.action === 'remove' && e.deviceId === deviceId) return e.when;
+    return null;
   }
 
   /**
@@ -458,7 +476,11 @@ export class Session {
       if (env.kind === 'members') members = r.body as Member[];
       else if (env.kind === 'family' && env.id === PROFILE_ID) profile = cleanProfile(r.body);
       else if (env.kind === 'family' && env.id === SHELVES_ID) docShelves = cleanShelves(r.body);
-      else if (env.kind === 'family' && env.id === RECOVERY_ID) recovery = cleanRecovery(r.body);
+      else if (env.kind === 'family' && env.id === RECOVERY_ID) {
+        // Who made the sheet is whoever signed it, whatever the entry claims.
+        const c = cleanRecovery(r.body);
+        recovery = c && {...c, madeBy: r.authorMember, madeOnDevice: env.author};
+      }
       else if (env.kind === 'family') refused++;
       else {
         const item = r.body as Item;
@@ -636,6 +658,9 @@ export class Session {
     if (mine && !isNewer(env, mine)) return 'same-or-older';
     const r = openRecord<unknown>(env, this.keys.recordKey, this.signers);
     if (!r.ok || env.kind !== (mine?.kind ?? env.kind)) return 'refused';
+    // Nothing a phone wrote after it was taken out of the family counts.
+    const gone = this.removedAt(env.author);
+    if (gone && !(Date.parse(env.at) < Date.parse(gone))) return 'refused';
     // The family's member list and its name and photo each live under one fixed id.
     if ((env.kind === 'members' && env.id !== MEMBERS_ID) || (env.kind === 'family' && !FAMILY_IDS.includes(env.id))) return 'refused';
     if (env.kind === 'item') {
