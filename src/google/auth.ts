@@ -11,7 +11,7 @@ export interface GoogleAccess {
 
 /** What Potli was doing when it went to Google, so it can carry on when it comes back. */
 export type GooglePurpose =
-  | {kind: 'connect'}
+  | {kind: 'connect'; home?: boolean}
   | {kind: 'sync'}
   | {kind: 'wake'}
   | {kind: 'access'}

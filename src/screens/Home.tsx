@@ -67,6 +67,15 @@ export function Home() {
           endContent={<Button label={t('Open')} onClick={() => nav.go({name: 'item', id: next.id})} />}
         />
       )}
+      {sync.backFrom === 'connect' && sync.googleMessage && <Banner status={sync.googleMessage.ok ? 'success' : 'error'} title={sync.googleMessage.text} />}
+      {sync.driveOff && (
+        <Banner
+          status="info"
+          title={t('Keep a safe copy in Google Drive')}
+          description={t('Right now everything is only on this phone. With a safe copy, nothing is lost if the phone is.')}
+          endContent={<Button label={t('Keep a safe copy')} onClick={() => void sync.connect(true).catch(() => false)} />}
+        />
+      )}
       {(sync.docs === 'needs-pick' || !!sync.files?.next) && (
         <Banner
           status="info"

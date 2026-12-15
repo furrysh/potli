@@ -27,7 +27,8 @@ const PASSKEY_PROBLEM: Record<string, string> = {
 /**
  * Fingerprint or face is the main way in (review F3: passkey with PRF, key held
  * by the phone's security chip). The password is the fallback; 3 wrong
- * passwords erase Potli from this phone. Fingerprint failures never count.
+ * passwords erase Potli from this phone once the family has a safe copy in
+ * Google Drive, and until then make it wait. Fingerprint failures never count.
  */
 export function LockScreen() {
   const v = useVault();
@@ -37,6 +38,16 @@ export function LockScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const wrong = v.wrongPasswords;
   const state = attemptState(wrong);
+  // With no safe copy yet, wrong passwords make the phone wait instead of erasing it.
+  const isSafe = v.safeCopy;
+  const [now, setNow] = useState(() => Date.now());
+  const isWaiting = !isSafe && v.waitUntil > now;
+  const minutes = Math.max(1, Math.ceil((v.waitUntil - now) / 60_000));
+  useEffect(() => {
+    if (!isWaiting) return;
+    const tick = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(tick);
+  }, [isWaiting]);
   // Two families or more on this phone: say which one this is, and offer the others.
   const open = v.families.filter(f => f.isSetUp).length > 1 ? v.families.find(f => f.isOpen) : undefined;
   const isSeveral = !!open;
@@ -44,11 +55,12 @@ export function LockScreen() {
   const [hasInvite] = useState(() => location.hash.startsWith('#join='));
 
   const tryPassword = async () => {
-    if (!password.trim() || isChecking) return;
+    if (!password.trim() || isChecking || isWaiting) return;
     setChecking(true);
     setProblem(null);
     const r = await v.unlockWithPassword(password);
     setPassword('');
+    setNow(Date.now());
     if (!r.ok) setChecking(false);
   };
 
@@ -152,11 +164,19 @@ export function LockScreen() {
           <Card padding={4}>
           <VStack gap={3}>
             <PasswordInput label={t('Your password')} description={t('The words you chose when you set up Potli.')} value={password} onChange={setPassword} onEnter={tryPassword} hasAutoFocus={!v.hasPasskey} />
-            {state === 'warn' && <Banner status="warning" title={t('That password did not work.')} description={t('{n} tries left.', {n: MAX_PASSWORD_TRIES - wrong})} />}
-            {state === 'last' && (
+            {isSafe && state === 'warn' && <Banner status="warning" title={t('That password did not work.')} description={t('{n} tries left.', {n: MAX_PASSWORD_TRIES - wrong})} />}
+            {isSafe && state === 'last' && (
               <Banner status="error" title={isSeveral ? t('One more wrong password erases this family from this phone.') : t('One more wrong password erases Potli from this phone.')} description={v.hasPasskey ? t('If you are not sure, use your fingerprint instead.') : t('If you are not sure, stop and ask a family member.')} />
             )}
-            <Button label={isChecking ? t('Checking…') : t('Unlock')} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} onClick={tryPassword} />
+            {isWaiting && <Banner status="warning" title={t('Please wait a little before trying again.')} description={minutes === 1 ? t('You can try again in 1 minute.') : t('You can try again in {n} minutes.', {n: minutes})} />}
+            {!isSafe && !isWaiting && wrong > 0 && (
+              <Banner
+                status="warning"
+                title={t('That password did not work.')}
+                description={wrong === MAX_PASSWORD_TRIES - 1 ? t('After one more wrong password, Potli asks you to wait a minute.') : v.hasPasskey ? t('If you are not sure, use your fingerprint instead.') : t('If you are not sure, stop and ask a family member.')}
+              />
+            )}
+            <Button label={isChecking ? t('Checking…') : t('Unlock')} variant={v.hasPasskey ? 'secondary' : 'primary'} size="lg" width="100%" isLoading={isChecking} isDisabled={isWaiting} onClick={tryPassword} />
           </VStack>
           </Card>
         ) : (
@@ -173,7 +193,13 @@ export function LockScreen() {
         </Card>
       )}
       <OpenOtherFamily />
-      <Text type="supporting" color="secondary" justify="center">{isSeveral ? t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases this family from this phone. The other families stay.', {MAX_PASSWORD_TRIES}) : t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.', {MAX_PASSWORD_TRIES})}</Text>
+      <Text type="supporting" color="secondary" justify="center">
+        {!isSafe
+          ? t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli asks you to wait before trying again.', {MAX_PASSWORD_TRIES})
+          : isSeveral
+            ? t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases this family from this phone. The other families stay.', {MAX_PASSWORD_TRIES})
+            : t('After {MAX_PASSWORD_TRIES} wrong passwords, Potli erases itself from this phone.', {MAX_PASSWORD_TRIES})}
+      </Text>
       <Badge variant="warning" label={t('Test version: use made-up data only')} />
       <Text type="supporting" color="secondary" justify="center">{t('Version {APP_VERSION}', {APP_VERSION})}
       </Text>
