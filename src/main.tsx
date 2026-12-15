@@ -42,10 +42,11 @@ import '@fontsource/noto-sans-oriya/oriya-700.css';
 import App from './App';
 import {registerOfflineCopy} from './app/install';
 import {wakeGoogle, PENDING_KEY} from './google/auth';
-import {updateOnOpen} from './app/update';
+import {updateBeforeLink, updateOnOpen} from './app/update';
 
 // A new release that came in the background takes over first (app/update.ts), then Google is renewed.
-const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && (await updateOnOpen())) || (await wakeGoogle());
+// Opened from a QR link, Potli first makes sure it runs the newest release, which knows the link.
+const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && ((await updateOnOpen()) || (await updateBeforeLink()))) || (await wakeGoogle());
 void leave().then(leaving => {
   if (leaving) return;
   createRoot(document.getElementById('root')!).render(
