@@ -26,6 +26,7 @@ import {Bin} from './screens/Bin';
 import {About} from './screens/About';
 import {PrintList} from './screens/PrintList';
 import {RecoverySheet} from './screens/RecoverySheet';
+import {LostPhone} from './screens/LostPhone';
 import {Recover} from './screens/Recover';
 import {takeRecoveryLink} from './app/recoveryLink';
 import {ScreenMotion} from './components/Motion';
@@ -70,6 +71,8 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
       return <PrintList memberId={route.memberId} />;
     case 'recoverySheet':
       return <RecoverySheet />;
+    case 'lostPhone':
+      return <LostPhone />;
     default:
       // A page from an older version (kept in a draft across an update) opens Home instead.
       return <Home />;

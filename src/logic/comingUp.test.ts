@@ -29,4 +29,8 @@ describe('coming up', () => {
     ]);
     expect(dueOf(items[2], today)).toBeNull();
   });
+  it('shows a passport or licence renewal 90 days ahead', () => {
+    const items = [item('p', [['Valid until', '1 Mar 2027']], {type: 'document'}), item('q', [['Valid until', '1 Jun 2027']], {type: 'document'})];
+    expect(comingUp(items, today).map(d => [d.itemId, d.kind])).toEqual([['p', 'renew']]);
+  });
 });

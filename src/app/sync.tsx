@@ -31,6 +31,12 @@ const BACKUP_NO_KEY = 'backupNo';
 const MIRROR_INFO_KEY = 'mirrorInfo';
 /** Only on the phone whose Google account holds the second backup. */
 const MIRROR_KEY = 'mirrorKept';
+/** When this phone last tried to start the second backup by itself (once a day at most). */
+const AUTO_BACKUP_KEY = 'autoBackupTried';
+/** Since when the family copy could not be reached (cleared once it can be again). */
+const LOST_SINCE_KEY = 'mainLostSince';
+/** How long the family copy stays out of reach before the family moves to the second backup (a Google outage passes sooner). */
+export const SWITCH_AFTER_MS = 3 * 24 * 60 * 60_000;
 /** Old versions of the family file are deleted at most once a day. */
 let prunedAt = 0;
 /** How often each phone notes in the family file that it is still in touch. */
@@ -325,6 +331,8 @@ interface SyncApi {
   keepBackup(): Promise<'ok' | 'same-account' | 'failed'>;
   /** Makes the second backup the family copy (when the first is lost). May go to Google to pick it. */
   switchToBackup(): Promise<boolean>;
+  /** The family copy has been out of reach for days and a second backup exists: this phone needs one step to move to it. */
+  backupMoved: boolean;
   /**
    * The Drive file for a new recovery sheet's link: this phone's own from before, or
    * a new one, open to anyone with its id. Null when Google refused (some work and
@@ -370,6 +378,17 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     keptRef.current = kept;
   }, [kept]);
   const [mainLost, setMainLost] = useState(false);
+  const [lostSince, setLostSince] = useState<number | null>(null);
+  /** Notes when the family copy went out of reach (or clears it), kept across restarts. */
+  const noteLost = useCallback(
+    async (lost: boolean) => {
+      const was = (await vault.setting<number | null>(LOST_SINCE_KEY)) ?? null;
+      const since = lost ? (was ?? Date.now()) : null;
+      if (since !== was) await vault.saveSetting(LOST_SINCE_KEY, since);
+      setLostSince(since);
+    },
+    [vault],
+  );
   const [linkHealth, setLinkHealth] = useState<LinkHealth>('ok');
   useEffect(() => {
     void (async () => setLinkHealth(linkHealthFor((await vault.setting<LinkCheck>(LINK_CHECK_KEY)) ?? null, (await session.load()).recovery?.file)))().catch(() => undefined);
@@ -385,7 +404,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const no = (await vault.setting<string>(BACKUP_NO_KEY)) ?? null;
       const mi = (await vault.setting<MirrorInfo | null>(MIRROR_INFO_KEY)) ?? null;
       const mk = (await vault.setting<MirrorKept | null>(MIRROR_KEY)) ?? null;
+      const ls = (await vault.setting<number | null>(LOST_SINCE_KEY)) ?? null;
       if (!alive) return;
+      setLostSince(ls);
+      if (ls) setMainLost(true);
       setBackup(mi);
       setKept(mk);
       setBackupNo(no);
@@ -511,6 +533,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       let k = (await vault.setting<MirrorKept | null>(MIRROR_KEY)) ?? null;
       // Switched to it, or another phone keeps it now: this phone stops copying.
       if (k && (k.file === f.main || (info && info.deviceId !== session.identity.deviceId))) {
+        // Two phones started one at the same time: this one's copy is not needed, so it goes.
+        if (k.file !== f.main && info && info.file !== k.file) await drive.trash(k.folder).catch(() => undefined);
         await vault.saveSetting(MIRROR_KEY, null);
         setKept(null);
         k = null;
@@ -534,6 +558,52 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       await shareMirror(drive, f, k.folder).catch(() => undefined);
     },
     [session, vault, myName, shareMirror],
+  );
+
+  /**
+   * Makes the second backup in this phone's Google account. Not in the account that
+   * holds the family copy: losing that account would lose both.
+   */
+  const startBackup = useCallback(
+    async (drive: Drive, f: DriveFiles): Promise<'ok' | 'same-account' | 'failed'> => {
+      if (!f.main) return 'failed';
+      try {
+        const owner = (await listAccess(drive, f)).find(a => a.role === 'owner');
+        const me = (await drive.whoAmI()).toLowerCase();
+        if (owner && me && owner.email === me) return 'same-account';
+        const folder = await drive.createFolder(backupFolderName((await session.load()).profile?.name));
+        const file = await drive.createFile('potli-family-backup', folder, (await drive.read(f.main)) ?? '');
+        const k: MirrorKept = {folder, file, version: await drive.version(f.main).catch(() => ''), at: Date.now()};
+        await vault.saveSetting(MIRROR_KEY, k);
+        setKept(k);
+        const note: MirrorInfo = {file, deviceId: session.identity.deviceId, by: await myName(), at: new Date(k.at).toISOString()};
+        await oneFile(drive, f.main).write('mirror', JSON.stringify(note));
+        setBackup(note);
+        await vault.saveSetting(MIRROR_INFO_KEY, note);
+        await shareMirror(drive, f, folder).catch(() => undefined);
+        return 'ok';
+      } catch {
+        return 'failed';
+      }
+    },
+    [session, vault, myName, shareMirror],
+  );
+
+  /**
+   * The second backup starts by itself (Kshitij, 15 Dec: Potli decides, nobody
+   * hunts for a button): the first phone on another Google account that updates
+   * the family copy keeps it. Tried once a day at most, never with a Google pop-up.
+   */
+  const autoBackup = useCallback(
+    async (drive: Drive, f: DriveFiles) => {
+      if (!f.main || f.folder || keptRef.current) return;
+      if ((await vault.setting<MirrorInfo | null>(MIRROR_INFO_KEY)) ?? null) return;
+      const tried = (await vault.setting<number>(AUTO_BACKUP_KEY)) ?? 0;
+      if (Date.now() - tried < 24 * 60 * 60_000) return;
+      await vault.saveSetting(AUTO_BACKUP_KEY, Date.now());
+      await startBackup(drive, f);
+    },
+    [vault, startBackup],
   );
 
   // One sync at a time: a new request waits for the one in progress.
@@ -617,8 +687,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
               setLinkHealth(linkHealthFor(check, (await session.load()).recovery?.file));
               await noteSeen(drive, f, at).catch(() => undefined);
               await keepMirror(drive, f).catch(() => undefined);
+              await autoBackup(drive, f).catch(() => undefined);
             }
             setMainLost(false);
+            void noteLost(false).catch(() => undefined);
             void vault.markSafeCopy(true).catch(() => undefined);
           } else setStatus({state: 'problem', message: t(PROBLEM[res.problem]), copy});
           return res;
@@ -626,6 +698,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
           // Gone (deleted, or its Google account closed) or no longer shared with this account.
           const lost = e instanceof DriveError && (e.status === 404 || e.status === 403);
           setMainLost(lost);
+          if (lost) void noteLost(true).catch(() => undefined);
           // Gone: until a copy is kept again, wrong passwords make the phone wait instead of erasing it.
           if (lost) void vault.markSafeCopy(false).catch(() => undefined);
           setStatus({state: 'problem', message: lost ? t('The family copy in Google Drive cannot be reached.') : t('Could not reach Google Drive. Your entries on this phone are fine; Potli will try again.'), copy});
@@ -636,7 +709,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       queue.current = next;
       return next;
     },
-    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror, countWaiting],
+    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror, autoBackup, noteLost, countWaiting],
   );
   useEffect(() => {
     syncNowRef.current = syncNow;
@@ -903,27 +976,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     if (!files?.main) return 'failed';
     const token = await driveToken(true, {kind: 'sync'});
     if (!token) return 'failed';
-    const drive = new Drive(token);
-    try {
-      // A second backup in the same Google account would be lost with the first.
-      const owner = (await listAccess(drive, files)).find(a => a.role === 'owner');
-      const me = (await drive.whoAmI()).toLowerCase();
-      if (owner && me && owner.email === me) return 'same-account';
-      const folder = await drive.createFolder(backupFolderName((await session.load()).profile?.name));
-      const file = await drive.createFile('potli-family-backup', folder, (await drive.read(files.main)) ?? '');
-      const k: MirrorKept = {folder, file, version: await drive.version(files.main).catch(() => ''), at: Date.now()};
-      await vault.saveSetting(MIRROR_KEY, k);
-      setKept(k);
-      const note: MirrorInfo = {file, deviceId: session.identity.deviceId, by: await myName(), at: new Date(k.at).toISOString()};
-      await oneFile(drive, files.main).write('mirror', JSON.stringify(note));
-      setBackup(note);
-      await vault.saveSetting(MIRROR_INFO_KEY, note);
-      await shareMirror(drive, files, folder).catch(() => undefined);
-      return 'ok';
-    } catch {
-      return 'failed';
-    }
-  }, [files, session, vault, myName, shareMirror]);
+    return startBackup(new Drive(token), files);
+  }, [files, startBackup]);
 
   const recoveryFile = useCallback(async (): Promise<string | null> => {
     const token = await driveToken(false);
@@ -973,6 +1027,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       setBackup(null);
       await saveFiles({folder: kept.folder, main: kept.file});
       setMainLost(false);
+      await noteLost(false);
       return true;
     }
     // Other phones pick it once in Google (it was shared with every family account).
@@ -980,10 +1035,18 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     await saveFiles({folder: '', main: files.main, next: backup.file});
     goToGoogle({kind: 'docs'}, [backup.file]);
     return true;
-  }, [files, backup, kept, vault, saveFiles, lookAgainSoon]);
+  }, [files, backup, kept, vault, saveFiles, noteLost, lookAgainSoon]);
+
+  // Out of reach for days: the phone that keeps the second backup moves the family to it by
+  // itself. Every other phone then finds the move on Home (Google asks each to select the file once).
+  const keepsTheBackup = !!kept && !!backup && kept.file === backup.file;
+  const lostLong = mainLost && !!backup && lostSince !== null && Date.now() - lostSince > SWITCH_AFTER_MS;
+  useEffect(() => {
+    if (lostLong && keepsTheBackup) void switchToBackup().then(ok => ok && setTimeout(() => void syncNowRef.current?.(false), 500));
+  }, [lostLong, keepsTheBackup, switchToBackup]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson, removeGoogleOf}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, backupMoved: lostLong && !keepsTheBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson, removeGoogleOf}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {
