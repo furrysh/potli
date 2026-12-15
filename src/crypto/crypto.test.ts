@@ -2,7 +2,7 @@
 import {beforeAll, describe, expect, it} from 'vitest';
 import {open, seal} from './aead';
 import {deviceIdentity, familyKeys, newSecret, openFamilyKey, sealFamilyKeyFor, sign, verify} from './keys';
-import {cleanPassword, passwordKey, passwordProblem} from './password';
+import {cleanPassword, passwordKey, passwordProblem, suggestPassword, SUGGEST_WORD_COUNT} from './password';
 import {cryptoReady, fromB64, random, utf8} from './sodium';
 
 beforeAll(cryptoReady);
@@ -85,5 +85,23 @@ describe('master password', () => {
     expect(a).toEqual(b);
     expect(a).not.toEqual(c);
     expect(a).toHaveLength(32);
+  });
+});
+
+describe('suggested password', () => {
+  it('is four different everyday words that pass the password rule', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const p = suggestPassword();
+      const words = p.split(' ');
+      expect(words).toHaveLength(4);
+      expect(new Set(words).size).toBe(4);
+      for (const w of words) expect(w).toMatch(/^[a-z]{3,9}$/);
+      expect(passwordProblem(p)).toBeNull();
+      seen.add(p);
+    }
+    // Random each time, from a list big enough to be hard to guess.
+    expect(seen.size).toBe(200);
+    expect(SUGGEST_WORD_COUNT).toBeGreaterThanOrEqual(400);
   });
 });

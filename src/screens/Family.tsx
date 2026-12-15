@@ -59,9 +59,14 @@ export function Family() {
   const [relation, setRelation] = useState('');
   const [removing, setRemoving] = useState<ActiveDevice | null>(null);
   const [removed, setRemoved] = useState<{ok: boolean; text: string} | null>(null);
-  // Who just left the family, so their Google account can be taken off the backup too (security audit finding 3).
+  // Who just left the family: their Google account comes off the backup too (security audit finding 3).
+  // Potli does it by itself (Kshitij, 15 Dec: take options away); it asks only when it cannot tell which address is theirs.
   const [driveFor, setDriveFor] = useState<string | null>(null);
-  const askDrive = (name: string) => {
+  const [driveGone, setDriveGone] = useState<string | null>(null);
+  const takeOffGoogle = async (name: string, gone: ActiveDevice[]) => {
+    const r = await sync.removeGoogleOf(gone);
+    if (r === 'removed') setDriveGone(t('{name} can no longer open the family backup in Google Drive either.', {name}));
+    if (r !== 'ask') return;
     if (sync.people === null) void sync.loadPeople(false);
     setDriveFor(name);
   };
@@ -111,12 +116,13 @@ export function Family() {
     const person = members.find(m => m.id === d.memberId);
     const goes = ok && !left && !!person && person.id !== me && !person.caretakerId;
     if (goes) await leave(person.id);
-    if (goes) askDrive(person.name);
+    setDriveGone(null);
     setRemoved(
       ok
-        ? {ok: true, text: goes ? t('{deviceName} is out of the family, and so is {name}, who has no other phone. If {name2} should no longer open the backup at all, remove their Google account below.', {deviceName: d.deviceName, name: person.name, name2: person.name}) : t('{deviceName} is out of the family.', {deviceName: d.deviceName})}
+        ? {ok: true, text: goes ? t('{deviceName} is out of the family, and so is {name}, who has no other phone.', {deviceName: d.deviceName, name: person.name}) : t('{deviceName} is out of the family.', {deviceName: d.deviceName})}
         : {ok: false, text: t('Could not remove {deviceName}. Try again.', {deviceName: d.deviceName})},
     );
+    if (goes) await takeOffGoogle(person.name, [d]);
   };
 
   // Swipe a person's name to the left to take them off the list, with all their phones.
@@ -139,8 +145,9 @@ export function Family() {
     let ok = true;
     for (const d of theirs) ok = (await sync.removePhone(d.deviceId)) && ok;
     ok = ok && (await leave(m.id));
-    if (ok && theirs.length) askDrive(m.name);
+    setDriveGone(null);
     setRemoved(ok ? {ok: true, text: !theirs.length ? t('{name} is off the family list.', {name: m.name}) : theirs.length === 1 ? t('{name} is off the family list, with their phone.', {name: m.name}) : t('{name} is off the family list, with their {n} phones.', {name: m.name, n: theirs.length})} : {ok: false, text: t('Could not remove {name}. Try again.', {name: m.name})});
+    if (ok && theirs.length) await takeOffGoogle(m.name, theirs);
   };
 
   return (
@@ -166,6 +173,7 @@ export function Family() {
 
       <Button label={t('Add a phone or laptop')} variant="primary" size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => nav.go({name: 'addPhone'})} />
       {removed && <Banner status={removed.ok ? 'success' : 'error'} title={removed.text} />}
+      {driveGone && <Banner status="success" title={driveGone} />}
 
       {members.map(m => {
         const mine = devices.filter(d => d.memberId === m.id);
@@ -485,9 +493,9 @@ function GoogleAccounts() {
 
 /**
  * After someone leaves the family, their Google account can still open the locked
- * backup in Google Drive. This asks straight away whether to take it off too, so it
- * is not forgotten (security audit finding 3). Potli cannot tell which Gmail
- * address is theirs, so it lists them and the person chooses.
+ * backup in Google Drive. Potli takes it off by itself when it knows their address;
+ * this sheet is only for when it cannot tell (a phone on an older Potli, or no
+ * signal), so it is not forgotten (security audit finding 3).
  */
 function RemoveGoogleSheet({name, onDone}: {name: string; onDone(result: {ok: boolean; text: string} | null): void}) {
   const sync = useSync();
