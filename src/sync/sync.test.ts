@@ -6,7 +6,7 @@ import {MemoryKV} from '../vault/storage';
 import {Vault} from '../vault/vault';
 import {sealRecord} from '../vault/records';
 import {syncOnce, type FamilyFile} from './engine';
-import {findJoinRequest, inviteCode, newInvite, readInviteCode, sendJoinRequest, wordsFor} from './invite';
+import {findJoinRequest, findJoinRequests, inviteCode, newInvite, readInviteCode, sendJoinRequest, wordsFor} from './invite';
 import {MemoryRemote} from './remote';
 
 const fast = {memoryKiB: 1024, iterations: 1};
@@ -167,6 +167,17 @@ describe('family sync through a shared copy', () => {
 
 
 describe('invite code', () => {
+  it('finds every phone that answered the same code, so two at once can be refused', async () => {
+    const remote = new MemoryRemote();
+    const inv = newInvite(Date.now(), ['famId123456'], 'approverId');
+    const one = (await Vault.open(new MemoryKV(), fast)).prepareJoin({memberName: 'Dad', deviceName: "Dad's phone"});
+    const two = (await Vault.open(new MemoryKV(), fast)).prepareJoin({memberName: 'Dad', deviceName: "Dad's phone"});
+    await sendJoinRequest(remote, inv, one.request);
+    expect((await findJoinRequests(remote, inv)).length).toBe(1);
+    await sendJoinRequest(remote, inv, two.request);
+    expect((await findJoinRequests(remote, inv)).map(r => r.deviceId).sort()).toEqual([one.request.deviceId, two.request.deviceId].sort());
+  });
+
   it('reads a pasted invite link as well as the bare code', () => {
     const inv = newInvite(Date.now(), ['famId123456', 'inboxId1234'], 'approverId');
     const code = inviteCode(inv);
@@ -187,6 +198,20 @@ describe('invite code', () => {
     expect(both).toMatchObject({family: 'Sharma', member: 'निक्का', files: ['famId123456', 'docsId123456']});
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))).toMatchObject({member: 'Nikka'});
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))?.family).toBeUndefined();
+  });
+});
+
+describe('the recovery sheet', () => {
+  it('says who made it from the signature, not from what the entry claims', async () => {
+    const {mom, dad, dadId} = await family();
+    // A tampered copy of Dad's app makes a new sheet that claims Mom made it.
+    const keys = (dad as unknown as {keys: {recordKey: Uint8Array; blindKey: Uint8Array}}).keys;
+    const body = {publicKey: 'B'.repeat(43), madeAt: new Date().toISOString(), madeBy: mom.memberId};
+    const forged = sealRecord({kind: 'family', id: 'family-recovery', version: 1, body, ...keys, device: dad.identity});
+    expect(await mom.acceptEnvelope(forged)).toBe('accepted');
+    const r = (await mom.load()).recovery;
+    expect(r?.madeBy).toBe(dadId);
+    expect(r?.madeOnDevice).toBe(dad.identity.deviceId);
   });
 });
 
@@ -212,6 +237,43 @@ describe('removing a lost phone', () => {
     const r = await syncOnce(mom, remote);
     expect(r.ok).toBe(true);
     expect((await mom.load()).items.map(i => i.id)).toEqual(['d1']);
+  });
+
+  it('a removed phone cannot slip back in with a family copy that carries the old phone list', async () => {
+    const {remote, mom, dad, dadId} = await family();
+    await dad.saveItem(card('d1', dadId));
+    await syncOnce(dad, remote);
+    await syncOnce(mom, remote);
+    // Dad's lost phone kept a copy of the family copy from before it was removed.
+    const stale = new MemoryRemote();
+    for (const [name, text] of remote.files) stale.files.set(name, text);
+
+    await mom.removeDevice(dad.identity.deviceId);
+    expect((await syncOnce(mom, remote)).ok).toBe(true);
+
+    // It writes new entries against that old copy, then puts it back in Google Drive.
+    await dad.saveItem(card('d2', dadId));
+    expect((await syncOnce(dad, stale)).ok).toBe(true);
+    await dad.saveItem(card('d3', dadId));
+    expect((await syncOnce(dad, stale)).ok).toBe(true);
+    for (const [name, text] of stale.files) remote.files.set(name, text);
+
+    // Mom's phone does not read it, and writes the family copy again from what it trusts.
+    const r = await syncOnce(mom, remote);
+    expect(r.ok && r.wrote).toBe(true);
+    expect((await mom.load()).items.map(i => i.id)).toEqual(['d1']);
+    const fam = JSON.parse(remote.files.get('family')!) as FamilyFile;
+    expect(fam.signer).toBe(mom.identity.deviceId);
+    expect(fam.deviceLog.length).toBe(mom.deviceLog.length);
+    expect(Object.keys(fam.sealedKeys)).toEqual([mom.identity.deviceId]);
+  });
+
+  it('an entry a removed phone wrote after its removal is refused even when another phone passes it on', async () => {
+    const {mom, dad, dadId} = await family();
+    await mom.removeDevice(dad.identity.deviceId);
+    await dad.saveItem(card('d9', dadId));
+    const env = (await dad.envelopes()).find(e => e.id === 'd9')!;
+    expect(await mom.acceptEnvelope(env)).toBe('refused');
   });
 
   it('a phone cannot remove itself, and a removed phone cannot be added back under the same keys', async () => {

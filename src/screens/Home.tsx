@@ -26,6 +26,7 @@ import {
 } from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {HomeSkeleton} from '../components/Loading';
+import {RecoveryChanged} from '../components/RecoveryChanged';
 import {useDeleteWithUndo} from '../components/useDeleteWithUndo';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
@@ -60,6 +61,7 @@ export function Home() {
       {notices.map(n => (
         <Banner key={n} status="info" title={n} description={t('Added by a family member, checked in person.')} isDismissable onDismiss={() => dismissNotice(n)} />
       ))}
+      <RecoveryChanged />
       {next && (
         <Banner
           status="info"
