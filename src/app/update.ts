@@ -100,6 +100,29 @@ export async function updateOnOpen(): Promise<boolean> {
   return false;
 }
 
+/**
+ * Opened from a recovery sheet's or a joining QR link (Kshitij, 15 Dec: a sheet's QR
+ * opened the normal setup). A phone that had opened Potli before keeps that release
+ * and starts it first, even when it is too old to know the link. So when a link opens
+ * Potli, it first asks for the newest release (a few seconds at most) and switches to
+ * it; the link stays in the address, so the new release reads it.
+ */
+export async function updateBeforeLink(): Promise<boolean> {
+  if (!/^#(recover|join)=/.test(location.hash) || !navigator.onLine) return false;
+  const reg = await registration();
+  if (!reg) return false;
+  try {
+    const asked = await Promise.race([reg.update().then(() => true, () => false), new Promise<false>(r => setTimeout(() => r(false), 4000))]);
+    if (!asked) return false;
+  } catch {
+    return false;
+  }
+  sessionStorage.setItem(CHECKED_KEY, String(Date.now()));
+  const coming = reg.installing ?? reg.waiting;
+  if (!coming || !(await installed(coming, 10_000)) || !reg.waiting) return false;
+  return applyUpdate();
+}
+
 /** Looks for a new release in the background, at most every half hour. */
 export function lookForUpdateQuietly(): void {
   const last = Number(sessionStorage.getItem(CHECKED_KEY) ?? 0);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {beforeAll, describe, expect, it} from 'vitest';
-import {CODE_LENGTH, cleanRecoveryCode, groupCode, isRecoveryQr, newRecoveryCode, openWithRecovery, recoveryPublicKey, recoveryQrText, sealToRecovery} from './recovery';
+import {CODE_LENGTH, cleanRecoveryCode, groupCode, isRecoveryQr, newRecoveryCode, openWithRecovery, readRecoveryQr, recoveryPublicKey, recoveryQrText, sealToRecovery} from './recovery';
 import {cryptoReady, random} from './sodium';
 
 beforeAll(cryptoReady);
@@ -31,6 +31,22 @@ describe('family recovery code', () => {
     expect(isRecoveryQr(code)).toBe(false);
     expect(isRecoveryQr('potli-invite:abc')).toBe(false);
     expect(cleanRecoveryCode(qr)).toBe(code);
+  });
+
+  it('can be a link that any phone camera opens, with the link copy’s Drive file', () => {
+    const code = newRecoveryCode();
+    const file = '1AbC-dEf_GhIjKlMnOpQrStUvWxYz012';
+    const qr = recoveryQrText(code, {site: 'https://potli.furrysh.com/', file});
+    expect(qr).toBe(`https://potli.furrysh.com/#recover=${code}.${file}`);
+    expect(isRecoveryQr(qr)).toBe(true);
+    expect(readRecoveryQr(qr)).toEqual({code, file});
+    expect(cleanRecoveryCode(qr)).toBe(code);
+    // Older sheets and a typed code still read; a link with a bad file keeps only the code.
+    expect(readRecoveryQr(recoveryQrText(code))).toEqual({code});
+    expect(readRecoveryQr(groupCode(code))).toEqual({code});
+    expect(readRecoveryQr(`https://potli.furrysh.com/#recover=${code}.bad/../x`)).toEqual({code});
+    expect(readRecoveryQr('https://potli.furrysh.com/#recover=nope.' + file)).toBeNull();
+    expect(isRecoveryQr('https://potli.furrysh.com/#join=potli:1:abc')).toBe(false);
   });
 
   it('opens what was sealed to it, and nothing opens with another code', () => {

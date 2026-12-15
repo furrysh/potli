@@ -64,10 +64,18 @@ export function familyKeys(familyKey: Uint8Array): FamilyKeys {
 /**
  * The key of the heir's copy (Family Recovery Sheet): the family register and the
  * papers' keys, never PINs or passwords. Every family phone works it out from the
- * family key; the sheet's code opens it, and nothing else.
+ * family key and the sheet's public lock, so each sheet has a key of its own: once a
+ * new sheet is printed, someone who kept an old paper and an old copy still cannot
+ * open the new copy (the copy is reachable by a link, Kshitij, 14 Dec). The sheet's
+ * code opens it, and nothing else.
  */
-export function heirKeyFrom(familyKey: Uint8Array): Uint8Array {
-  return subkey(familyKey, 3, 'PotliFam');
+export function heirKeyFrom(familyKey: Uint8Array, sheetLock: string): Uint8Array {
+  const base = subkey(familyKey, 3, 'PotliFam');
+  try {
+    return hash(`potli/heir/sheet/${sheetLock}`, 32, base);
+  } finally {
+    sodium.memzero(base);
+  }
 }
 
 /** The family key, locked so only one device (its box key) can open it. */

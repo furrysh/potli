@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
@@ -21,7 +21,9 @@ import {usePaper} from '../app/paper';
 import {PaperEntry, PaperHead, PaperPages, type PaperBlock} from '../components/PaperPages';
 import {cryptoReady} from '../crypto/sodium';
 import type {Sealed} from '../crypto/aead';
-import {cleanRecoveryCode, isRecoveryQr} from '../crypto/recovery';
+import {cleanRecoveryCode, isRecoveryQr, readRecoveryQr} from '../crypto/recovery';
+import {Drive} from '../google/drive';
+import {GOOGLE} from '../google/config';
 import {HeirOpenError, openHeirFiles, type HeirCopy, type HeirItem} from '../sync/heir';
 import {unlockDoc} from '../docs/lock';
 import {shareOrSave} from '../docs/pages';
@@ -40,16 +42,29 @@ function order(a: HeirItem, b: HeirItem): number {
   return rank(a) - rank(b);
 }
 
+function openProblem(e: unknown): string {
+  const problem = e instanceof HeirOpenError ? e.problem : 'unreadable';
+  return problem === 'wrong-code'
+    ? t('This code does not open this family’s file. Check the code on the paper and try again.')
+    : problem === 'no-copy'
+      ? t('This file has nothing to recover yet. A family phone adds it once the sheet is printed and the phone has synced.')
+      : t('Potli could not read this file. Choose the file named potli-family.');
+}
+
 /**
  * Recover a family (architecture plan, Family Recovery Sheet): someone without a
- * family phone chooses the family's Potli file from Google Drive and scans or types
- * the code on the paper. Potli shows the register and the scanned papers, read
- * only, and never PINs or passwords (the code cannot open them). Nothing is saved
- * on this phone: closing the page forgets it all.
+ * family phone scans the QR code on the paper. On sheets with a link
+ * the phone's camera opens Potli, which downloads the family's locked link copy from
+ * Google Drive and opens it with the code: no Google account, no file to find.
+ * Older sheets, or when the link copy cannot be reached, still work with the code
+ * typed here and the family's Potli file chosen from a Google Drive download.
+ * Potli shows the register and the scanned papers, read only, and never PINs or
+ * passwords (the code cannot open them). Nothing is saved on this phone: closing
+ * the page forgets it all.
  */
-export function Recover({onBack}: {onBack(): void}) {
+export function Recover({onBack, start}: {onBack(): void; start?: {code: string; file?: string} | null}) {
   const [file, setFile] = useState<File | null>(null);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(start?.code ?? '');
   const [isScanning, setScanning] = useState(false);
   const [isOpening, setOpening] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,14 +77,55 @@ export function Recover({onBack}: {onBack(): void}) {
     return () => window.removeEventListener('pagehide', forget);
   }, []);
 
-  const scanned = useCallback((text: string) => {
-    setCode(cleanRecoveryCode(text) ?? '');
-    setScanning(false);
+  /** The sheet's link copy, straight from Google Drive. */
+  const openLink = useCallback(async (clean: string, fileId: string) => {
+    setOpening(true);
+    setProblem(null);
+    try {
+      await cryptoReady();
+      const text = await Drive.readPublic(fileId, GOOGLE.apiKey);
+      if (!text) throw new Error('gone');
+      setOpened(openHeirFiles([text], clean));
+    } catch (e) {
+      setProblem(
+        e instanceof HeirOpenError && e.problem === 'wrong-code'
+          ? openProblem(e)
+          : t('Potli could not get the family’s list from the link. Check the internet and try again, or type the code and choose the family’s Potli file.'),
+      );
+    } finally {
+      setOpening(false);
+    }
   }, []);
+
+  // Opened from the sheet's link: open the family list at once.
+  const [linkFile, setLinkFile] = useState(start?.file ?? '');
+  const startedLink = useRef(false);
+  useEffect(() => {
+    if (!start?.file || startedLink.current) return;
+    startedLink.current = true;
+    void openLink(start.code, start.file);
+  }, [start, openLink]);
+
+  const scanned = useCallback(
+    (text: string) => {
+      const read = readRecoveryQr(text);
+      setCode(read?.code ?? '');
+      setScanning(false);
+      if (read?.file) {
+        setLinkFile(read.file);
+        void openLink(read.code, read.file);
+      }
+    },
+    [openLink],
+  );
 
   const openFile = async () => {
     const clean = cleanRecoveryCode(code);
-    if (!file || !clean) return;
+    if (!clean) return;
+    if (!file) {
+      if (linkFile) void openLink(clean, linkFile);
+      return;
+    }
     setOpening(true);
     setProblem(null);
     try {
@@ -77,14 +133,7 @@ export function Recover({onBack}: {onBack(): void}) {
       const text = await file.text();
       setOpened(openHeirFiles([text], clean));
     } catch (e) {
-      const why = e instanceof HeirOpenError ? e.problem : 'unreadable';
-      setProblem(
-        why === 'wrong-code'
-          ? t('This code does not open this family’s file. Check the code on the paper and try again.')
-          : why === 'no-copy'
-            ? t('This file has nothing to recover yet. A family phone adds it once the sheet is printed and the phone has synced.')
-            : t('Potli could not read this file. Choose the file named potli-family.'),
-      );
+      setProblem(openProblem(e));
     } finally {
       setOpening(false);
     }
@@ -99,28 +148,25 @@ export function Recover({onBack}: {onBack(): void}) {
           setOpened(null);
           setCode('');
           setFile(null);
+          setLinkFile('');
           onBack();
         }}
       />
     );
 
+  const canOpen = !!cleanRecoveryCode(code) && (!!file || !!linkFile);
+
   return (
     <SetupFrame
       title={t('Recover a family')}
       onBack={onBack}
-      footer={<Button label={t('Open the family list')} variant="primary" size="lg" width="100%" isLoading={isOpening} isDisabled={!file || !cleanRecoveryCode(code)} onClick={() => void openFile()} />}
+      footer={<Button label={t('Open the family list')} variant="primary" size="lg" width="100%" isLoading={isOpening} isDisabled={!canOpen} onClick={() => void openFile()} />}
     >
       <Text size="lg">{t('For the person who takes over, with the family’s recovery sheet. You will see the family’s accounts, policies, nominees and scanned papers. Nothing is kept on this phone.')}</Text>
+      {problem && <Banner status="error" title={problem} />}
       <Card padding={4}>
         <VStack gap={3}>
-          <Heading level={2}>{t('1. The family’s Potli file')}</Heading>
-          <Text color="secondary">{t('From the family’s Google Drive download. It is called potli-family.')}</Text>
-          <FileInput label={t('The family’s Potli file')} value={file} onChange={f => setFile(one(f))} placeholder={t('Choose the file')} width="100%" />
-        </VStack>
-      </Card>
-      <Card padding={4}>
-        <VStack gap={3}>
-          <Heading level={2}>{t('2. The code on the recovery sheet')}</Heading>
+          <Heading level={2}>{t('1. The code on the recovery sheet')}</Heading>
           {isScanning ? (
             <QrScanner accept={isRecoveryQr} onCode={scanned} onClose={() => setScanning(false)} hint={t('Point the camera at the QR code on the recovery sheet.')} wrongCode={t('That is not a Potli recovery sheet.')} />
           ) : (
@@ -131,7 +177,13 @@ export function Recover({onBack}: {onBack(): void}) {
           )}
         </VStack>
       </Card>
-      {problem && <Banner status="error" title={problem} />}
+      <Card padding={4}>
+        <VStack gap={3}>
+          <Heading level={2}>{t('2. Only if you typed the code: the family’s Potli file')}</Heading>
+          <Text color="secondary">{t('From the family’s Google Drive download. It is called potli-family.')}</Text>
+          <FileInput label={t('The family’s Potli file')} value={file} onChange={f => setFile(one(f))} placeholder={t('Choose the file')} width="100%" />
+        </VStack>
+      </Card>
     </SetupFrame>
   );
 }

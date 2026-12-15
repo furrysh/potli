@@ -7,7 +7,7 @@ import {MemoryKV} from '../vault/storage';
 import {Vault, type Session} from '../vault/vault';
 import {openRecord, type Envelope} from '../vault/records';
 import {checkFamilyFile, syncOnce, type FamilyFile} from './engine';
-import {heirPartIsStale, heirSnapshot, makeHeirPart, openHeirPart} from './heir';
+import {heirLinkCopy, heirPartIsStale, heirSnapshot, makeHeirPart, openHeirPart} from './heir';
 import {findJoinRequest, newInvite, sendJoinRequest} from './invite';
 import {MemoryRemote} from './remote';
 
@@ -241,13 +241,15 @@ describe('the Family Recovery Sheet after a key change', () => {
     await mom.saveItem(card('m1', mom.memberId));
     const {members, items, profile} = await mom.load();
     const snap = heirSnapshot({family: profile?.name ?? '', members, items});
-    const before = makeHeirPart(snap, mom.heirKey(), pub);
+    const before = makeHeirPart(snap, mom.heirKey(pub), pub);
 
     await mom.removeDevice(dad.identity.deviceId);
-    const key = mom.heirKey();
+    const key = mom.heirKey(pub);
     expect(heirPartIsStale(before, snap, key, pub)).toBe(true);
     const after = makeHeirPart(snap, key, pub);
     expect(openHeirPart(after, code).items.map(i => i.id)).toEqual(['m1']);
+    // The sheet's link copy is written again too, so a removed phone can't read the new list there.
+    expect(heirLinkCopy(after, null, []).mark).not.toBe(heirLinkCopy(before, null, []).mark);
     expect((await mom.load()).recovery?.publicKey).toBe(pub);
   });
 });

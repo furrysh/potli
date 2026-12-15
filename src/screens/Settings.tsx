@@ -29,6 +29,8 @@ import {dateLocale, homeOf, switchLanguages, t, useLanguage} from '../i18n';
 import {LanguagePicker} from '../components/LanguagePicker';
 import {FamiliesOnThisPhone} from '../components/FamilySwitch';
 import {hasSeveralFamilies} from '../vault/families';
+import {Fold} from '../components/Fold';
+import {useToast} from '../components/useMessage';
 
 declare const __BUILD_ID__: string;
 
@@ -103,7 +105,7 @@ export function Settings() {
         <BackupSection count={items.filter(i => !i.inBin).length} />
       </Card>
 
-      <SecondBackup />
+      <AdvancedOptions />
 
       <Card padding={4}>
         <VStack gap={3}>
@@ -246,17 +248,49 @@ function BackupSection({count}: {count: number}) {
 }
 
 /**
+ * Advanced options (Kshitij, 15 Dec): things most families never need, folded away
+ * so Settings stays short. Today: the second backup. Only once the first backup is
+ * there. If the family copy can't be reached, the switch to the second backup shows
+ * outside the fold, so nobody has to hunt for it.
+ */
+function AdvancedOptions() {
+  const sync = useSync();
+  const st = sync.status.state;
+  if (st !== 'idle' && st !== 'working' && st !== 'problem') return null;
+  return (
+    <>
+      {sync.mainLost && sync.backup && (
+        <Card padding={4}>
+          <SwitchToBackup />
+        </Card>
+      )}
+      <Card padding={4}>
+        <Fold
+          label={t('Advanced options')}
+          trigger={
+            <VStack gap={1} hAlign="start">
+              <Heading level={2}>{t('Advanced options')}</Heading>
+              <Text color="secondary">{t('Second backup in another Google account')}</Text>
+            </VStack>
+          }
+        >
+          <SecondBackup />
+        </Fold>
+      </Card>
+    </>
+  );
+}
+
+/**
  * A second copy of the family file in another member's Google Drive, so the
  * family loses nothing if the first Google account is lost (Kshitij, 9 Dec).
  */
 function SecondBackup() {
   const sync = useSync();
   const [isBusy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ok: boolean; text: string} | null>(null);
-  const [isAsking, setAsking] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const b = sync.backup;
   const ownsMain = !!sync.files?.folder;
-  const st = sync.status.state;
 
   const start = async () => {
     setBusy(true);
@@ -267,51 +301,56 @@ function SecondBackup() {
       r === 'ok'
         ? null
         : r === 'same-account'
-          ? {ok: false, text: t('This Google account already holds the family copy. The second backup must be in another member’s Google account.')}
-          : {ok: false, text: t('Could not make the second backup. Check the internet and try again.')},
+          ? t('This Google account already holds the family copy. The second backup must be in another member’s Google account.')
+          : t('Could not make the second backup. Check the internet and try again.'),
     );
   };
 
-  // Only once the first backup is there.
-  if (st !== 'idle' && st !== 'working' && st !== 'problem') return null;
   return (
-    <Card padding={4}>
-      <VStack gap={3}>
-        <Heading level={2}>{t('Second backup')}</Heading>
-        {b ? (
-          <Text>{t('{n}. Copied {n2}. If the first Google account is ever lost, the family switches to it and nothing is lost.', {n: sync.keepsBackup ? t('In your Google Drive, kept up to date from this phone') : t('In {by}’s Google Drive', {by: b.by}), n2: when(Date.parse(b.at))})}</Text>
-        ) : ownsMain ? (
-          <Text>{t('The family copy is in your Google Drive. Ask another family member to open Settings on their phone and tap “Keep a second backup”, so losing one Google account loses nothing.')}</Text>
-        ) : (
-          <>
-            <Text>{t('The family copy is in one Google account. Keep a second copy in your Google Drive, so losing one account loses nothing. It is locked the same way.')}</Text>
-            <Button label={t('Keep a second backup')} size="lg" width="100%" icon={<Icon icon={CloudIcon} />} isLoading={isBusy} onClick={() => void start()} />
-          </>
-        )}
-        {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} />}
-        {sync.mainLost && b && (
-          <>
-            <Banner status="error" title={t('The family copy in Google Drive cannot be reached.')} description={(sync.keepsBackup ? t('If its Google account is lost or closed, switch to the second backup in your Google Drive.') : t('If its Google account is lost or closed, switch to the second backup in {name}’s Google Drive.', {name: b.by}))} />
-            <Button label={t('Switch to the second backup')} variant="primary" size="lg" width="100%" onClick={() => setAsking(true)} />
-          </>
-        )}
-        <AlertDialog
-          isOpen={isAsking}
-          onOpenChange={setAsking}
-          title={t('Switch to the second backup?')}
-          description={t('Only do this if the Google account with the family copy is lost or closed. Every family phone needs to switch too: Potli shows them the same button.')}
-          actionLabel={t('Switch')}
-          cancelLabel={t('Not now')}
-          onAction={() => {
-            setAsking(false);
-            void sync.switchToBackup().then(ok => ok && setMessage({ok: true, text: t('Switched. The second backup is now the family copy.')}));
-          }}
-        />
-      </VStack>
-    </Card>
+    <VStack gap={3}>
+      <Heading level={3}>{t('Second backup')}</Heading>
+      {b ? (
+        <Text>{t('{n}. Copied {n2}. If the first Google account is ever lost, the family switches to it and nothing is lost.', {n: sync.keepsBackup ? t('In your Google Drive, kept up to date from this phone') : t('In {by}’s Google Drive', {by: b.by}), n2: when(Date.parse(b.at))})}</Text>
+      ) : ownsMain ? (
+        <Text>{t('The family copy is in your Google Drive. Ask another family member to open Settings, then Advanced options, on their phone and tap “Keep a second backup”, so losing one Google account loses nothing.')}</Text>
+      ) : (
+        <>
+          <Text>{t('The family copy is in one Google account. Keep a second copy in your Google Drive, so losing one account loses nothing. It is locked the same way.')}</Text>
+          <Button label={t('Keep a second backup')} size="lg" width="100%" icon={<Icon icon={CloudIcon} />} isLoading={isBusy} onClick={() => void start()} />
+        </>
+      )}
+      {message && <Banner status="error" title={message} />}
+    </VStack>
   );
 }
 
+/** Shown only when the family copy can't be reached and a second backup exists. */
+function SwitchToBackup() {
+  const sync = useSync();
+  const showToast = useToast();
+  const [isAsking, setAsking] = useState(false);
+  const b = sync.backup;
+  if (!b) return null;
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>{t('Second backup')}</Heading>
+      <Banner status="error" title={t('The family copy in Google Drive cannot be reached.')} description={sync.keepsBackup ? t('If its Google account is lost or closed, switch to the second backup in your Google Drive.') : t('If its Google account is lost or closed, switch to the second backup in {name}’s Google Drive.', {name: b.by})} />
+      <Button label={t('Switch to the second backup')} variant="primary" size="lg" width="100%" onClick={() => setAsking(true)} />
+      <AlertDialog
+        isOpen={isAsking}
+        onOpenChange={setAsking}
+        title={t('Switch to the second backup?')}
+        description={t('Only do this if the Google account with the family copy is lost or closed. Every family phone needs to switch too: Potli shows them the same button.')}
+        actionLabel={t('Switch')}
+        cancelLabel={t('Not now')}
+        onAction={() => {
+          setAsking(false);
+          void sync.switchToBackup().then(ok => ok && showToast({body: t('Switched. The second backup is now the family copy.')}));
+        }}
+      />
+    </VStack>
+  );
+}
 
 /** Erase: kept apart, in red, and asks the person to type ERASE so it never happens by a slip. */
 function EraseSection() {

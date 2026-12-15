@@ -192,3 +192,22 @@ export function openHeirFiles(texts: string[], code: string): {copy: HeirCopy; p
   if (!best) throw new HeirOpenError(problem);
   return {copy: best, papers};
 }
+
+/**
+ * The recovery sheet's link copy (Kshitij, 14 Dec: "the link in the QR code"): a
+ * small file of its own in Google Drive that anyone with the sheet's link can
+ * download, so the person who takes over needs no Google account and no file to
+ * find. It holds only the heir part (locked, opened by the sheet's code alone) and
+ * the locked scanned papers that copy lists, never the family's entries or keys.
+ */
+export function heirLinkCopy(heirPartText: string, docsPart: string | null, docIds: Iterable<string>): {text: string; mark: string} {
+  const part = readHeirPart(heirPartText);
+  if (!part) throw new Error('No heir part to copy');
+  const all = readShelf(docsPart).docs;
+  const docs: Record<string, Sealed> = {};
+  for (const id of [...new Set(docIds)].sort()) if (all[id]) docs[id] = all[id];
+  const text = JSON.stringify({format: 'potli-copy/2', parts: {heir: heirPartText, docs: JSON.stringify({format: 'potli-docs/1', docs})}});
+  // Tells, without downloading the copy, whether it needs writing again.
+  const mark = hex(hash(utf8(`${part.to}\n${part.digest}\n${Object.keys(docs).join(',')}`), 16));
+  return {text, mark};
+}
