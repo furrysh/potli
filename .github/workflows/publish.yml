@@ -28,6 +28,18 @@ jobs:
         run: |
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::This release is not on main. Only reviewed code goes live."; exit 1; }
+      # The app shows the release's own name (v.0.3.11 shows as 0.3.11), so nobody has
+      # to remember to change src/app/version.ts before publishing.
+      - name: Show the release's name in the app
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${TAG#v}"
+          version="${version#.}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Release names should look like v.0.3.11. This one is $TAG."; exit 1; }
+          sed -i "s/APP_VERSION = '[^']*'/APP_VERSION = '$version'/" src/app/version.ts
+          grep -q "APP_VERSION = '$version'" src/app/version.ts
+          echo "Potli shows version $version"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
