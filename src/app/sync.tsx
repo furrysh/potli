@@ -692,7 +692,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
             setMainLost(false);
             void noteLost(false).catch(() => undefined);
             void vault.markSafeCopy(true).catch(() => undefined);
-          } else setStatus({state: 'problem', message: t(PROBLEM[res.problem]), copy});
+          }
+          // The family key changed and another family phone has yet to hand this one the new key: nothing is wrong, wait quietly.
+          else if (res.problem === 'waiting-key') setStatus({state: 'idle', copy, lastSync: (await vault.setting<number>(LAST_SYNC_KEY)) ?? null});
+          else setStatus({state: 'problem', message: t(PROBLEM[res.problem]), copy});
           return res;
         } catch (e) {
           // Gone (deleted, or its Google account closed) or no longer shared with this account.
@@ -965,7 +968,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
         return false;
       }
       onChanged();
-      // The family copy stops carrying the family key for it at once (asks Google if needed).
+      // The family gets a new key; the family copy hands it to the remaining phones at once (asks Google if needed).
       void syncNow(true);
       return true;
     },
