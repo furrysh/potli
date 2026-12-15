@@ -36,8 +36,8 @@ interface Store {
   /** Saves who is in the family (people who left are kept, see Member.leftAt). */
   saveMembers(members: Member[]): Promise<boolean>;
   saveProfile(p: FamilyProfile): Promise<boolean>;
-  /** Starts using a new Family Recovery Sheet, by its public lock. */
-  saveRecovery(publicKey: string): Promise<boolean>;
+  /** Starts using a new Family Recovery Sheet, by its public lock (and its link copy's Drive file). */
+  saveRecovery(publicKey: string, file?: string): Promise<boolean>;
   dismissNotice(n: string): void;
   /** Re-reads everything from this phone's locked storage (after sync). */
   reload(): Promise<void>;
@@ -135,9 +135,9 @@ export function StoreProvider({session, children}: {session: Session; children: 
   );
 
   const saveRecovery = useCallback(
-    async (publicKey: string) => {
+    async (publicKey: string, file?: string) => {
       try {
-        await session.saveRecovery(publicKey);
+        await session.saveRecovery(publicKey, file);
         setRecovery((await session.load()).recovery);
         return true;
       } catch {

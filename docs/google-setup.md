@@ -9,7 +9,7 @@ Families never do this.
 3. **Google Auth Platform → Branding**: app name Potli, support email. **Audience**: External, keep it in Testing, add each pilot family member's Gmail as a test user.
 4. **Data Access**: add only the scope `https://www.googleapis.com/auth/drive.file`.
 5. **Clients**: create a **Web application** client (any name, e.g. "Potli web"); Authorized JavaScript origins: `https://potli.furrysh.com`.
-6. **APIs & Services → Credentials**: create an **API key**, restricted to the Google Picker API and to the websites `https://potli.furrysh.com/*` and `https://docs.google.com/*`.
+6. **APIs & Services → Credentials**: create an **API key**, restricted to the **Google Picker API** and the **Google Drive API**, and to the websites `https://potli.furrysh.com/*` and `https://docs.google.com/*`. The Drive API on the key lets the recovery sheet's link download the family's locked link copy on a phone with no Google sign-in.
 
 The Client ID, API key and project number are public identifiers, not secrets.
 They go in `.env.production` as `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_API_KEY`
