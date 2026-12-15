@@ -3,7 +3,7 @@ import {deviceIdentity, familyKeyId, familyKeys, heirKeyFrom, newSecret, openFam
 import {createPasskey, unlockWithPasskey, type PasskeyRecord, type PasskeyResult} from '../crypto/passkey';
 import {DEFAULT_ITERATIONS, DEFAULT_MEMORY_KIB, passwordKey, type PasswordParams} from '../crypto/password';
 import {b64, fromB64, fromUtf8, random, utf8, wipe} from '../crypto/sodium';
-import {MAX_PASSWORD_TRIES} from '../logic/attempts';
+import {MAX_PASSWORD_TRIES, waitAfter} from '../logic/attempts';
 import {appendEntry, verifyDeviceLog, type ActiveDevice} from '../logic/deviceLog';
 import {changeAllowed} from '../logic/permissions';
 import {isSame} from '../logic/duplicates';
@@ -30,7 +30,7 @@ interface DeviceFile {
   olderKeys?: string;
 }
 
-const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:', draft: 'draft'};
+const K = {device: 'device', log: 'deviceLog', wrong: 'wrongPasswords', safeCopy: 'safeCopy', waitUntil: 'waitUntil', rec: 'rec:', copy: 'lastSeenCopy', setting: 'set:', doc: 'doc:', docGone: 'docgone:', draft: 'draft'};
 const WRAP = {password: 'potli/device-secret/v1|password', passkey: 'potli/device-secret/v1|passkey'};
 const MEMBERS_ID = 'family-members';
 const PROFILE_ID = 'family-profile';
@@ -44,7 +44,7 @@ export type VaultState = 'new' | 'locked';
 
 export type UnlockResult =
   | {ok: true; session: Session}
-  | {ok: false; wrong: number; erased: boolean}
+  | {ok: false; wrong: number; erased: boolean; waitUntil?: number}
   | {ok: false; passkey: Exclude<PasskeyResult, {ok: true}>['reason']};
 
 export interface VaultOptions {
@@ -84,6 +84,24 @@ export class Vault {
 
   async wrongPasswords(): Promise<number> {
     return (await this.kv.get<number>(K.wrong)) ?? 0;
+  }
+
+  /**
+   * Whether the family has a copy in Google Drive this phone reached (set after a good
+   * update, cleared when the copy is gone). Readable while locked, and not secret:
+   * it decides whether wrong passwords erase this phone or make it wait.
+   */
+  async hasSafeCopy(): Promise<boolean> {
+    return (await this.kv.get<boolean>(K.safeCopy)) === true;
+  }
+
+  async markSafeCopy(has: boolean): Promise<void> {
+    if ((await this.hasSafeCopy()) !== has) await this.kv.set(K.safeCopy, has);
+  }
+
+  /** With no safe copy: the time before which no password is checked (0 when none). */
+  async waitUntil(): Promise<number> {
+    return (await this.kv.get<number>(K.waitUntil)) ?? 0;
   }
 
   async memberName(): Promise<string | null> {
@@ -168,12 +186,17 @@ export class Vault {
   /**
    * Master password fallback. The wrong-try count is saved before the slow
    * check, so closing the app mid-check does not reset it. On the third wrong
-   * password everything on this device is erased (decided 7 Dec).
+   * password everything on this device is erased (decided 7 Dec), but only once
+   * the family has a safe copy in Google Drive; until then the phone waits
+   * longer after each wrong password instead (decided 15 Dec).
    */
-  async unlockWithPassword(password: string): Promise<UnlockResult> {
+  async unlockWithPassword(password: string, now = Date.now()): Promise<UnlockResult> {
     const file = await this.kv.get<DeviceFile>(K.device);
     if (!file) return {ok: false, wrong: MAX_PASSWORD_TRIES, erased: true};
     const before = await this.wrongPasswords();
+    const isSafe = await this.hasSafeCopy();
+    const until = await this.waitUntil();
+    if (!isSafe && until > now) return {ok: false, wrong: before, erased: false, waitUntil: until};
     await this.kv.set(K.wrong, before + 1);
     const key = await passwordKey(password, fromB64(file.password.salt), file.password.memoryKiB, file.password.iterations);
     let deviceSecret: Uint8Array | null = null;
@@ -186,13 +209,19 @@ export class Vault {
     }
     if (!deviceSecret) {
       const wrong = before + 1;
-      if (wrong >= MAX_PASSWORD_TRIES) {
+      if (wrong >= MAX_PASSWORD_TRIES && isSafe) {
         await this.erase();
         return {ok: false, wrong, erased: true};
+      }
+      const wait = waitAfter(wrong);
+      if (wait) {
+        await this.kv.set(K.waitUntil, now + wait);
+        return {ok: false, wrong, erased: false, waitUntil: now + wait};
       }
       return {ok: false, wrong, erased: false};
     }
     await this.kv.set(K.wrong, 0);
+    await this.kv.set(K.waitUntil, 0);
     return {ok: true, session: await this.startSession(deviceSecret, file)};
   }
 
@@ -211,6 +240,7 @@ export class Vault {
       wipe(r.secret);
     }
     await this.kv.set(K.wrong, 0);
+    await this.kv.set(K.waitUntil, 0);
     return {ok: true, session: await this.startSession(deviceSecret, file)};
   }
 

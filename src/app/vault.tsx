@@ -49,6 +49,10 @@ interface VaultApi {
   memberName: string | null;
   hasPasskey: boolean;
   wrongPasswords: number;
+  /** The family has a copy in Google Drive: wrong passwords then erase this phone, otherwise they make it wait. */
+  safeCopy: boolean;
+  /** With no safe copy: no password is checked before this time (0 when there is no wait). */
+  waitUntil: number;
   vault: Vault | null;
   createFamily(args: {name: string; relation: string; deviceName: string; password: string; family?: FamilyProfile}): Promise<void>;
   /** A new phone joining an existing family, once a family phone has approved it. */
@@ -83,7 +87,7 @@ export function VaultProvider({children, openKV = openCurrentFamily}: {children:
   const [phase, setPhase] = useState<Phase>('starting');
   const [vault, setVault] = useState<Vault | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0});
+  const [info, setInfo] = useState({memberName: null as string | null, hasPasskey: false, wrongPasswords: 0, safeCopy: false, waitUntil: 0});
   const pendingSession = useRef<Session | null>(null);
   const [erasedWhy, setErasedWhy] = useState<'password' | 'removed'>('password');
   const [families, setFamilies] = useState<FamilyCard[]>([]);
@@ -94,7 +98,7 @@ export function VaultProvider({children, openKV = openCurrentFamily}: {children:
   const readFamilies = useCallback(async () => setFamilies(await familyCards().catch(() => [])), []);
 
   const readInfo = useCallback(async (v: Vault) => {
-    setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords()});
+    setInfo({memberName: await v.memberName(), hasPasskey: await v.hasPasskey(), wrongPasswords: await v.wrongPasswords(), safeCopy: await v.hasSafeCopy(), waitUntil: await v.waitUntil()});
     return v.state();
   }, []);
 
