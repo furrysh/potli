@@ -34,6 +34,11 @@ const MIRROR_KEY = 'mirrorKept';
 let prunedAt = 0;
 /** How often each phone notes in the family file that it is still in touch. */
 const SEEN_EVERY_MS = 12 * 60 * 60_000;
+/** Set by the last setup step: start keeping the safe copy in Google Drive once Potli opens. */
+let connectWhenOpen = false;
+export function connectWhenPotliOpens(): void {
+  connectWhenOpen = true;
+}
 /**
  * The recovery sheet's link copy that this phone's Google account made: its Drive
  * id, and when it was made or reused for a sheet.
@@ -253,7 +258,9 @@ interface SyncApi {
   status: SyncStatus;
   files: DriveFiles | null;
   /** First phone: create the family files in this Google account. */
-  connect(): Promise<boolean>;
+  connect(fromHome?: boolean): Promise<boolean>;
+  /** Google Drive could be used but nothing is kept there yet: the family's entries are only on this phone. */
+  driveOff: boolean;
   /** What happened after coming back from Google sign-in, shown in Settings. */
   googleMessage: {ok: boolean; text: string} | null;
   /** Set once Potli is back from a successful Google sign-in, with what it went for. */
@@ -584,12 +591,15 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
               await keepMirror(drive, f).catch(() => undefined);
             }
             setMainLost(false);
+            void vault.markSafeCopy(true).catch(() => undefined);
           } else setStatus({state: 'problem', message: t(PROBLEM[res.problem]), copy});
           return res;
         } catch (e) {
           // Gone (deleted, or its Google account closed) or no longer shared with this account.
           const lost = e instanceof DriveError && (e.status === 404 || e.status === 403);
           setMainLost(lost);
+          // Gone: until a copy is kept again, wrong passwords make the phone wait instead of erasing it.
+          if (lost) void vault.markSafeCopy(false).catch(() => undefined);
           setStatus({state: 'problem', message: lost ? t('The family copy in Google Drive cannot be reached.') : t('Could not reach Google Drive. Your entries on this phone are fine; Potli will try again.'), copy});
           return null;
         }
@@ -617,8 +627,8 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     await Promise.race([work.catch(() => undefined), new Promise(r => setTimeout(r, 12_000))]);
   }, [files, session]);
 
-  const connect = useCallback(async () => {
-    const token = await driveToken(true, {kind: 'connect'});
+  const connect = useCallback(async (fromHome?: boolean) => {
+    const token = await driveToken(true, fromHome ? {kind: 'connect', home: true} : {kind: 'connect'});
     if (!token) return false;
     const drive = new Drive(token);
     const f = await createFamilyFiles(drive, (await session.load()).profile?.name);
@@ -629,6 +639,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     if (res.ok) {
       setStatus({state: 'idle', copy: res.copy, lastSync: Date.now()});
       await vault.saveSetting(SYNCED_KEY, res.index);
+      await vault.markSafeCopy(true);
     }
     return res.ok;
   }, [vault, session]);
@@ -790,6 +801,13 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     else void syncNow(false);
   }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles]);
 
+  // Asked for in the last setup step: go to Google for the safe copy as soon as Potli opens.
+  useEffect(() => {
+    if (!loaded || !connectWhenOpen) return;
+    connectWhenOpen = false;
+    if (!files && googleReady()) void connect(true).catch(() => false);
+  }, [loaded, files, connect]);
+
   // Quietly sync after unlocking and after changes, only while a token is still valid (no pop-ups).
   useEffect(() => {
     if (files && tokenValid()) {
@@ -911,7 +929,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [files, backup, kept, vault, saveFiles, lookAgainSoon]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

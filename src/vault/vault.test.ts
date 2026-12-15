@@ -109,8 +109,9 @@ describe('Vault', () => {
     if (r.ok) expect((await r.session.load()).items.map(i => i.title)).toEqual(['Test card']);
   });
 
-  it('warns, then erases after 3 wrong passwords; a right one resets the count', async () => {
+  it('warns, then erases after 3 wrong passwords once a safe copy exists; a right one resets the count', async () => {
     (await newFamily()).close();
+    await vault.markSafeCopy(true);
     expect(await vault.unlockWithPassword('wrong one')).toEqual({ok: false, wrong: 1, erased: false});
     expect((await vault.unlockWithPassword(PW)).ok).toBe(true);
     expect(await vault.wrongPasswords()).toBe(0);
@@ -123,8 +124,34 @@ describe('Vault', () => {
 
   it('counts a wrong try even if the app is closed during the check', async () => {
     (await newFamily()).close();
+    await vault.markSafeCopy(true);
     await kv.set('wrongPasswords', 2); // as if two tries were made, then the app was killed
     expect(await vault.unlockWithPassword('wrong')).toMatchObject({erased: true});
+  });
+
+  it('with no safe copy yet, waits longer after each wrong password instead of erasing', async () => {
+    (await newFamily()).close();
+    const at = 1_000_000;
+    expect(await vault.hasSafeCopy()).toBe(false);
+    await vault.unlockWithPassword('wrong one', at);
+    await vault.unlockWithPassword('wrong two', at);
+    expect(await vault.unlockWithPassword('wrong three', at)).toEqual({ok: false, wrong: 3, erased: false, waitUntil: at + 60_000});
+    expect(await vault.state()).toBe('locked');
+    // While waiting, even the right password is not checked, and nothing is counted.
+    expect(await vault.unlockWithPassword(PW, at + 30_000)).toEqual({ok: false, wrong: 3, erased: false, waitUntil: at + 60_000});
+    expect(await vault.unlockWithPassword('wrong four', at + 61_000)).toEqual({ok: false, wrong: 4, erased: false, waitUntil: at + 61_000 + 10 * 60_000});
+    const later = at + 61_000 + 10 * 60_000;
+    expect((await vault.unlockWithPassword(PW, later)).ok).toBe(true);
+    expect(await vault.wrongPasswords()).toBe(0);
+    expect(await vault.waitUntil()).toBe(0);
+  });
+
+  it('remembers whether a safe copy exists, and forgets it when the copy is gone', async () => {
+    (await newFamily()).close();
+    await vault.markSafeCopy(true);
+    expect(await vault.hasSafeCopy()).toBe(true);
+    await vault.markSafeCopy(false);
+    expect(await vault.hasSafeCopy()).toBe(false);
   });
 
   it('refuses a change by someone who is not the owner or caretaker', async () => {
