@@ -76,6 +76,18 @@ export function Home() {
           endContent={<Button label={t('Keep a safe copy')} onClick={() => void sync.connect(true).catch(() => false)} />}
         />
       )}
+      {sync.recoveryLink !== 'ok' && (
+        <Banner
+          status="warning"
+          title={t('Your recovery sheet needs printing again')}
+          description={
+            sync.recoveryLink === 'gone'
+              ? t('Its QR code no longer opens the family’s list. Print a new sheet and tear up the old one.')
+              : t('Its list has not been updated for two weeks. Open Potli on the phone that made the sheet, or print a new one.')
+          }
+          endContent={<Button label={t('Print a new sheet')} onClick={() => nav.go({name: 'recoverySheet'})} />}
+        />
+      )}
       {(sync.docs === 'needs-pick' || !!sync.files?.next) && (
         <Banner
           status="info"

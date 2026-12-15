@@ -5,7 +5,7 @@ import {heirKeyFrom} from '../crypto/keys';
 import {newRecoveryCode, recoveryPublicKey} from '../crypto/recovery';
 import {lockDoc, unlockDoc} from '../docs/lock';
 import type {Item, Member} from '../logic/types';
-import {HeirOpenError, heirPartIsStale, heirSnapshot, makeHeirPart, openHeirFiles, openHeirPart} from './heir';
+import {HeirOpenError, heirLinkCopy, heirPartIsStale, heirSnapshot, makeHeirPart, openHeirFiles, openHeirPart} from './heir';
 
 beforeAll(cryptoReady);
 
@@ -86,10 +86,23 @@ describe('the heir copy', () => {
 
   it('cannot reach the family key: the heir key is its own subkey', () => {
     const familyKey = random(32);
-    const heirKey = heirKeyFrom(familyKey);
+    const lock = recoveryPublicKey(newRecoveryCode());
+    const heirKey = heirKeyFrom(familyKey, lock);
     expect([...heirKey]).not.toEqual([...familyKey]);
-    expect([...heirKeyFrom(familyKey)]).toEqual([...heirKey]);
+    expect([...heirKeyFrom(familyKey, lock)]).toEqual([...heirKey]);
     wipe(heirKey);
+  });
+
+  it('gives each sheet its own heir key, so an old paper never opens a new copy', () => {
+    const familyKey = random(32);
+    const oldCode = newRecoveryCode();
+    const newCode = newRecoveryCode();
+    const oldKey = heirKeyFrom(familyKey, recoveryPublicKey(oldCode));
+    const newKey = heirKeyFrom(familyKey, recoveryPublicKey(newCode));
+    expect([...oldKey]).not.toEqual([...newKey]);
+    const part = makeHeirPart(heirSnapshot({family: 'Sharma', members: [], items: []}), newKey, recoveryPublicKey(newCode));
+    expect(() => openHeirPart(part, oldCode)).toThrow(HeirOpenError);
+    expect(openHeirPart(part, newCode).family).toBe('Sharma');
   });
 });
 
@@ -130,5 +143,38 @@ describe('recovering from the family file', () => {
     expect(problem([packed({family: '{}'})], code)).toBe('no-copy');
     expect(problem(['%PDF-1.7 not a family file'], code)).toBe('not-potli');
     expect(problem([''], code)).toBe('not-potli');
+  });
+});
+
+describe('the recovery sheet’s link copy', () => {
+  it('opens from the link copy alone, with only the papers the heir copy lists', () => {
+    const {members, items, doc} = family();
+    const other = lockDoc('Private letter', [PAGE]);
+    const code = newRecoveryCode();
+    const snap = heirSnapshot({family: 'Sharma family', members, items});
+    const part = makeHeirPart(snap, random(32), recoveryPublicKey(code));
+    const shelf = JSON.stringify({format: 'potli-docs/1', docs: {[doc.ref.id]: doc.sealed, [other.ref.id]: other.sealed}});
+    const ids = snap.items.flatMap(i => (i.docs ?? []).map(d => d.id));
+    const link = heirLinkCopy(part, shelf, ids);
+    // Nothing but the heir part and the listed papers: no family entries, no keys for phones.
+    expect(Object.keys(JSON.parse(link.text).parts).sort()).toEqual(['docs', 'heir']);
+    expect(link.text).not.toContain(other.ref.id);
+    const {copy, papers} = openHeirFiles([link.text], code);
+    const ref = copy.items[0].docs![0];
+    expect(unlockDoc(ref, papers.get(ref.id)!)).toEqual([PAGE]);
+    expect(() => openHeirFiles([link.text], newRecoveryCode())).toThrow(HeirOpenError);
+  });
+
+  it('is marked the same until the copy or its papers change', () => {
+    const {members, items, doc} = family();
+    const code = newRecoveryCode();
+    const snap = heirSnapshot({family: 'Sharma family', members, items});
+    const part = makeHeirPart(snap, random(32), recoveryPublicKey(code));
+    const shelf = JSON.stringify({format: 'potli-docs/1', docs: {[doc.ref.id]: doc.sealed}});
+    const a = heirLinkCopy(part, shelf, [doc.ref.id]);
+    expect(heirLinkCopy(part, shelf, [doc.ref.id]).mark).toBe(a.mark);
+    expect(heirLinkCopy(part, shelf, []).mark).not.toBe(a.mark);
+    const changed = makeHeirPart({...snap, family: 'Sharma parivar'}, random(32), recoveryPublicKey(code));
+    expect(heirLinkCopy(changed, shelf, [doc.ref.id]).mark).not.toBe(a.mark);
   });
 });
