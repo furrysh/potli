@@ -10,7 +10,7 @@ import type {Remote} from '../sync/remote';
 import type {FamilyFile} from '../sync/engine';
 import type {PendingJoin} from '../vault/vault';
 import type {DeviceEntry} from '../logic/types';
-import {DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
+import {connectWhenPotliOpens, DRIVE_FILES_KEY, rememberGoogle} from '../app/sync';
 import {deviceModel, phoneName} from '../app/deviceModel';
 import {WaitSteps} from '../components/WaitSteps';
 import {GooglePickPicture} from '../components/GooglePickPicture';
@@ -25,7 +25,7 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/itemMeta';
 import {PasswordInput} from '../components/PasswordInput';
@@ -40,7 +40,7 @@ import {PhoneLanguageChooser} from '../components/LanguagePicker';
 import {familyLabel, otherFamilies} from '../components/FamilySwitch';
 import {Recover} from './Recover';
 
-type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint' | 'recover';
+type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint' | 'safecopy' | 'recover';
 
 /** A code that arrived through the QR link (…#join=potli:1:…). Read once, then removed from the address bar. */
 function codeFromLink(): string {
@@ -233,12 +233,19 @@ export function Setup() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsFinish, approved]);
 
+  // A new family (not a phone joining one) ends with the offer of a safe copy in Google Drive.
+  const [isNewFamily, setNewFamily] = useState(false);
+  const offersCopy = isNewFamily && googleReady();
+  const total = googleReady() ? 4 : 3;
+  const finishSetup = () => (offersCopy ? setStep('safecopy') : v.enter());
+
   const create = async () => {
     if (passwordProblem(pw)) return;
     setBusy(true);
     try {
       await v.createFamily({name, relation, deviceName: phone.trim() || phoneName(name, model), password: pw, family: {name: familyName, photo: familyPhoto, ...(language() !== 'en' ? {language: language()} : {})}});
       setPw('');
+      setNewFamily(true);
       setStep('fingerprint');
     } catch {
       setProblem(t('Potli could not set up on this phone. Please try again.'));
@@ -255,7 +262,7 @@ export function Setup() {
     setBusy(false);
     if (r.ok) {
       await v.refresh();
-      v.enter();
+      finishSetup();
     } else if (r.reason === 'cancelled') {
       setProblem(t('Fingerprint was cancelled. You can try again, or skip for now.'));
     } else {
@@ -385,7 +392,7 @@ export function Setup() {
     return (
       <SetupFrame
         title={t('Choose your password')}
-        step={[2, 3]}
+        step={[2, total]}
         stepNote={t('Your lock password')}
         footer={
           <Button
@@ -441,7 +448,7 @@ export function Setup() {
       <SetupFrame
         title={t('About you')}
         onBack={() => setStep('welcome')}
-        step={[1, 3]}
+        step={[1, total]}
         stepNote={t('About you and family')}
         footer={<Button label={t('Next')} variant="primary" size="lg" width="100%" endContent={<Icon icon={ArrowRightIcon} />} isDisabled={!name.trim()} onClick={() => setStep('password')} />}
       >
@@ -464,7 +471,7 @@ export function Setup() {
         title={t('Choose your password')}
         onBack={() => setStep('you')}
         isBackDisabled={isBusy}
-        step={[2, 3]}
+        step={[2, total]}
         stepNote={t('Your lock password')}
         footer={
           <Button
@@ -487,15 +494,49 @@ export function Setup() {
       </SetupFrame>
     );
 
+  if (step === 'safecopy')
+    return (
+      <SetupFrame
+        title={t('A safe copy')}
+        step={[total, total]}
+        stepNote={t('Last step')}
+        footer={
+          <>
+            <Button
+              label={t('Keep a safe copy')}
+              variant="primary"
+              size="lg"
+              width="100%"
+              icon={<Icon icon={CloudArrowUpIcon} />}
+              onClick={() => {
+                connectWhenPotliOpens();
+                v.enter();
+              }}
+            />
+            <Button label={t('Not now')} variant="ghost" size="lg" width="100%" onClick={v.enter} />
+          </>
+        }
+      >
+        <VStack gap={4} hAlign="center">
+          <KindChip icon={CloudArrowUpIcon} tone="pink" size={56} />
+          <Heading level={2} justify="center">
+            {t('Keep a safe copy in Google Drive')}
+          </Heading>
+          <Text justify="center">{t('If this phone is lost, or the password is forgotten, everything comes back from this copy. Google keeps it locked and cannot read it.')}</Text>
+          <Text justify="center" color="secondary">{t('Google asks you to pick your account. Then Potli asks for your fingerprint or password once more.')}</Text>
+        </VStack>
+      </SetupFrame>
+    );
+
   return (
     <SetupFrame
       title={t('Fingerprint unlock')}
-      step={[3, 3]}
+      step={[3, isNewFamily ? total : 3]}
       stepNote={t('Almost done')}
       footer={
         <>
           {passkeysAvailable() && <Button label={t('Turn on fingerprint unlock')} variant="primary" size="lg" width="100%" icon={<Icon icon={FingerPrintIcon} />} isLoading={isBusy} onClick={addFingerprint} />}
-          <Button label={t('Not now, use my password')} variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={v.enter} />
+          <Button label={t('Not now, use my password')} variant="ghost" size="lg" width="100%" isDisabled={isBusy} onClick={finishSetup} />
         </>
       }
     >
