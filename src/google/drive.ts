@@ -2,6 +2,8 @@ import {PackedRemote, type FileName, type Remote} from '../sync/remote';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+/** The Drive property that marks what the recovery link copy holds. */
+const LINK_MARK = 'potliMark';
 /** Bigger writes use a resumable upload (Google's simple upload stops at 5 MB). */
 export const SIMPLE_UPLOAD_MAX = 4_500_000;
 
@@ -151,6 +153,29 @@ export class Drive {
     if (res.status === 404) return null;
     if (!res.ok) throw new DriveError(res.status, `Google Drive answered ${res.status}`);
     return await res.text();
+  }
+
+  /**
+   * Writes a short mark of what the recovery link copy holds on the file itself
+   * (a Drive property, readable by anyone who can read the file), so a phone can
+   * tell whether the copy is up to date without downloading it.
+   */
+  async setLinkMark(fileId: string, mark: string): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(fileId)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({properties: {[LINK_MARK]: mark}})});
+  }
+
+  /**
+   * The link copy's mark, read the way the person who takes over would reach it:
+   * no sign-in, only the app's key. '' when it has no mark yet, null when Google
+   * says it is gone or in the bin.
+   */
+  static async publicLinkMark(fileId: string, apiKey: string, fetcher: typeof fetch = (...a) => fetch(...a)): Promise<string | null> {
+    const res = await fetcher(`${API}/files/${encodeURIComponent(fileId)}?fields=trashed,properties&key=${encodeURIComponent(apiKey)}`, {referrerPolicy: 'strict-origin', cache: 'no-store', credentials: 'omit'});
+    if (res.status === 404) return null;
+    if (!res.ok) throw new DriveError(res.status, `Google Drive answered ${res.status}`);
+    const j = (await res.json()) as {trashed?: boolean; properties?: Record<string, string>};
+    if (j.trashed) return null;
+    return j.properties?.[LINK_MARK] ?? '';
   }
 
   async permissions(fileId: string): Promise<Permission[]> {

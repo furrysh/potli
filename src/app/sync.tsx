@@ -1,7 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {applyUpdate, updateWaiting} from './update';
 import {goToGoogle, rememberGoogleAccount, takeArrival, wakeGoogle, type GoogleAccess, type GooglePurpose} from '../google/auth';
-import {googleReady} from '../google/config';
+import {GOOGLE, googleReady} from '../google/config';
 import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, knownIds, leftovers, listAccess, quietSince, oneFile, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
 import {peekOtherFamilies, SETTING} from '../vault/families';
 import {syncOnce, type SyncResult} from '../sync/engine';
@@ -11,6 +11,7 @@ import type {DocRef} from '../logic/types';
 import type {PackedRemote, Remote} from '../sync/remote';
 import {heirLinkCopy, heirPartIsStale, heirSnapshot, makeHeirPart} from '../sync/heir';
 import {wipe} from '../crypto/sodium';
+import {linkCheckDue, linkHealthFor, nextLinkCheck, type LinkCheck, type LinkHealth} from '../sync/linkHealth';
 import {moveToOneFile} from '../sync/move';
 import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
@@ -34,15 +35,13 @@ let prunedAt = 0;
 /** How often each phone notes in the family file that it is still in touch. */
 const SEEN_EVERY_MS = 12 * 60 * 60_000;
 /**
- * The recovery sheet's link copy that this phone's Google account made (only that
- * account can write it): its Drive id, when it was made or reused for a sheet, and
- * a mark of what was last written there.
+ * The recovery sheet's link copy that this phone's Google account made: its Drive
+ * id, and when it was made or reused for a sheet.
  */
 const RECOVERY_FILE_KEY = 'recoveryFile';
 interface RecoveryFileKept {
   file: string;
   at: number;
-  mark?: string;
 }
 /** Old files are looked for at most once an hour (one Drive listing). */
 let tidiedAt = 0;
@@ -63,14 +62,31 @@ async function otherFamiliesFiles(): Promise<string[]> {
 }
 
 /**
- * Keeps the heir's copy for the Family Recovery Sheet up to date in the family file
- * (sync/heir.ts): written again only when the sheet or the register changed. The
- * phone whose Google account made the sheet's link copy keeps that up to date too,
- * and moves it to the Drive bin once a newer sheet has its own.
+ * What this phone last wrote to the newest sheet's link copy, or when Google last
+ * refused it (only phones signed in to the Google account that made the copy may
+ * write it; the others try again once a day, in case they moved to that account).
  */
-async function keepHeirCopy(session: Session, vault: Vault, drive: Drive, file: PackedRemote): Promise<void> {
+const LINK_SENT_KEY = 'recoveryLinkSent';
+interface LinkSent {
+  file: string;
+  mark?: string;
+  refusedAt?: number;
+}
+const LINK_RETRY_MS = 24 * 60 * 60_000;
+/** What this phone last found when it looked at the link copy (sync/linkHealth.ts). */
+const LINK_CHECK_KEY = 'recoveryLinkCheck';
+
+/**
+ * Keeps the heir's copy for the Family Recovery Sheet up to date in the family file
+ * (sync/heir.ts): written again only when the sheet or the register changed. Any
+ * phone signed in to the Google account that made the sheet's link copy keeps that
+ * up to date too, so the sheet keeps working when the phone that printed it is lost.
+ * The phone that made it moves it to the Drive bin once a newer sheet has its own.
+ * Returns the mark the link copy should carry, for the check below.
+ */
+async function keepHeirCopy(session: Session, vault: Vault, drive: Drive, file: PackedRemote): Promise<string | null> {
   const r = await session.load();
-  if (!r.recovery) return;
+  if (!r.recovery) return null;
   const snapshot = heirSnapshot({family: r.profile?.name ?? '', members: r.members, items: r.items});
   const key = session.heirKey(r.recovery.publicKey);
   try {
@@ -79,21 +95,57 @@ async function keepHeirCopy(session: Session, vault: Vault, drive: Drive, file: 
     wipe(key);
   }
   const kept = (await vault.setting<RecoveryFileKept>(RECOVERY_FILE_KEY)) ?? null;
-  if (!kept) return;
-  if (r.recovery.file !== kept.file) {
-    // A newer sheet (made on another phone, or without a link) replaced the one this copy was for.
-    if (Date.parse(r.recovery.madeAt) > kept.at) {
-      await drive.trash(kept.file).catch(() => undefined);
-      await vault.saveSetting(RECOVERY_FILE_KEY, null);
-    }
-    return;
+  // A newer sheet (made on another phone, or without a link) replaced the one this phone's copy was for.
+  if (kept && r.recovery.file !== kept.file && Date.parse(r.recovery.madeAt) > kept.at) {
+    await drive.trash(kept.file).catch(() => undefined);
+    await vault.saveSetting(RECOVERY_FILE_KEY, null);
   }
+  const target = r.recovery.file;
+  if (!target) return null;
   const heir = await file.read('heir');
-  if (!heir) return;
+  if (!heir) return null;
   const link = heirLinkCopy(heir, await file.read('docs'), snapshot.items.flatMap(i => (i.docs ?? []).map(d => d.id)));
-  if (link.mark === kept.mark) return;
-  await drive.update(kept.file, link.text);
-  await vault.saveSetting(RECOVERY_FILE_KEY, {...kept, mark: link.mark} satisfies RecoveryFileKept);
+  const sentAll = (await vault.setting<LinkSent>(LINK_SENT_KEY)) ?? null;
+  const sent = sentAll?.file === target ? sentAll : null;
+  if (sent?.mark === link.mark) return link.mark;
+  if (sent?.refusedAt && Date.now() - sent.refusedAt < LINK_RETRY_MS) return link.mark;
+  try {
+    await drive.update(target, link.text);
+    await drive.setLinkMark(target, link.mark);
+    await vault.saveSetting(LINK_SENT_KEY, {file: target, mark: link.mark} satisfies LinkSent);
+  } catch (e) {
+    // Another Google account's file (or gone): the check below tells the family if no phone keeps it.
+    if (e instanceof DriveError && (e.status === 403 || e.status === 404)) await vault.saveSetting(LINK_SENT_KEY, {file: target, refusedAt: Date.now()} satisfies LinkSent);
+    else throw e;
+  }
+  return link.mark;
+}
+
+/**
+ * Now and then, looks at the newest sheet's link copy the way the person who takes
+ * over would reach it (no sign-in), to tell the family when the paper needs printing
+ * again. A failed look (no signal, Google busy) changes nothing.
+ */
+async function checkLinkCopy(session: Session, vault: Vault, expected: string | null): Promise<LinkCheck | null> {
+  const prev = (await vault.setting<LinkCheck>(LINK_CHECK_KEY)) ?? null;
+  const target = (await session.load()).recovery?.file;
+  if (!target || expected === null || !GOOGLE.apiKey) return prev;
+  const now = Date.now();
+  if (!linkCheckDue(prev, target, now)) return prev;
+  let seen: string | null;
+  try {
+    seen = await Drive.publicLinkMark(target, GOOGLE.apiKey);
+  } catch {
+    return prev;
+  }
+  const next = nextLinkCheck(prev, target, seen, expected, now);
+  await vault.saveSetting(LINK_CHECK_KEY, next);
+  // Behind: a phone that may write it tries again at its next update.
+  if (seen !== null && seen !== expected) {
+    const sent = (await vault.setting<LinkSent>(LINK_SENT_KEY)) ?? null;
+    if (sent?.file === target && sent.mark) await vault.saveSetting(LINK_SENT_KEY, null);
+  }
+  return next;
 }
 
 function readSeen(text: string | null): Record<string, string> {
@@ -257,6 +309,8 @@ interface SyncApi {
    * school accounts do not allow links); the sheet then works the older way.
    */
   recoveryFile(): Promise<string | null>;
+  /** Whether the newest recovery sheet's QR link still works and is kept up to date. */
+  recoveryLink: LinkHealth;
 }
 
 const Ctx = createContext<SyncApi | null>(null);
@@ -294,6 +348,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     keptRef.current = kept;
   }, [kept]);
   const [mainLost, setMainLost] = useState(false);
+  const [linkHealth, setLinkHealth] = useState<LinkHealth>('ok');
+  useEffect(() => {
+    void (async () => setLinkHealth(linkHealthFor((await vault.setting<LinkCheck>(LINK_CHECK_KEY)) ?? null, (await session.load()).recovery?.file)))().catch(() => undefined);
+  }, [session, vault]);
 
   useEffect(() => {
     let alive = true;
@@ -519,7 +577,9 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
                 setBackupNo(n.label);
                 void vault.saveSetting(BACKUP_NO_KEY, n.label);
               }
-              await keepHeirCopy(session, vault, drive, file).catch(() => undefined);
+              const linkMark = await keepHeirCopy(session, vault, drive, file).catch(() => null);
+              const check = await checkLinkCopy(session, vault, linkMark).catch(() => null);
+              setLinkHealth(linkHealthFor(check, (await session.load()).recovery?.file));
               await noteSeen(drive, f, at).catch(() => undefined);
               await keepMirror(drive, f).catch(() => undefined);
             }
@@ -798,6 +858,10 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     if (!token || !files?.main) return null;
     const drive = new Drive(token);
     const kept = (await vault.setting<RecoveryFileKept>(RECOVERY_FILE_KEY)) ?? null;
+    // A new sheet: what was found about the old one no longer holds.
+    await vault.saveSetting(LINK_CHECK_KEY, null);
+    await vault.saveSetting(LINK_SENT_KEY, null);
+    setLinkHealth('ok');
     try {
       if (kept && (await drive.isLive(kept.file))) {
         await drive.shareWithAnyone(kept.file);
@@ -820,10 +884,17 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     }
   }, [files, vault]);
 
+  /** After a change of family file, the recovery sheet's link copy is looked at again at the next update. */
+  const lookAgainSoon = useCallback(async () => {
+    const c = (await vault.setting<LinkCheck>(LINK_CHECK_KEY)) ?? null;
+    if (c) await vault.saveSetting(LINK_CHECK_KEY, {...c, at: 0} satisfies LinkCheck);
+  }, [vault]);
+
   const switchToBackup = useCallback(async () => {
     if (!files || !backup) return false;
     if (kept && kept.file === backup.file) {
       // This phone's own Google account holds it: it simply becomes the family copy.
+      await lookAgainSoon();
       await vault.saveSetting(MIRROR_KEY, null);
       setKept(null);
       await vault.saveSetting(MIRROR_INFO_KEY, null);
@@ -833,13 +904,14 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       return true;
     }
     // Other phones pick it once in Google (it was shared with every family account).
+    await lookAgainSoon();
     await saveFiles({folder: '', main: files.main, next: backup.file});
     goToGoogle({kind: 'docs'}, [backup.file]);
     return true;
-  }, [files, backup, kept, vault, saveFiles]);
+  }, [files, backup, kept, vault, saveFiles, lookAgainSoon]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, recoveryFile, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, keepBackup, switchToBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {
