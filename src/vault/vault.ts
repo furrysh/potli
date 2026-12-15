@@ -267,12 +267,19 @@ export interface RecoveryInfo {
   madeBy: string;
   /** The phone that made it, from the entry's signature (not from what the entry says). */
   madeOnDevice?: string;
+  /** The Drive file anyone with the sheet's link can download: the heir's copy and papers, locked. */
+  file?: string;
 }
 
 function cleanRecovery(body: unknown): RecoveryInfo | null {
   const o = (body ?? {}) as Record<string, unknown>;
   if (typeof o.publicKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(o.publicKey)) return null;
-  return {publicKey: o.publicKey, madeAt: typeof o.madeAt === 'string' ? o.madeAt : '', madeBy: typeof o.madeBy === 'string' ? o.madeBy : ''};
+  return {
+    publicKey: o.publicKey,
+    madeAt: typeof o.madeAt === 'string' ? o.madeAt : '',
+    madeBy: typeof o.madeBy === 'string' ? o.madeBy : '',
+    ...(typeof o.file === 'string' && DRIVE_ID.test(o.file) ? {file: o.file} : {}),
+  };
 }
 
 function cleanShelves(body: unknown): string[] {
@@ -511,19 +518,19 @@ export class Session {
    * A new Family Recovery Sheet: every family phone learns its public lock and seals
    * the heir's copy to it from then on. The old sheet's code stops opening new copies.
    */
-  async saveRecovery(publicKey: string, now = new Date()): Promise<void> {
+  async saveRecovery(publicKey: string, file?: string, now = new Date()): Promise<void> {
     this.live();
-    const body = cleanRecovery({publicKey, madeAt: now.toISOString(), madeBy: this.memberId});
+    const body = cleanRecovery({publicKey, madeAt: now.toISOString(), madeBy: this.memberId, file});
     if (!body) throw new Error('Not a recovery lock');
     const prev = await this.current(RECOVERY_ID);
     const env = sealRecord({kind: 'family', id: RECOVERY_ID, version: (prev?.env.version ?? 0) + 1, body, ...this.keys, device: this.identity});
     await this.kv.set(K.rec + RECOVERY_ID, env);
   }
 
-  /** The heir's copy key (sync/heir.ts). A fresh copy each time; wipe it after use. */
-  heirKey(): Uint8Array {
+  /** The heir's copy key for one sheet (sync/heir.ts). A fresh copy each time; wipe it after use. */
+  heirKey(sheetLock: string): Uint8Array {
     this.live();
-    return heirKeyFrom(this.familyKey);
+    return heirKeyFrom(this.familyKey, sheetLock);
   }
 
   /** A document's locked pages kept on this phone; `pending` until they are in Google Drive. */

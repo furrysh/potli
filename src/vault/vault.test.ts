@@ -62,13 +62,22 @@ describe('Vault', () => {
     const s = await newFamily();
     expect((await s.load()).recovery).toBeNull();
     const lock = 'A'.repeat(43);
-    await s.saveRecovery(lock, new Date('2026-12-14T10:00:00Z'));
+    await s.saveRecovery(lock, undefined, new Date('2026-12-14T10:00:00Z'));
     expect((await s.load()).recovery).toEqual({publicKey: lock, madeAt: '2026-12-14T10:00:00.000Z', madeBy: s.memberId, madeOnDevice: s.identity.deviceId});
     await expect(s.saveRecovery('not a lock')).rejects.toThrow();
     expect((await s.load()).recovery?.publicKey).toBe(lock);
-    const a = s.heirKey();
-    const b = s.heirKey();
+    const a = s.heirKey(lock);
+    const b = s.heirKey(lock);
     expect([...a]).toEqual([...b]);
+  });
+
+  it('keeps the sheet’s link file, and drops one that is not a Drive id', async () => {
+    const s = await newFamily();
+    const lock = 'B'.repeat(43);
+    await s.saveRecovery(lock, '1AbCdEfGhIjKlMnOpQrStUvWxYz_-123');
+    expect((await s.load()).recovery?.file).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz_-123');
+    await s.saveRecovery(lock, 'not/a drive id');
+    expect((await s.load()).recovery?.file).toBeUndefined();
   });
 
   it('stores nothing readable on the device', async () => {
