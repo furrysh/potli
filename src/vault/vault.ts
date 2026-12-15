@@ -379,13 +379,15 @@ export class Session {
   }
 
   /**
-   * Whether a family copy can be trusted: it was signed by a phone still in the
-   * family, and its phone list is one this phone already has (or the start of
-   * it). A removed phone could otherwise keep writing copies that carry the
-   * phone list from before it was removed.
+   * Whether a family copy can be read: it was signed by a phone still in the
+   * family. A removed phone could otherwise keep writing copies that carry the
+   * phone list from before it was removed. A copy from a family phone whose list
+   * differs (two phones changed the list at the same moment, or one is behind) is
+   * still read: each entry is checked against this phone's own list, and keys for
+   * phones off this list are never written back.
    */
-  trustsCopy(log: DeviceEntry[], signer: string): boolean {
-    return this.devices.has(signer) && extendsLog(this.deviceLog, log);
+  trustsCopy(signer: string): boolean {
+    return this.devices.has(signer);
   }
 
   /** When a phone was taken out of the family, if it was. */

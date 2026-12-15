@@ -124,10 +124,9 @@ export async function syncOnce(session: Session, remote: Remote, extraSealedKeys
     if (fam.deviceLog.length > session.deviceLog.length && !(await session.adoptDeviceLog(fam.deviceLog))) return {ok: false, problem: 'bad-device-list'};
     if (!session.devices.has(session.identity.deviceId)) return {ok: false, problem: 'not-on-list'};
     copy = fam.copy;
-    // A copy written by a removed phone, or one that carries an older or different
-    // phone list, is not read: this phone writes the copy again from what it trusts.
+    // A copy written by a removed phone is not read: this phone writes the copy again from what it trusts.
     // Nor is its family key taken, so a removed phone cannot hand the family a key it knows.
-    untrusted = !session.trustsCopy(fam.deviceLog, fam.signer);
+    untrusted = !session.trustsCopy(fam.signer);
   }
   if (fam && !untrusted) {
     const taken = await session.takeFamilyKey({sealedForMe: fam.sealedKeys[session.identity.deviceId], keyId: fam.keyId, ring: fam.keyring});

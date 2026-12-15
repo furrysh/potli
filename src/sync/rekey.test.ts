@@ -167,10 +167,7 @@ describe('removing a phone changes the family key', () => {
     expect(await ids(newDad)).toEqual(['m1']);
   });
 
-  // Since the security fixes (pull request 35) a phone does not read a family copy whose phone
-  // list differs from its own, so two phones that change the list at the same moment keep
-  // writing over each other. Turn this back on once phone lists that split can be joined again.
-  it.skip('two phones removing phones at the same moment lose nothing, and end on one new key', async () => {
+  it('two phones removing phones at the same moment lose nothing, and end on one new key', async () => {
     const {remote, mom, dad, sis, dadId} = await family();
     await mom.saveItem(card('m1', mom.memberId));
     await syncOnce(mom, remote);
