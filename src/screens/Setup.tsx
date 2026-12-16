@@ -14,10 +14,10 @@ import {connectWhenPotliOpens, DRIVE_FILES_KEY, rememberGoogle} from '../app/syn
 import {deviceModel, phoneName} from '../app/deviceModel';
 import {WaitSteps} from '../components/WaitSteps';
 import {GooglePickPicture} from '../components/GooglePickPicture';
-import {Fold} from '../components/Fold';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {Link} from '@astryxdesign/core/Link';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -33,6 +33,7 @@ import {BrandMark, LockFrame} from '../components/LockFrame';
 import {passwordProblem, suggestPassword} from '../crypto/password';
 import {passkeysAvailable} from '../crypto/passkey';
 import {useVault} from '../app/vault';
+import {useLook} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
 import {language, t} from '../i18n';
@@ -65,6 +66,8 @@ export function Setup() {
   const needsInstall = useNeedsInstall();
   // iPhone: a camera scan opens Safari, whose storage the Home Screen app cannot see.
   const iphoneInSafari = platform() === 'iphone' && !isInstalled();
+  // Logos are drawn in black ink: on a dark screen use the version made for dark backgrounds.
+  const {isDark} = useLook();
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState(linkCode);
   const [join, setJoin] = useState<{pending: PendingJoin; invite: Invite; remote: Remote; files: DriveFiles; access: GoogleAccess} | null>(null);
@@ -152,8 +155,7 @@ export function Setup() {
     setDeviceName(phone);
     const inv = readInviteCode(c);
     if ('failed' in a.result) {
-      const iphone = platform() === 'iphone' ? t(' On iPhone, first do the setting below.') : '';
-      return setProblem(a.result.failed === 'cancelled' ? t('Google sign-in was closed. Try again.{iphone}', {iphone}) : t('Google sign-in did not work. Try again.{iphone}', {iphone}));
+      return setProblem(a.result.failed === 'cancelled' ? t('Google sign-in was closed before it finished. Try again.') : t('Google sign-in did not work. Try again.'));
     }
     const bad = checkInvite(inv);
     if (bad) return setProblem(bad);
@@ -316,6 +318,21 @@ export function Setup() {
           ))}
         </VStack>
         <Badge variant="warning" label={t('Test version: use made-up data only')} />
+        {/* Who runs Potli and what happens to the data, on the first page anyone sees (Google Safe Browsing review, 16 Dec). */}
+        <Card padding={4} width="100%">
+          <VStack gap={3} hAlign="center">
+            <Text color="secondary" justify="center">
+              {t('Potli keeps your family’s PINs, passwords and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
+            </Text>
+            <Text color="secondary" justify="center">
+              {t('Made by')}
+            </Text>
+            <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={160} />
+            <Link href="https://furrysh.com" isStandalone hasUnderline>
+              furrysh.com
+            </Link>
+          </VStack>
+        </Card>
       </LockFrame>
     );
 
@@ -380,7 +397,6 @@ export function Setup() {
             <TextInput label={t('Your name')} description={t('As the family calls you.')} value={name} onChange={setName} size="lg" />
             {phoneInput}
             {invite && <GooglePickPicture many={invite.files.length > 1} />}
-            {invite && platform() === 'iphone' && <IphonePickerSetting />}
             {problem && <Banner status="error" title={problem} />}
           </>
         )}
@@ -549,35 +565,5 @@ export function Setup() {
       </VStack>
       {problem && <Banner status="info" title={problem} />}
     </SetupFrame>
-  );
-}
-
-/**
- * Google's file picker needs cookies from Google inside Potli's page, which an
- * iPhone blocks by default (Safari "Prevent Cross-Site Tracking"). Without them
- * the picker stops and asks to allow cookies (Kshitij's mother, 10 Dec). The
- * picker is used once, when joining; syncing afterwards does not need it.
- */
-function IphonePickerSetting() {
-  return (
-    <Card padding={4}>
-      <Fold
-        label={t('Stuck on iPhone?')}
-        trigger={
-          <VStack gap={1} hAlign="start">
-            <Heading level={2}>{t('Stuck on iPhone?')}</Heading>
-            <Text color="secondary">{t('Only if Google’s page does not show the Potli file')}</Text>
-          </VStack>
-        }
-      >
-        <VStack gap={3}>
-          <Text>{t('1. Open the Settings app.')}</Text>
-          <Text>{t('2. Tap Apps, then Safari. (On older iPhones, tap Safari.)')}</Text>
-          <Text>{t('3. Turn off “Prevent Cross-Site Tracking”, and make sure “Block All Cookies” is off.')}</Text>
-          <Text>{t('4. Come back here and press Continue with Google.')}</Text>
-          <Text color="secondary">{t('Once Potli opens, you can turn “Prevent Cross-Site Tracking” on again.')}</Text>
-        </VStack>
-      </Fold>
-    </Card>
   );
 }
