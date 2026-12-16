@@ -110,7 +110,7 @@ async function main() {
   const ask = (current = got.ask);
   if (!googleReady()) return reply({nonce: ask.nonce, ok: false, reason: 'not-set-up'});
   if (!got.token) {
-    status.textContent = 'Opening Google sign-in…';
+    status.textContent = 'Opening Google to connect your Drive…';
     return goToGoogle(ask);
   }
   const token = got.token;

@@ -62,8 +62,6 @@ const report = {small: {}, contrast: {}, targets: {}, overflow: {}, errors: []};
   await shot('02-welcome');
   await step('join', async () => {
     await btn("Join my family's Potli").click(); await shot('03-join');
-    const stuck = page.getByRole('button', {name: T('Stuck on iPhone?')}).first();
-    if (await stuck.count()) { await stuck.click(); await shot('03b-join-stuck-open'); }
     await btn('Back').click();
   });
   await btn('Start a new family Potli').click();

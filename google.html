@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!--
-      Google sign-in and file picker only. This page loads Google's own scripts,
+      Connects Potli to the family's Google Drive (Google's own sign-in page and file picker). This page loads Google's own scripts,
       so it never holds a Potli key or a decrypted entry: it passes a short-lived
       Drive access token (drive.file only) back to Potli and returns to it.
     -->
@@ -17,10 +17,10 @@
     <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Potli: Google sign-in</title>
+    <title>Potli: connecting your Google Drive</title>
   </head>
   <body>
-    <p id="status" style="font: 20px/1.5 system-ui, sans-serif; margin: 32px; text-align: center">Opening Google…</p>
+    <p id="status" style="font: 20px/1.5 system-ui, sans-serif; margin: 32px; text-align: center">Connecting Potli to your Google Drive…</p>
     <script type="module" src="/src/google/page.ts"></script>
   </body>
 </html>
