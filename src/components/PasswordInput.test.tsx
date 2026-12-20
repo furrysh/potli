@@ -26,6 +26,21 @@ describe('PasswordInput', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Hide Login password'}));
     expect((screen.getByLabelText('Login password') as HTMLInputElement).type).toBe('password');
   });
+  it('where the browser can draw dots, hidden text sits in an ordinary text box, never a password box', () => {
+    vi.stubGlobal('CSS', {supports: (prop: string, value: string) => prop === '-webkit-text-security' && value === 'disc'});
+    try {
+      render(<PasswordInput label="Net banking password" value="x" onChange={() => {}} />);
+      const field = screen.getByLabelText('Net banking password') as HTMLInputElement;
+      expect(field.type).toBe('text');
+      expect(field.getAttribute('autocomplete')).toBe('off');
+      fireEvent.click(screen.getByRole('button', {name: 'Show Net banking password'}));
+      expect(field.type).toBe('text');
+      expect(document.querySelector('input[type="password"]')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('always shown: the words show as typed, with no Show button', () => {
     render(<PasswordInput isAlwaysShown label="Your password" value="lotus kettle rain mango" onChange={() => {}} />);
     expect((screen.getByLabelText('Your password') as HTMLInputElement).type).toBe('text');
