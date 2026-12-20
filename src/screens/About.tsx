@@ -44,7 +44,7 @@ export function About() {
       <VStack gap={3} hAlign="center">
         <Text color="secondary" justify="center">{t('Made by')}</Text>
         <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={200} />
-        <Text color="secondary" justify="center">{t('Version {APP_VERSION}, test version. Free and open-source code.', {APP_VERSION})}</Text>
+        <Text color="secondary" justify="center">{t('Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.', {APP_VERSION})}</Text>
         <HStack gap={4} hAlign="center" wrap="wrap">
           <Link href={POLICY.privacy} isStandalone hasUnderline>{t('Privacy Policy')}</Link>
           <Link href={POLICY.terms} isStandalone hasUnderline>{t('Terms of Use')}</Link>

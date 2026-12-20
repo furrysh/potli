@@ -1,0 +1,14 @@
+Copyright (c) 2026 Furrysh Private Limited. All rights reserved.
+
+Potli's source code is published so that anyone can check how it works and how
+it keeps a family's information safe. Publishing it does not give anyone
+permission to copy, change, distribute or reuse the code, in whole or in part,
+or to use the Potli or Furrysh names and logos, without written permission from
+Furrysh Private Limited.
+
+To ask for permission, or to report a security problem, write to
+potli@furrysh.com, or use the "Report a vulnerability" button on this
+repository's Security tab.
+
+Potli includes open-source packages made by others (listed in package.json).
+Each of those keeps its own licence.

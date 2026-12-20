@@ -754,7 +754,7 @@ export const or: Catalogue = {
   "Vehicle": "ଗାଡ଼ି",
   "Version": "ସଂସ୍କରଣ",
   "Version {APP_VERSION}": "ସଂସ୍କରଣ {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "ସଂସ୍କରଣ {APP_VERSION}, ପରୀକ୍ଷା ସଂସ୍କରଣ। ମାଗଣା ଓ ଓପନ୍-ସୋର୍ସ କୋଡ୍।",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "ସଂସ୍କରଣ {APP_VERSION}, ପରୀକ୍ଷା ସଂସ୍କରଣ। ବ୍ୟବହାର ମାଗଣା। ଯେ କେହି ଯାଞ୍ଚ କରିପାରିବେ ବୋଲି ଏହାର କୋଡ୍ ସମସ୍ତଙ୍କ ପାଇଁ ଖୋଲା।",
   "Voice help is on.": "ସ୍ୱର ସାହାଯ୍ୟ ଚାଲୁ ଅଛି।",
   "Voice help off. Press to turn it on": "ସ୍ୱର ସାହାଯ୍ୟ ବନ୍ଦ। ଚାଲୁ କରିବାକୁ ଦବାନ୍ତୁ",
   "Voice help on. Press to turn it off": "ସ୍ୱର ସାହାଯ୍ୟ ଚାଲୁ। ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ",

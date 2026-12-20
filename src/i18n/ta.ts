@@ -754,7 +754,7 @@ export const ta: Catalogue = {
   "Vehicle": "வாகனம்",
   "Version": "பதிப்பு",
   "Version {APP_VERSION}": "பதிப்பு {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "பதிப்பு {APP_VERSION}, சோதனைப் பதிப்பு. இலவச, திறந்த மூலக் குறியீடு.",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "பதிப்பு {APP_VERSION}, சோதனைப் பதிப்பு. பயன்படுத்த இலவசம். யார் வேண்டுமானாலும் சரிபார்க்க இதன் குறியீடு வெளிப்படையாக உள்ளது.",
   "Voice help is on.": "குரல் உதவி இயக்கத்தில் உள்ளது.",
   "Voice help off. Press to turn it on": "குரல் உதவி அணைக்கப்பட்டுள்ளது. இயக்க அழுத்துங்கள்",
   "Voice help on. Press to turn it off": "குரல் உதவி இயக்கத்தில் உள்ளது. அணைக்க அழுத்துங்கள்",

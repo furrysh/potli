@@ -754,7 +754,7 @@ export const hi: Catalogue = {
   "Vehicle": "गाड़ी",
   "Version": "वर्ज़न",
   "Version {APP_VERSION}": "वर्ज़न {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "वर्ज़न {APP_VERSION}, टेस्ट वर्ज़न। मुफ़्त और ओपन-सोर्स कोड।",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "वर्ज़न {APP_VERSION}, टेस्ट वर्ज़न। इस्तेमाल मुफ़्त है। इसका कोड सबके सामने है, ताकि कोई भी उसे जाँच सके।",
   "Voice help is on.": "आवाज़ से मदद चालू है।",
   "Voice help off. Press to turn it on": "आवाज़ से मदद बंद। चालू करने के लिए दबाएँ",
   "Voice help on. Press to turn it off": "आवाज़ से मदद चालू। बंद करने के लिए दबाएँ",

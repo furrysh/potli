@@ -754,7 +754,7 @@ export const te: Catalogue = {
   "Vehicle": "వాహనం",
   "Version": "వెర్షన్",
   "Version {APP_VERSION}": "వెర్షన్ {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "వెర్షన్ {APP_VERSION}, పరీక్ష వెర్షన్. ఉచిత, ఓపెన్-సోర్స్ కోడ్.",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "వెర్షన్ {APP_VERSION}, పరీక్ష వెర్షన్. వాడటం ఉచితం. ఎవరైనా తనిఖీ చేయడానికి దీని కోడ్ బహిరంగంగా ఉంది.",
   "Voice help is on.": "వాయిస్ సహాయం ఆన్‌లో ఉంది.",
   "Voice help off. Press to turn it on": "వాయిస్ సహాయం ఆఫ్. ఆన్ చేయడానికి నొక్కండి",
   "Voice help on. Press to turn it off": "వాయిస్ సహాయం ఆన్. ఆఫ్ చేయడానికి నొక్కండి",

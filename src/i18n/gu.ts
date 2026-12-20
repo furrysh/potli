@@ -754,7 +754,7 @@ export const gu: Catalogue = {
   "Vehicle": "વાહન",
   "Version": "વર્ઝન",
   "Version {APP_VERSION}": "વર્ઝન {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "વર્ઝન {APP_VERSION}, પરીક્ષણ વર્ઝન. મફત અને ઓપન-સોર્સ કોડ.",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "વર્ઝન {APP_VERSION}, પરીક્ષણ વર્ઝન. વાપરવું મફત છે. તેનો કોડ બધા માટે ખુલ્લો છે, જેથી કોઈ પણ તેને ચકાસી શકે.",
   "Voice help is on.": "અવાજ મદદ ચાલુ છે.",
   "Voice help off. Press to turn it on": "અવાજ મદદ બંધ. ચાલુ કરવા દબાવો",
   "Voice help on. Press to turn it off": "અવાજ મદદ ચાલુ. બંધ કરવા દબાવો",

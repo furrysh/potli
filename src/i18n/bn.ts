@@ -754,7 +754,7 @@ export const bn: Catalogue = {
   "Vehicle": "গাড়ি",
   "Version": "ভার্সন",
   "Version {APP_VERSION}": "ভার্সন {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "ভার্সন {APP_VERSION}, টেস্ট ভার্সন। বিনামূল্যে ও ওপেন-সোর্স কোড।",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "ভার্সন {APP_VERSION}, টেস্ট ভার্সন। ব্যবহার বিনামূল্যে। এর কোড সবার জন্য খোলা, যাতে যে কেউ তা যাচাই করতে পারেন।",
   "Voice help is on.": "কণ্ঠস্বরে সাহায্য চালু আছে।",
   "Voice help off. Press to turn it on": "কণ্ঠস্বরে সাহায্য বন্ধ। চালু করতে চাপুন",
   "Voice help on. Press to turn it off": "কণ্ঠস্বরে সাহায্য চালু। বন্ধ করতে চাপুন",

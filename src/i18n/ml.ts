@@ -754,7 +754,7 @@ export const ml: Catalogue = {
   "Vehicle": "വാഹനം",
   "Version": "പതിപ്പ്",
   "Version {APP_VERSION}": "പതിപ്പ് {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "പതിപ്പ് {APP_VERSION}, ടെസ്റ്റ് പതിപ്പ്. സൗജന്യ, ഓപ്പൺ സോഴ്സ് കോഡ്.",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "പതിപ്പ് {APP_VERSION}, ടെസ്റ്റ് പതിപ്പ്. ഉപയോഗം സൗജന്യം. ആർക്കും പരിശോധിക്കാൻ ഇതിന്റെ കോഡ് പരസ്യമാണ്.",
   "Voice help is on.": "ശബ്ദ സഹായം ഓണാണ്.",
   "Voice help off. Press to turn it on": "ശബ്ദ സഹായം ഓഫാണ്. ഓണാക്കാൻ അമർത്തുക",
   "Voice help on. Press to turn it off": "ശബ്ദ സഹായം ഓണാണ്. ഓഫാക്കാൻ അമർത്തുക",

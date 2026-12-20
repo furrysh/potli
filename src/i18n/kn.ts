@@ -754,7 +754,7 @@ export const kn: Catalogue = {
   "Vehicle": "ವಾಹನ",
   "Version": "ಆವೃತ್ತಿ",
   "Version {APP_VERSION}": "ಆವೃತ್ತಿ {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "ಆವೃತ್ತಿ {APP_VERSION}, ಪರೀಕ್ಷಾ ಆವೃತ್ತಿ. ಉಚಿತ ಮತ್ತು ಮುಕ್ತ ಮೂಲ ಕೋಡ್.",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "ಆವೃತ್ತಿ {APP_VERSION}, ಪರೀಕ್ಷಾ ಆವೃತ್ತಿ. ಬಳಕೆ ಉಚಿತ. ಯಾರಾದರೂ ಪರಿಶೀಲಿಸಲು ಇದರ ಕೋಡ್ ಎಲ್ಲರಿಗೂ ತೆರೆದಿದೆ.",
   "Voice help is on.": "ಧ್ವನಿ ಸಹಾಯ ಆನ್ ಆಗಿದೆ.",
   "Voice help off. Press to turn it on": "ಧ್ವನಿ ಸಹಾಯ ಆಫ್. ಆನ್ ಮಾಡಲು ಒತ್ತಿ",
   "Voice help on. Press to turn it off": "ಧ್ವನಿ ಸಹಾಯ ಆನ್. ಆಫ್ ಮಾಡಲು ಒತ್ತಿ",

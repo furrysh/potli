@@ -754,7 +754,7 @@ export const pa: Catalogue = {
   "Vehicle": "ਵਾਹਨ",
   "Version": "ਵਰਜ਼ਨ",
   "Version {APP_VERSION}": "ਵਰਜ਼ਨ {APP_VERSION}",
-  "Version {APP_VERSION}, test version. Free and open-source code.": "ਵਰਜ਼ਨ {APP_VERSION}, ਟੈਸਟ ਵਰਜ਼ਨ। ਮੁਫ਼ਤ ਅਤੇ ਓਪਨ-ਸੋਰਸ ਕੋਡ।",
+  "Version {APP_VERSION}, test version. Free to use. Its code is public so anyone can check it.": "ਵਰਜ਼ਨ {APP_VERSION}, ਟੈਸਟ ਵਰਜ਼ਨ। ਵਰਤੋਂ ਮੁਫ਼ਤ ਹੈ। ਇਸ ਦਾ ਕੋਡ ਸਭ ਲਈ ਖੁੱਲ੍ਹਾ ਹੈ, ਤਾਂ ਜੋ ਕੋਈ ਵੀ ਇਸ ਨੂੰ ਜਾਂਚ ਸਕੇ।",
   "Voice help is on.": "ਆਵਾਜ਼ ਮਦਦ ਚਾਲੂ ਹੈ।",
   "Voice help off. Press to turn it on": "ਆਵਾਜ਼ ਮਦਦ ਬੰਦ। ਚਾਲੂ ਕਰਨ ਲਈ ਦਬਾਓ",
   "Voice help on. Press to turn it off": "ਆਵਾਜ਼ ਮਦਦ ਚਾਲੂ। ਬੰਦ ਕਰਨ ਲਈ ਦਬਾਓ",
