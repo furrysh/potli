@@ -74,21 +74,25 @@ export class IndexedKV implements KV {
    * a database that is not there reads as empty.
    */
   static async peek(name: string, keys: string[]): Promise<unknown[]> {
-    let isMade = false;
+    const none = keys.map(() => undefined);
     const r = indexedDB.open(name);
-    r.onupgradeneeded = () => {
-      isMade = true;
-      r.result.createObjectStore(STORE);
-    };
-    const db = await req(r);
+    // A family not made yet stays not made: the open is called off before the database
+    // exists. It used to make the database and then delete it, and when Potli was opening
+    // that same family for the first time, the delete reloaded Potli again and again on
+    // any computer or phone that had never had it (Google Safe Browsing flag, 20 Dec).
+    r.onupgradeneeded = () => r.transaction?.abort();
+    let db: IDBDatabase;
     try {
-      if (isMade || !db.objectStoreNames.contains(STORE)) return keys.map(() => undefined);
+      db = await req(r);
+    } catch {
+      return none;
+    }
+    try {
+      if (!db.objectStoreNames.contains(STORE)) return none;
       const store = db.transaction(STORE, 'readonly').objectStore(STORE);
       return await Promise.all(keys.map(k => req(store.get(k))));
     } finally {
       db.close();
-      // A family not made yet stays not made: the empty database just opened goes again.
-      if (isMade) await req(indexedDB.deleteDatabase(name)).catch(() => undefined);
     }
   }
 
