@@ -11,4 +11,5 @@ potli@furrysh.com, or use the "Report a vulnerability" button on this
 repository's Security tab.
 
 Potli includes open-source packages made by others (listed in package.json).
-Each of those keeps its own licence.
+Each of those keeps its own licence; their notices ship with every release in
+third-party-notices.txt.
