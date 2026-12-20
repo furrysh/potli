@@ -39,6 +39,13 @@ export interface Item extends DraftRecord {
   nominee?: string;
   dueSoon?: string;
   inBin?: boolean;
+  /** When the entry went into the Bin (ISO). Bin entries are emptied BIN_DAYS after it (logic/bin.ts). */
+  binnedAt?: string;
+  /**
+   * Emptied from the Bin for good: only the id, type and owner are left, so every
+   * family phone and the Google Drive copy drop the details. Never shown.
+   */
+  gone?: boolean;
   /** Scanned papers and PDFs kept with this entry (locked separately, see src/docs). */
   docs?: DocRef[];
 }

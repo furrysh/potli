@@ -28,8 +28,8 @@ export function changeAllowed(
   return !!before && hasTwin && !before.inBin && after.inBin === true && sameButBin(before, after);
 }
 
-/** The two versions differ only in being in the bin. */
+/** The two versions differ only in being in the bin (and when it went there). */
 function sameButBin(a: object, b: object): boolean {
-  const plain = (o: object) => JSON.stringify(Object.entries({...o, inBin: undefined}).filter(e => e[1] !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)));
+  const plain = (o: object) => JSON.stringify(Object.entries({...o, inBin: undefined, binnedAt: undefined}).filter(e => e[1] !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)));
   return plain(a) === plain(b);
 }
