@@ -8,6 +8,7 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {Screen} from '../components/Screen';
 import {APP_VERSION} from '../app/version';
 import {useLook} from '../app/look';
+import {POLICY} from '../app/policies';
 import {t} from '../i18n';
 
 /** Google's page where a person takes back an app's access to their Google account. */
@@ -45,8 +46,9 @@ export function About() {
         <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={200} />
         <Text color="secondary" justify="center">{t('Version {APP_VERSION}, test version. Free and open-source code.', {APP_VERSION})}</Text>
         <HStack gap={4} hAlign="center" wrap="wrap">
-          <Link href="https://furrysh.com/privacy" isStandalone hasUnderline>{t('Privacy Policy')}</Link>
-          <Link href="https://furrysh.com/TC" isStandalone hasUnderline>{t('Terms & Conditions')}</Link>
+          <Link href={POLICY.privacy} isStandalone hasUnderline>{t('Privacy Policy')}</Link>
+          <Link href={POLICY.terms} isStandalone hasUnderline>{t('Terms of Use')}</Link>
+          <Link href={POLICY.retention} isStandalone hasUnderline>{t('Data Retention Policy')}</Link>
         </HStack>
       </VStack>
       </Card>

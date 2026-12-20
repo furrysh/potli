@@ -650,7 +650,7 @@ export const bn: Catalogue = {
   "Tap a document to open it.": "খুলতে একটি নথিতে চাপুন।",
   "Tap a document to open it. Swipe it to the left to remove it.": "খুলতে একটি নথিতে চাপুন। সরাতে বাঁদিকে সোয়াইপ করুন।",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "খুলতে যেকোনো সারিতে চাপুন। সহজ উপায়: খুলতে ডানদিকে, মুছতে বাঁদিকে সোয়াইপ করুন।",
-  "Terms & Conditions": "শর্তাবলী",
+  "Terms of Use": "শর্তাবলী",
   "Test version: use made-up data only": "টেস্ট ভার্সন: শুধু নমুনা তথ্য ব্যবহার করুন",
   "That PDF could not be opened. If it has a password, remove it first.": "PDF-টি খোলা গেল না। এতে পাসওয়ার্ড থাকলে আগে সেটি সরান।",
   "That code does not look right. Ask for a new one.": "কোডটি ঠিক মনে হচ্ছে না। নতুন কোড চান।",
@@ -944,4 +944,7 @@ export const bn: Catalogue = {
   "Potli chose four words for your password": "Potli আপনার পাসওয়ার্ডের জন্য চারটি শব্দ বেছে দিয়েছে",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "কাগজে লিখে বাড়িতে নিরাপদ জায়গায় রাখুন। চাইলে এগুলো বদলাতে পারেন।",
   "Suggest other words": "অন্য শব্দ দেখান",
+  "Data Retention Policy": "ডেটা সংরক্ষণ নীতি",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "আমি Potli-র শর্তাবলী ও গোপনীয়তা নীতিতে সম্মত",
+  "Tick this box to start using Potli.": "Potli শুরু করতে এই বাক্সে টিক দিন।",
 };

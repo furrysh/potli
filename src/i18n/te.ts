@@ -650,7 +650,7 @@ export const te: Catalogue = {
   "Tap a document to open it.": "పత్రాన్ని తెరవడానికి దాన్ని నొక్కండి.",
   "Tap a document to open it. Swipe it to the left to remove it.": "పత్రాన్ని తెరవడానికి దాన్ని నొక్కండి. తీసివేయడానికి ఎడమవైపుకు జరపండి.",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "తెరవడానికి ఏ వరుసనైనా నొక్కండి. షార్ట్‌కట్‌లు: తెరవడానికి కుడివైపుకు, తొలగించడానికి ఎడమవైపుకు జరపండి.",
-  "Terms & Conditions": "నిబంధనలు మరియు షరతులు",
+  "Terms of Use": "నిబంధనలు మరియు షరతులు",
   "Test version: use made-up data only": "పరీక్ష వెర్షన్: కల్పిత వివరాలు మాత్రమే వాడండి",
   "That PDF could not be opened. If it has a password, remove it first.": "ఆ PDF తెరవలేకపోయాం. దానికి పాస్‌వర్డ్ ఉంటే, ముందు దాన్ని తీసివేయండి.",
   "That code does not look right. Ask for a new one.": "ఆ కోడ్ సరిగ్గా అనిపించడం లేదు. కొత్తది అడగండి.",
@@ -944,4 +944,7 @@ export const te: Catalogue = {
   "Potli chose four words for your password": "Potli మీ పాస్‌వర్డ్ కోసం నాలుగు పదాలను ఎంచుకుంది",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "వాటిని కాగితంపై రాసి ఇంట్లో సురక్షితమైన చోట ఉంచండి. కావాలంటే వాటిని మార్చుకోవచ్చు.",
   "Suggest other words": "వేరే పదాలు సూచించు",
+  "Data Retention Policy": "డేటా నిల్వ విధానం",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "Potli నిబంధనలు మరియు షరతులు, గోప్యతా విధానానికి నేను అంగీకరిస్తున్నాను",
+  "Tick this box to start using Potli.": "Potli ప్రారంభించడానికి ఈ పెట్టెను టిక్ చేయండి.",
 };

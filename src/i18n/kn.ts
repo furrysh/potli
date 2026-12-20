@@ -650,7 +650,7 @@ export const kn: Catalogue = {
   "Tap a document to open it.": "ದಾಖಲೆ ತೆರೆಯಲು ಅದನ್ನು ಒತ್ತಿ.",
   "Tap a document to open it. Swipe it to the left to remove it.": "ದಾಖಲೆ ತೆರೆಯಲು ಅದನ್ನು ಒತ್ತಿ. ತೆಗೆದುಹಾಕಲು ಎಡಕ್ಕೆ ಸರಿಸಿ.",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "ತೆರೆಯಲು ಯಾವುದೇ ಸಾಲನ್ನು ಒತ್ತಿ. ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು: ತೆರೆಯಲು ಬಲಕ್ಕೆ ಸರಿಸಿ, ಅಳಿಸಲು ಎಡಕ್ಕೆ ಸರಿಸಿ.",
-  "Terms & Conditions": "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
+  "Terms of Use": "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
   "Test version: use made-up data only": "ಪರೀಕ್ಷಾ ಆವೃತ್ತಿ: ಕಾಲ್ಪನಿಕ ವಿವರಗಳನ್ನು ಮಾತ್ರ ಬಳಸಿ",
   "That PDF could not be opened. If it has a password, remove it first.": "ಆ PDF ತೆರೆಯಲು ಆಗಲಿಲ್ಲ. ಅದಕ್ಕೆ ಪಾಸ್‌ವರ್ಡ್ ಇದ್ದರೆ, ಮೊದಲು ಅದನ್ನು ತೆಗೆದುಹಾಕಿ.",
   "That code does not look right. Ask for a new one.": "ಆ ಕೋಡ್ ಸರಿಯಾಗಿ ಕಾಣುತ್ತಿಲ್ಲ. ಹೊಸದನ್ನು ಕೇಳಿ.",
@@ -944,4 +944,7 @@ export const kn: Catalogue = {
   "Potli chose four words for your password": "Potli ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ಗಾಗಿ ನಾಲ್ಕು ಪದಗಳನ್ನು ಆರಿಸಿದೆ",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "ಅವುಗಳನ್ನು ಕಾಗದದಲ್ಲಿ ಬರೆದು ಮನೆಯಲ್ಲಿ ಸುರಕ್ಷಿತ ಜಾಗದಲ್ಲಿಡಿ. ಬೇಕಿದ್ದರೆ ಅವುಗಳನ್ನು ಬದಲಾಯಿಸಬಹುದು.",
   "Suggest other words": "ಬೇರೆ ಪದಗಳನ್ನು ಸೂಚಿಸಿ",
+  "Data Retention Policy": "ಡೇಟಾ ಉಳಿಸಿಕೊಳ್ಳುವ ನೀತಿ",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "Potli ಯ ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು ಹಾಗೂ ಗೌಪ್ಯತಾ ನೀತಿಗೆ ನಾನು ಒಪ್ಪುತ್ತೇನೆ",
+  "Tick this box to start using Potli.": "Potli ಆರಂಭಿಸಲು ಈ ಪೆಟ್ಟಿಗೆಯನ್ನು ಟಿಕ್ ಮಾಡಿ.",
 };

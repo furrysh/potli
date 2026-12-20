@@ -650,7 +650,7 @@ export const ta: Catalogue = {
   "Tap a document to open it.": "ஆவணத்தைத் திறக்க அதைத் தட்டுங்கள்.",
   "Tap a document to open it. Swipe it to the left to remove it.": "ஆவணத்தைத் திறக்க அதைத் தட்டுங்கள். நீக்க அதை இடப்பக்கம் தள்ளுங்கள்.",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "திறக்க எந்த வரிசையையும் தட்டுங்கள். குறுக்குவழிகள்: திறக்க வலப்பக்கம் தள்ளுங்கள், நீக்க இடப்பக்கம் தள்ளுங்கள்.",
-  "Terms & Conditions": "விதிமுறைகள் மற்றும் நிபந்தனைகள்",
+  "Terms of Use": "விதிமுறைகள் மற்றும் நிபந்தனைகள்",
   "Test version: use made-up data only": "சோதனைப் பதிப்பு: கற்பனைத் தகவல்களை மட்டும் பயன்படுத்துங்கள்",
   "That PDF could not be opened. If it has a password, remove it first.": "அந்த PDF-ஐத் திறக்க முடியவில்லை. அதற்குக் கடவுச்சொல் இருந்தால், முதலில் அதை நீக்குங்கள்.",
   "That code does not look right. Ask for a new one.": "அந்தக் குறியீடு சரியாகத் தெரியவில்லை. புதியதைக் கேளுங்கள்.",
@@ -944,4 +944,7 @@ export const ta: Catalogue = {
   "Potli chose four words for your password": "Potli உங்கள் கடவுச்சொல்லுக்கு நான்கு சொற்களைத் தேர்ந்தெடுத்துள்ளது",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "அவற்றைக் காகிதத்தில் எழுதி வீட்டில் பாதுகாப்பான இடத்தில் வையுங்கள். விரும்பினால் அவற்றை மாற்றலாம்.",
   "Suggest other words": "வேறு சொற்களைப் பரிந்துரை",
+  "Data Retention Policy": "தரவு வைத்திருப்புக் கொள்கை",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "Potli-யின் விதிமுறைகள் மற்றும் நிபந்தனைகள், தனியுரிமைக் கொள்கைக்கு நான் ஒப்புக்கொள்கிறேன்",
+  "Tick this box to start using Potli.": "Potli-ஐத் தொடங்க இந்தப் பெட்டியில் டிக் செய்யவும்.",
 };

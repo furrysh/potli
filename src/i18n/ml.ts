@@ -650,7 +650,7 @@ export const ml: Catalogue = {
   "Tap a document to open it.": "രേഖ തുറക്കാൻ അതിൽ തൊടുക.",
   "Tap a document to open it. Swipe it to the left to remove it.": "രേഖ തുറക്കാൻ അതിൽ തൊടുക. നീക്കം ചെയ്യാൻ ഇടത്തേക്ക് നീക്കുക.",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "തുറക്കാൻ ഏത് വരിയിലും തൊടുക. കുറുക്കുവഴികൾ: തുറക്കാൻ വലത്തേക്കും, ഇല്ലാതാക്കാൻ ഇടത്തേക്കും നീക്കുക.",
-  "Terms & Conditions": "നിബന്ധനകളും വ്യവസ്ഥകളും",
+  "Terms of Use": "നിബന്ധനകളും വ്യവസ്ഥകളും",
   "Test version: use made-up data only": "ടെസ്റ്റ് പതിപ്പ്: സാങ്കൽപ്പിക വിവരങ്ങൾ മാത്രം ഉപയോഗിക്കുക",
   "That PDF could not be opened. If it has a password, remove it first.": "ആ PDF തുറക്കാനായില്ല. അതിന് പാസ്‌വേഡ് ഉണ്ടെങ്കിൽ, ആദ്യം അത് നീക്കം ചെയ്യുക.",
   "That code does not look right. Ask for a new one.": "ആ കോഡ് ശരിയായി തോന്നുന്നില്ല. പുതിയത് ചോദിക്കുക.",
@@ -944,4 +944,7 @@ export const ml: Catalogue = {
   "Potli chose four words for your password": "Potli നിങ്ങളുടെ പാസ്‌വേഡിനായി നാല് വാക്കുകൾ തിരഞ്ഞെടുത്തു",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "അവ കടലാസിൽ എഴുതി വീട്ടിൽ സുരക്ഷിതമായ ഒരിടത്ത് സൂക്ഷിക്കുക. വേണമെങ്കിൽ അവ മാറ്റാം.",
   "Suggest other words": "മറ്റ് വാക്കുകൾ നിർദ്ദേശിക്കുക",
+  "Data Retention Policy": "ഡാറ്റ സൂക്ഷിക്കൽ നയം",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "Potli-യുടെ നിബന്ധനകളും വ്യവസ്ഥകളും സ്വകാര്യതാ നയവും ഞാൻ അംഗീകരിക്കുന്നു",
+  "Tick this box to start using Potli.": "Potli തുടങ്ങാൻ ഈ ബോക്സിൽ ടിക്ക് ചെയ്യുക.",
 };

@@ -650,7 +650,7 @@ export const or: Catalogue = {
   "Tap a document to open it.": "ଖୋଲିବାକୁ ଏକ ଦଲିଲ ଦବାନ୍ତୁ।",
   "Tap a document to open it. Swipe it to the left to remove it.": "ଖୋଲିବାକୁ ଏକ ଦଲିଲ ଦବାନ୍ତୁ। କାଢ଼ିବାକୁ ଏହାକୁ ବାମକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ।",
   "Tap any row to open. Shortcuts: swipe right to open, swipe left to delete.": "ଖୋଲିବାକୁ ଯେକୌଣସି ଧାଡ଼ି ଦବାନ୍ତୁ। ସହଜ ଉପାୟ: ଖୋଲିବାକୁ ଡାହାଣକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ, ଲିଭାଇବାକୁ ବାମକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ।",
-  "Terms & Conditions": "ନିୟମ ଓ ସର୍ତ୍ତାବଳୀ",
+  "Terms of Use": "ନିୟମ ଓ ସର୍ତ୍ତାବଳୀ",
   "Test version: use made-up data only": "ପରୀକ୍ଷା ସଂସ୍କରଣ: କେବଳ ମିଛ ତଥ୍ୟ ବ୍ୟବହାର କରନ୍ତୁ",
   "That PDF could not be opened. If it has a password, remove it first.": "ସେହି PDF ଖୋଲିହେଲା ନାହିଁ। ଏଥିରେ ପାସୱାର୍ଡ ଥିଲେ, ପ୍ରଥମେ ତାହା କାଢ଼ନ୍ତୁ।",
   "That code does not look right. Ask for a new one.": "ସେହି କୋଡ୍ ଠିକ୍ ଲାଗୁନାହିଁ। ନୂଆ କୋଡ୍ ମାଗନ୍ତୁ।",
@@ -944,4 +944,7 @@ export const or: Catalogue = {
   "Potli chose four words for your password": "Potli ଆପଣଙ୍କ ପାସୱାର୍ଡ ପାଇଁ ଚାରୋଟି ଶବ୍ଦ ବାଛିଛି",
   "Write them on paper and keep it somewhere safe at home. You can change them if you like.": "ସେଗୁଡ଼ିକୁ କାଗଜରେ ଲେଖି ଘରେ କୌଣସି ସୁରକ୍ଷିତ ସ୍ଥାନରେ ରଖନ୍ତୁ। ଚାହିଁଲେ ସେଗୁଡ଼ିକୁ ବଦଳାଇପାରିବେ।",
   "Suggest other words": "ଅନ୍ୟ ଶବ୍ଦ ସୁପାରିଶ କରନ୍ତୁ",
+  "Data Retention Policy": "ତଥ୍ୟ ସଂରକ୍ଷଣ ନୀତି",
+  "I agree to Potli’s Terms of Use and Privacy Policy": "ମୁଁ Potliର ନିୟମ ଓ ସର୍ତ୍ତାବଳୀ ଏବଂ ଗୋପନୀୟତା ନୀତିରେ ସହମତ",
+  "Tick this box to start using Potli.": "Potli ଆରମ୍ଭ କରିବାକୁ ଏହି ବାକ୍ସରେ ଟିକ୍ ଦିଅନ୍ତୁ।",
 };
