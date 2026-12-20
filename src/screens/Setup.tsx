@@ -298,7 +298,7 @@ export function Setup() {
             {t('Welcome to Potli')}
           </Heading>
           <Text color="secondary" justify="center">
-            {t('Your family\'s PINs, passwords and important papers, locked on this phone. Works without internet.')}
+            {t('Your family\'s important papers, locked on this phone. Works without internet.')}
           </Text>
         </VStack>
         <PhoneLanguageChooser />
@@ -322,7 +322,7 @@ export function Setup() {
         <Card padding={4} width="100%">
           <VStack gap={3} hAlign="center">
             <Text color="secondary" justify="center">
-              {t('Potli keeps your family’s PINs, passwords and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
+              {t('Potli keeps your family’s important papers and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
             </Text>
             <Text color="secondary" justify="center">
               {t('Made by')}

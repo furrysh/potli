@@ -1,7 +1,7 @@
 {
   "name": "Potli",
   "short_name": "Potli",
-  "description": "Your family's PINs, passwords and important papers, locked on this phone.",
+  "description": "Your family's important papers, locked on this phone. Made by Furrysh.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
