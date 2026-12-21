@@ -68,11 +68,12 @@ function googleAccount(): {hint: string} | null {
   }
 }
 
-export function goToGoogle(purpose: GooglePurpose, pick: string[] = [], silent = false): void {
+/** `account`: the Gmail to open Google on (a joining phone's invite says which); else the one this phone used last. */
+export function goToGoogle(purpose: GooglePurpose, pick: string[] = [], silent = false, account?: string): void {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({nonce, purpose, at: Date.now()}));
   sessionStorage.removeItem(REPLY_KEY);
-  const hint = googleAccount()?.hint || undefined;
+  const hint = account || googleAccount()?.hint || undefined;
   location.assign(`google.html#${encodeAsk({nonce, pick, silent, hint})}`);
 }
 

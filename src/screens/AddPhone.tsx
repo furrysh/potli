@@ -12,7 +12,8 @@ import {Card} from '@astryxdesign/core/Card';
 import {Center} from '@astryxdesign/core/Center';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Icon} from '@astryxdesign/core/Icon';
-import {CheckCircleIcon, DevicePhoneMobileIcon} from '@heroicons/react/24/outline';
+import {CheckCircleIcon, DevicePhoneMobileIcon, EnvelopeIcon} from '@heroicons/react/24/outline';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {WaitSteps} from '../components/WaitSteps';
 import {Screen} from '../components/Screen';
@@ -31,6 +32,9 @@ import {t} from '../i18n';
 
 
 const TRIED_KEY = 'potli-addphone-google';
+/** The Gmail chosen for the new phone, kept for the trip to Google (this tab only). */
+const EMAIL_KEY = 'potli-addphone-email';
+const EMAIL = /^[^\s@,:]{1,64}@[^\s@,:]+\.[^\s@,:]+$/;
 /** The Google pass must last this long when the code is made; a longer wait renews it with one tap. */
 const GOOGLE_MINUTES = 40;
 
@@ -38,7 +42,7 @@ const GOOGLE_MINUTES = 40;
 interface AddPhoneDraft {
   code: string;
 }
-type Step = 'start' | 'code' | 'allow' | 'adding' | 'done' | 'refused' | 'two';
+type Step = 'email' | 'start' | 'code' | 'allow' | 'adding' | 'done' | 'refused' | 'two';
 
 function newMemberId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, '0')).join('');
@@ -68,7 +72,11 @@ export function AddPhone() {
     const inv = d?.code ? readInviteCode(d.code) : null;
     return inv && inv.expires > Date.now() ? inv : null;
   });
-  const [step, setStep] = useState<Step>(kept ? 'code' : 'start');
+  // The Gmail address the new phone will use: asked first, because only this screen adds one
+  // (Kshitij, 21 Dec: no typed address elsewhere, no wrong-account dead end on the new phone).
+  const [email, setEmail] = useState<string | null>(() => (peekArrival()?.purpose.kind === 'addPhone' ? sessionStorage.getItem(EMAIL_KEY) : null));
+  const [typed, setTyped] = useState('');
+  const [step, setStep] = useState<Step>(kept ? 'code' : email ? 'start' : 'email');
   const [invite, setInvite] = useState<Invite | null>(kept);
   const [now, setNow] = useState(() => Date.now());
   const [needsGoogle, setNeedsGoogle] = useState(false);
@@ -100,9 +108,10 @@ export function AddPhone() {
   const [isNearThem, setNearThem] = useState(true);
   const match = exact ?? (near && isNearThem ? near : null);
 
-  const start = async (tapped = false) => {
+  const start = async (tapped = false, to = email) => {
     setProblem(null);
-    if (!sync.files) return;
+    if (!sync.files || !to) return;
+    sessionStorage.setItem(EMAIL_KEY, to);
     // The whole job fits in one Google pass: get a fresh one now if it would run out
     // (once by itself; after that only when tapped, so a closed Google page never loops).
     const tried = Number(sessionStorage.getItem(TRIED_KEY) ?? 0);
@@ -114,16 +123,44 @@ export function AddPhone() {
     await sync.syncNow(false);
     const files = (await v.vault!.setting<DriveFiles>(DRIVE_FILES_KEY)) ?? sync.files;
     if (!files?.main) return setProblem(t('Could not get the family copy ready in Google Drive. Please try again.'));
-    setInvite(newInvite(Date.now(), [files.main], v.session!.identity.deviceId, profile?.name ?? ''));
+    // The new phone's Gmail can open the family copy before it scans (Google sends it no email).
+    const shared = await sync.shareWith(to);
+    if (shared === 'not-google') {
+      sessionStorage.removeItem(EMAIL_KEY);
+      setEmail(null);
+      setTyped(to);
+      setStep('email');
+      return setProblem(t('Google has no account called {email}. Check the spelling, then try again.', {email: to}));
+    }
+    if (shared === 'failed') return setProblem(t('Could not let {email} open the family copy. Check the internet, then try again.', {email: to}));
+    sessionStorage.removeItem(EMAIL_KEY);
+    setInvite(newInvite(Date.now(), [files.main], v.session!.identity.deviceId, profile?.name ?? '', '', to));
     setNow(Date.now());
     setNeedsGoogle(false);
     setStep('code');
   };
 
-  // Straight to the code (after Google, if the pass needed renewing).
   const started = useRef(!!kept);
+  const choose = (to: string) => {
+    const mail = to.trim().toLowerCase();
+    if (!EMAIL.test(mail)) return;
+    setEmail(mail);
+    setStep('start');
+    started.current = true;
+    void start(true, mail);
+  };
+  // Addresses already on the family copy, to choose with one tap (another phone for the same person).
+  const askedPeople = useRef(false);
   useEffect(() => {
-    if (started.current || !sync.files) return;
+    if (step !== 'email' || askedPeople.current || sync.people !== null) return;
+    askedPeople.current = true;
+    void sync.loadPeople(false);
+  }, [step, sync]);
+  const known = (sync.people ?? []).filter(a => a.kind === 'user' && !!a.email).map(a => a.email);
+
+  // Straight to the code once the Gmail is chosen (after Google, if the pass needed renewing).
+  useEffect(() => {
+    if (started.current || !sync.files || !email) return;
     // Just back from Google: wait until Potli has taken the new pass.
     if (peekArrival()?.purpose.kind === 'addPhone' && sync.backFrom !== 'addPhone') return;
     started.current = true;
@@ -205,6 +242,24 @@ export function AddPhone() {
   const allowTitle = near && !exact ? t('Allow this phone?') : who === 'you' ? t('Allow your other phone?') : t('Allow {name}’s phone?', {name: who});
   return (
     <Screen title={t('Add a phone')}>
+      {step === 'email' && (
+        <VStack gap={4}>
+          {problem && <Banner status="error" title={problem} />}
+          <Card padding={4}>
+            <VStack gap={3}>
+              <Heading level={2}>{t('Which Gmail will the new phone use?')}</Heading>
+              <Text color="secondary">{t('Potli lets this Gmail open the family copy. The new phone then signs in to Google with it, so nobody picks the wrong account.')}</Text>
+              {known.length > 0 && <Text weight="semibold">{t('Already in the family')}</Text>}
+              {known.map(a => (
+                <Button key={a} label={a} size="lg" width="100%" icon={<Icon icon={EnvelopeIcon} />} onClick={() => choose(a)} />
+              ))}
+              <TextInput label={known.length ? t('Or type a new Gmail address') : t('Gmail address')} type="email" value={typed} onChange={setTyped} size="lg" />
+              <Button label={t('Next')} variant="primary" size="lg" width="100%" isDisabled={!EMAIL.test(typed.trim())} onClick={() => choose(typed)} />
+            </VStack>
+          </Card>
+        </VStack>
+      )}
+
       {step === 'start' &&
         (problem ? (
           <VStack gap={3}>
@@ -233,6 +288,7 @@ export function AddPhone() {
             {profile && <FamilyBadge profile={profile} />}
             <Heading level={2}>{t('Scan this with the new phone')}</Heading>
             <Text justify="center">{t('On that phone, open potli.furrysh.com, tap “Join my family\'s Potli”, then “Scan the code”.')}</Text>
+            {invite.email && <Text weight="semibold" justify="center">{t('It signs in to Google with {email}.', {email: invite.email})}</Text>}
             <Center>
               <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label={t('Invite code for the new phone')} />
             </Center>

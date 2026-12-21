@@ -1,5 +1,4 @@
 import {Badge} from '@astryxdesign/core/Badge';
-import {HStack} from '@astryxdesign/core/HStack';
 import {Card} from '@astryxdesign/core/Card';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -12,7 +11,6 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Fold} from '../components/Fold';
-import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
 import {createSwipe} from '@astryxdesign/core/Swipe';
@@ -40,7 +38,6 @@ function newMemberId(): string {
 
 const QUIET_DAYS = 30;
 const AUTO_CLOSE_MS = 60_000;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** When a phone last updated the family copy, and whether it has gone quiet. */
 function inTouch(seen: string | undefined): {text: string; quiet: boolean} {
@@ -356,21 +353,34 @@ function accessLabel(a: DriveAccess): {title: string; detail: string} {
 }
 
 /**
- * The Gmail addresses that can open the family backup in Google Drive:
- * see them, add one, change one (add the new, remove the old), remove one.
+ * The Gmail addresses that can open the family backup in Google Drive. Addresses are
+ * added only in Add a phone, where the new phone then signs in with that very account
+ * (Kshitij, 21 Dec: no typed address here, so no misspelt or wrong account). One goes by
+ * swiping it to the left, like a phone, with a full-screen check first.
  */
 function GoogleAccounts() {
   const sync = useSync();
   const [isBusy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<DriveAccess | null>(null);
-  const [changing, setChanging] = useState<DriveAccess | null>(null);
-  const [isAdding, setAdding] = useState(false);
-  const [email, setEmail] = useState('');
   const [message, setMessage] = useState<{ok: boolean; text: string} | null>(null);
   const people = sync.people;
 
-  const remove = async (a: DriveAccess) => {
+  // A new id closes a row left open after the question is answered.
+  const [round, setRound] = useState(0);
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        trailing: [{id: `remove-account-${round}`, label: 'Remove', icon: <Icon icon={TrashIcon} />, variant: 'destructive', onActivate: ({itemKey}) => setRemoving((people ?? []).find(a => a.key === itemKey) ?? null)}],
+      }),
+    [people, round],
+  );
+  const close = () => {
     setRemoving(null);
+    setRound(n => n + 1);
+  };
+
+  const remove = async (a: DriveAccess) => {
+    close();
     setBusy(true);
     const ok = await sync.removePerson(a);
     setBusy(false);
@@ -378,35 +388,13 @@ function GoogleAccounts() {
     setMessage(ok ? {ok: true, text: t('{name} can no longer open the family backup.', {name})} : {ok: false, text: t('Could not remove {name}. Only the person who keeps the backup, or someone who can update it, can remove people.', {name})});
   };
 
-  const add = async () => {
-    const to = email.trim();
-    setBusy(true);
-    const ok = await sync.shareWith(to);
-    if (ok && changing) {
-      const gone = await sync.removePerson(changing);
-      setMessage(gone ? {ok: true, text: t('Changed to {to}.', {to})} : {ok: false, text: t('{to} was added, but the old address could not be removed. Remove it below.', {to})});
-    } else setMessage(ok ? {ok: true, text: t('Added {to}. Google sends them an email; then add their phone above.', {to})} : {ok: false, text: t('Could not add that address. Check it and try again.')});
-    setBusy(false);
-    if (ok) {
-      setEmail('');
-      setAdding(false);
-      setChanging(null);
-    }
-  };
-
-  const form = isAdding || changing;
   // The list opens with the arrow and closes by itself a minute after the last touch
   // (and whenever the page is left), so the page stays tidy.
   const [isOpen, setOpen] = useState(false);
   const closer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keepOpen = () => {
     if (closer.current) clearTimeout(closer.current);
-    closer.current = setTimeout(() => {
-      setOpen(false);
-      setAdding(false);
-      setChanging(null);
-      setEmail('');
-    }, AUTO_CLOSE_MS);
+    closer.current = setTimeout(() => setOpen(false), AUTO_CLOSE_MS);
   };
   useEffect(() => () => {
     if (closer.current) clearTimeout(closer.current);
@@ -419,6 +407,7 @@ function GoogleAccounts() {
     }
   };
   const count = people?.length;
+  const canRemove = (people ?? []).some(a => a.role !== 'owner');
   return (
     <Fold
       label={t('Google accounts')}
@@ -445,18 +434,13 @@ function GoogleAccounts() {
               <ListItem
                 key={a.key}
                 itemKey={a.key}
+                swipe={a.role === 'owner' || isBusy ? undefined : swipe}
                 startContent={<Icon icon={EnvelopeIcon} size="lg" />}
                 label={<Text size="lg" weight="semibold">{l.title}</Text>}
                 description={
                   <VStack gap={1} hAlign="start">
                     <Text type="supporting" color="secondary">{l.detail}</Text>
                     {a.kind !== 'user' && <Badge variant="error" label={t('Not a family member')} />}
-                    {a.role !== 'owner' && (
-                      <HStack gap={2}>
-                        {a.kind === 'user' && <Button label={t('Change')} size="lg" isDisabled={isBusy} onClick={() => { setChanging(a); setAdding(false); setEmail(''); }} />}
-                        <Button label={t('Remove')} variant="danger-soft" size="lg" isLoading={isBusy} onClick={() => setRemoving(a)} />
-                      </HStack>
-                    )}
                   </VStack>
                 }
               />
@@ -464,31 +448,32 @@ function GoogleAccounts() {
           })}
         </List>
       )}
-      {form ? (
-        <Card padding={3}>
-          <VStack gap={3}>
-            <Heading level={3}>{changing ? t('New address for {title}', {title: accessLabel(changing).title}) : t('Add a Gmail address')}</Heading>
-            <TextInput label={t('Gmail address')} type="email" value={email} onChange={setEmail} size="lg" hasAutoFocus />
-            <Button label={changing ? t('Change address') : t('Add')} variant="primary" size="lg" width="100%" isDisabled={!EMAIL.test(email.trim())} isLoading={isBusy} onClick={() => void add()} />
-            <Button label={t('Cancel')} variant="ghost" size="lg" width="100%" onClick={() => { setAdding(false); setChanging(null); setEmail(''); }} />
-          </VStack>
-        </Card>
-      ) : (
-        <Button label={t('Add a Gmail address')} size="lg" width="100%" icon={<Icon icon={PlusIcon} />} onClick={() => setAdding(true)} />
-      )}
-      {removing && (
-        <AlertDialog
-          isOpen
-          onOpenChange={o => !o && setRemoving(null)}
-          title={t('Remove {title}?', {title: accessLabel(removing).title})}
-          description={t('They can no longer open the family backup in Google Drive, so their phone stops getting new entries. What is already on their phone stays there; remove the phone above too if it is lost.')}
-          actionLabel={t('Remove')}
-          cancelLabel={t('Keep them')}
-          onAction={() => void remove(removing)}
-        />
-      )}
+      {canRemove && <Text color="secondary">{t('No longer in the family? Swipe their address to the left to remove it.')}</Text>}
+      <Text color="secondary">{t('To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.')}</Text>
+      {removing && <RemoveAccountDialog account={removing} onRemove={() => void remove(removing)} onKeep={close} />}
     </VStack>
     </Fold>
+  );
+}
+
+/** The full-screen check before a Gmail address loses the family backup (Kshitij, 21 Dec). */
+function RemoveAccountDialog({account, onRemove, onKeep}: {account: DriveAccess; onRemove(): void; onKeep(): void}) {
+  const title = accessLabel(account).title;
+  return (
+    <Dialog isOpen variant="fullscreen" purpose="required" padding={5} onOpenChange={o => !o && onKeep()} aria-label={t('Remove {title}?', {title})}>
+      <VStack gap={5} vAlign="between" minHeight="100%">
+        <VStack gap={3} hAlign="center">
+          <Icon icon={TrashIcon} size="lg" color="error" />
+          <Heading level={1} justify="center">{t('Remove {title}?', {title})}</Heading>
+          {account.kind === 'user' && account.email !== title && <Text justify="center" weight="semibold">{account.email}</Text>}
+          <Text justify="center">{t('They can no longer open the family backup in Google Drive, so their phone stops getting new entries. What is already on their phone stays there; remove the phone above too if it is lost.')}</Text>
+        </VStack>
+        <VStack gap={3}>
+          <Button label={t('Remove')} variant="destructive" size="lg" width="100%" onClick={onRemove} />
+          <Button label={t('Keep them')} size="lg" width="100%" onClick={onKeep} />
+        </VStack>
+      </VStack>
+    </Dialog>
   );
 }
 

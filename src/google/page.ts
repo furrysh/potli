@@ -75,7 +75,7 @@ function goToGoogle(ask: GoogleAsk) {
     include_granted_scopes: 'true',
   });
   if (ask.hint) q.set('login_hint', ask.hint);
-  if (ask.silent) q.set('prompt', 'none');
+  if (ask.silent || ask.quiet) q.set('prompt', 'none');
   else if (ask.pick.length) {
     // Joining: Google shows the Potli files on its own full page, right after sign-in.
     // No Google window inside Potli, so iPhone's "Prevent Cross-Site Tracking" cannot block it.
@@ -85,6 +85,26 @@ function goToGoogle(ask: GoogleAsk) {
 }
 
 let current: GoogleAsk | null = null;
+
+/** Can this pass already open every one of these files (picked before, or made with this account)? */
+async function opensAll(token: string, files: string[]): Promise<boolean> {
+  try {
+    for (const id of files) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id`, {headers: {Authorization: `Bearer ${token}`}, referrerPolicy: 'no-referrer', cache: 'no-store'});
+      if (!res.ok) return false;
+    }
+    return files.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Goes to Google again for the same ask, with these changes, and keeps it for the way back. */
+function goAgain(ask: GoogleAsk) {
+  sessionStorage.setItem(SAVED, JSON.stringify(ask));
+  status.textContent = 'Opening Google to connect your Drive…';
+  goToGoogle(ask);
+}
 
 /** Hands the answer to Potli in this same tab and goes back to it. */
 function reply(r: GoogleReply) {
@@ -110,10 +130,20 @@ async function main() {
   const ask = (current = got.ask);
   if (!googleReady()) return reply({nonce: ask.nonce, ok: false, reason: 'not-set-up'});
   if (!got.token) {
+    // Files to pick: first a quiet check, with no Google screens. An account that can already
+    // open them (the same Google account, or a phone added again) needs no pick at all.
+    if (ask.pick.length && !ask.silent) return goAgain({...ask, quiet: true});
     status.textContent = 'Opening Google to connect your Drive…';
     return goToGoogle(ask);
   }
   const token = got.token;
+  if (ask.quiet) {
+    const expiresAt = Date.now() + ((token.expires_in ?? 3600) - 60) * 1000;
+    if (token.access_token && (await opensAll(token.access_token, ask.pick))) return reply({nonce: ask.nonce, ok: true, token: token.access_token, expiresAt, picked: [...ask.pick]});
+    // Not yet: Google shows the Potli files on its own page, as before.
+    const {quiet: _done, ...loud} = ask;
+    return goAgain(loud);
+  }
   const pickedBefore = JSON.parse(sessionStorage.getItem(PICKED) ?? '[]') as string[];
   sessionStorage.removeItem(PICKED);
   if (!token.access_token && !token.error && got.picked?.length && !ask.silent) {

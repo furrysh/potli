@@ -199,6 +199,17 @@ describe('invite code', () => {
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))).toMatchObject({member: 'Nikka'});
     expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', 'Nikka')))?.family).toBeUndefined();
   });
+
+  it('carries the Gmail address the new phone signs in with, and only a real-looking one', () => {
+    const all = readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', 'Sharma', 'Nikka', ' Nikka.Sharma@Gmail.com ')));
+    expect(all).toMatchObject({family: 'Sharma', member: 'Nikka', email: 'nikka.sharma@gmail.com'});
+    const mailOnly = readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', '', '', 'nikka@gmail.com')));
+    expect(mailOnly).toMatchObject({email: 'nikka@gmail.com'});
+    expect(mailOnly?.family).toBeUndefined();
+    expect(mailOnly?.member).toBeUndefined();
+    expect(newInvite(Date.now(), ['famId123456'], 'approverId', '', '', 'not an address').email).toBeUndefined();
+    expect(readInviteCode(inviteCode(newInvite(Date.now(), ['famId123456'], 'approverId', 'Sharma')))?.email).toBeUndefined();
+  });
 });
 
 describe('the recovery sheet', () => {

@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import {applyUpdate, updateWaiting} from './update';
 import {goToGoogle, rememberGoogleAccount, takeArrival, wakeGoogle, type GoogleAccess, type GooglePurpose} from '../google/auth';
 import {GOOGLE, googleReady} from '../google/config';
-import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, knownIds, leftovers, listAccess, quietSince, oneFile, removeAccess, type DriveAccess, type DriveFiles} from '../google/drive';
+import {backupFolderName, canOpenDocs, createFamilyFiles, DriveError, docStore, familyRemote, folderName, Drive, knownIds, leftovers, listAccess, quietSince, oneFile, removeAccess, shareFamily, type DriveAccess, type DriveFiles} from '../google/drive';
 import {peekOtherFamilies, SETTING} from '../vault/families';
 import {syncOnce, type SyncResult} from '../sync/engine';
 import {fetchDoc, mergeShelves, resendMissing, sendDocs} from '../docs/shelves';
@@ -262,6 +262,9 @@ export async function driveToken(interactive: boolean, purpose: GooglePurpose = 
   return new Promise<never>(() => {});
 }
 
+/** Adding a Gmail address: done, Google knows no such account, or it did not work. */
+export type ShareResult = 'ok' | 'not-google' | 'failed';
+
 export type SyncStatus =
   | {state: 'not-set-up'}
   | {state: 'not-connected'}
@@ -281,7 +284,7 @@ interface SyncApi {
   backFrom: GooglePurpose['kind'] | null;
   /** Sync now; `interactive` allows the Google sign-in window. */
   syncNow(interactive: boolean, extraSealedKeys?: Record<string, string>): Promise<SyncResult | null>;
-  shareWith(email: string): Promise<boolean>;
+  shareWith(email: string): Promise<ShareResult>;
   remote(interactive: boolean): Promise<Remote | null>;
   /** Documents live in the family file, so they are on wherever Drive is; older families may need one pick. */
   docs: 'off' | 'needs-pick' | 'ready';
@@ -867,17 +870,18 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     [files, session, loadPeople],
   );
 
+  /** Lets the Gmail address a new phone will use open the family copy (only from Add a phone). */
   const shareWith = useCallback(
-    async (email: string) => {
-      if (!files) return false;
+    async (email: string): Promise<ShareResult> => {
+      if (!files) return 'failed';
       const token = await driveToken(true, {kind: 'share', email});
-      if (!token) return false;
+      if (!token) return 'failed';
       try {
-        await new Drive(token).shareWith(files.folder, email);
+        const r = await shareFamily(new Drive(token), files, email);
         void loadPeople(false);
-        return true;
+        return r;
       } catch {
-        return false;
+        return 'failed';
       }
     },
     [files, loadPeople],
@@ -926,7 +930,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
     }
     else if (a.purpose.kind === 'share') {
       const email = a.purpose.email;
-      void shareWith(email).then(ok => setGoogleMessage(ok ? {ok: true, text: t('Shared with {email}.', {email})} : {ok: false, text: t('Could not share. Check the Gmail address and try again.')}));
+      void shareWith(email).then(r => setGoogleMessage(r === 'ok' ? {ok: true, text: t('Shared with {email}.', {email})} : {ok: false, text: t('Could not share. Check the Gmail address and try again.')}));
     }
     else void syncNow(false);
   }, [loaded, files, connect, shareWith, syncNow, loadPeople, shelves, saveFiles]);

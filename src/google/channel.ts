@@ -15,6 +15,11 @@ export interface GoogleAsk {
   silent?: boolean;
   /** The Google account last used on this phone, so Google need not ask which one. */
   hint?: string;
+  /**
+   * Set on the Google page only (never sent in the ask): this trip is the quiet check
+   * before a pick, to see whether the account can already open the files.
+   */
+  quiet?: boolean;
 }
 
 const EMAIL = /^[^\s@,]{1,64}@[^\s@,]{1,190}$/;
