@@ -24,6 +24,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Badge} from '@astryxdesign/core/Badge';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
+import {Divider} from '@astryxdesign/core/Divider';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
@@ -328,19 +329,24 @@ export function Setup() {
           ))}
         </VStack>
         <Badge variant="warning" label={t('Test version: use made-up data only')} />
-        {/* Who runs Potli and what happens to the data, on the first page anyone sees (Google Safe Browsing review, 16 Dec). */}
+        {/* Who runs Potli and what happens to the data, on the first page anyone sees (Google Safe Browsing review, 16 Dec).
+            A card starts with its heading, and a paragraph reads from the left (UI-RULES 4). */}
         <Card padding={4} width="100%">
-          <VStack gap={3} hAlign="center">
-            <Text color="secondary" justify="center">
+          <VStack gap={3}>
+            <Heading level={2}>{t('About Potli')}</Heading>
+            <Text>
               {t('Potli keeps your family’s important papers and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
             </Text>
-            <Text color="secondary" justify="center">
-              {t('Made by')}
-            </Text>
-            <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={160} />
-            <Link href="https://furrysh.com" isStandalone hasUnderline>
-              furrysh.com
-            </Link>
+            <Divider />
+            <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
+              <VStack gap={1}>
+                <Text color="secondary">{t('Made by')}</Text>
+                <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={140} />
+              </VStack>
+              <Link href="https://furrysh.com" isStandalone hasUnderline>
+                furrysh.com
+              </Link>
+            </HStack>
           </VStack>
         </Card>
       </LockFrame>
