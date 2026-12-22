@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createFamilyFiles, Drive, familyRemote, leftovers, listAccess, quietSince, removeAccess, type DriveItem} from './drive';
+import {createFamilyFiles, Drive, familyRemote, leftovers, listAccess, quietSince, removeAccess, shareFamily, type DriveItem} from './drive';
 
 function fakeFetch() {
   const calls: Array<{url: string; method: string; auth: string; body: string}> = [];
@@ -143,6 +143,49 @@ describe('who can open the family copy', () => {
     await removeAccess(drive, ids, list[2]);
     expect(deleted).toEqual(['FOLDER/p-dad', 'F1/p-dad']);
     await expect(removeAccess(drive, ids, list[0])).rejects.toThrow();
+  });
+});
+
+describe('adding the Gmail a new phone will use', () => {
+  function fake(answer: (target: string) => number, perms: Array<{id: string; type: string; role: string; emailAddress?: string}> = []) {
+    const shared: Array<{target: string; url: string; body: string}> = [];
+    const f = (async (url: string, init: RequestInit) => {
+      const target = /files\/([^/?]+)/.exec(url)![1];
+      if (url.includes('fields=parents')) return new Response(JSON.stringify({parents: ['FOLDER']}));
+      if (init.method === 'POST') {
+        shared.push({target, url, body: String(init.body)});
+        const status = answer(target);
+        return new Response(status === 200 ? '{}' : null, {status});
+      }
+      return new Response(JSON.stringify({permissions: perms}));
+    }) as unknown as typeof fetch;
+    return {drive: new Drive('T', f), shared};
+  }
+
+  it('shares the family folder with no email from Google', async () => {
+    const {drive, shared} = fake(() => 200);
+    expect(await shareFamily(drive, {folder: 'FOLDER', main: 'F1'}, ' Nikka@Gmail.com ')).toBe('ok');
+    expect(shared).toHaveLength(1);
+    expect(shared[0].target).toBe('FOLDER');
+    expect(shared[0].url).toContain('sendNotificationEmail=false');
+    expect(JSON.parse(shared[0].body)).toEqual({role: 'writer', type: 'user', emailAddress: 'nikka@gmail.com'});
+  });
+
+  it('does nothing for an address that can already open it', async () => {
+    const {drive, shared} = fake(() => 200, [{id: 'p', type: 'user', role: 'owner', emailAddress: 'mom@gmail.com'}]);
+    expect(await shareFamily(drive, {folder: 'FOLDER', main: 'F1'}, 'mom@gmail.com')).toBe('ok');
+    expect(shared).toEqual([]);
+  });
+
+  it('says so when Google knows no account with that address', async () => {
+    const {drive} = fake(() => 400);
+    expect(await shareFamily(drive, {folder: 'FOLDER', main: 'F1'}, 'nika@gmial.com')).toBe('not-google');
+  });
+
+  it('shares the family file when this phone cannot reach the folder', async () => {
+    const {drive, shared} = fake(t => (t === 'FOLDER' ? 403 : 200));
+    expect(await shareFamily(drive, {folder: '', main: 'F1'}, 'nikka@gmail.com')).toBe('ok');
+    expect(shared.map(s => s.target)).toEqual(['FOLDER', 'F1']);
   });
 });
 

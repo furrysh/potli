@@ -109,9 +109,12 @@ export class Drive {
     return String(((await res.json()) as {version?: string | number}).version ?? '');
   }
 
-  /** Lets a family member's Google account read and write the family folder. */
-  async shareWith(folderId: string, email: string): Promise<void> {
-    await this.call(`${API}/files/${encodeURIComponent(folderId)}/permissions?sendNotificationEmail=true`, {
+  /**
+   * Lets a family member's Google account read and write the family folder. With `notify`
+   * off, Google sends them no email, and refuses (400) an address that has no Google account.
+   */
+  async shareWith(folderId: string, email: string, notify = true): Promise<void> {
+    await this.call(`${API}/files/${encodeURIComponent(folderId)}/permissions?sendNotificationEmail=${notify}`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({role: 'writer', type: 'user', emailAddress: email.trim()}),
@@ -320,6 +323,28 @@ async function folderOf(drive: Drive, ids: DriveFiles): Promise<string> {
   if (ids.folder) return ids.folder;
   const first = knownIds(ids)[0];
   return first ? ((await drive.parents(first))[0] ?? '') : '';
+}
+
+/**
+ * Lets the Gmail address a new phone will use open the family copy (Add a phone, Kshitij,
+ * 21 Dec). Nothing to do if it can already. Google sends no email: the phone joins with the
+ * code, not a link. A phone that joined may not reach the folder; it shares the family file.
+ */
+export async function shareFamily(drive: Drive, ids: DriveFiles, email: string): Promise<'ok' | 'not-google'> {
+  const to = email.trim().toLowerCase();
+  if ((await listAccess(drive, ids)).some(a => a.kind === 'user' && a.email === to)) return 'ok';
+  const folder = await folderOf(drive, ids);
+  for (const target of [folder, ids.main ?? ''].filter(Boolean)) {
+    try {
+      await drive.shareWith(target, to, false);
+      return 'ok';
+    } catch (e) {
+      // 400: Google knows no account with this address (a typo, or not a Google account).
+      if (e instanceof DriveError && e.status === 400) return 'not-google';
+      if (!(e instanceof DriveError && (e.status === 403 || e.status === 404)) || target === ids.main) throw e;
+    }
+  }
+  throw new DriveError(0, 'Nothing to share');
 }
 
 /** Takes the access away everywhere it was granted: the folder first, then any single file. */

@@ -125,13 +125,19 @@ export function Setup() {
     const bad = checkInvite(invite);
     if (bad) return setProblem(bad);
     setBusy(true);
-    goToGoogle({kind: 'join', code: code.trim(), name: name.trim(), deviceName: phone.trim()}, invite!.files);
+    // The invite says which Gmail the family added for this phone: Google opens on it (Kshitij, 21 Dec).
+    goToGoogle({kind: 'join', code: code.trim(), name: name.trim(), deviceName: phone.trim()}, invite!.files, false, invite!.email);
   };
 
   const continueJoin = async (inv: Invite, access: GoogleAccess, who: string, phone: string) => {
     setBusy(true);
     try {
-      if (!access.picked.includes(inv.files[0])) return setProblem(t('Please select the Potli file in the Google window, then press Select.'));
+      if (!access.picked.includes(inv.files[0])) {
+        // Signed in to another Google account than the one the family added: say which one to use.
+        const signedIn = inv.email ? ((await new Drive(access.token).whoAmI().catch(() => '')) || '').toLowerCase() : '';
+        if (inv.email && signedIn && signedIn !== inv.email) return setProblem(t('You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.', {signedIn, email: inv.email}));
+        return setProblem(t('Please select the Potli file in the Google window, then press Select.'));
+      }
       // The documents file came in the same code: picked together, so documents work at once.
       const docs = inv.files.slice(1).filter(id => access.picked.includes(id));
       const files: DriveFiles = {folder: '', main: inv.files[0], ...(docs.length ? {docs} : {})};
@@ -398,6 +404,7 @@ export function Setup() {
                     </VStack>
                   </HStack>
                   {invite.family && <Text>{t('Check this is your family. Its photo appears once you are in.')}</Text>}
+                  {invite.email && <Text weight="semibold">{t('This phone signs in to Google with {email}.', {email: invite.email})}</Text>}
                   {!linkCode && <Button label={t('Use a different code')} size="lg" width="100%" onClick={() => setCode('')} />}
                 </VStack>
               </Card>
