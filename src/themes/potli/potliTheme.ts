@@ -412,6 +412,14 @@ export const potliTheme = defineTheme({
     'selector-search': {
       base: {borderRadius: '14px', fontSize: '1.125rem'},
     },
+    /* The agree box (first page): a box big enough for older fingers and eyes, with room
+       before its words, and the box beside the first line of a long label, not its middle. */
+    'checkbox-input': {
+      base: {gap: '8px'},
+    },
+    'checkbox-indicator': {
+      base: {width: '32px', height: '32px', borderWidth: '2px', borderRadius: '8px', flexShrink: '0'},
+    },
     'text-input': {
       base: {
         backgroundColor: 'var(--potli-row)',

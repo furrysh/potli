@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
+import {createAnimator} from '@astryxdesign/core';
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -19,21 +20,55 @@ export function useAgreed(): [boolean, (v: boolean) => void] {
 }
 
 /**
+ * A tick that lands: the box gives a small press and the check grows into it,
+ * on Astryx's animator (its springs follow the theme's motion, and under Reduce
+ * Motion it fades instead). The box and check are Astryx's stable class targets.
+ */
+function useTickMotion(agreed: boolean) {
+  const ref = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const box = ref.current?.querySelector<HTMLElement>('.astryx-checkbox-indicator');
+    const check = ref.current?.querySelector<HTMLElement>('.astryx-checkbox-indicator-check');
+    if (!box) return;
+    const boxMotion = createAnimator(box);
+    const checkMotion = check && agreed ? createAnimator(check) : null;
+    boxMotion.set({scale: agreed ? 0.84 : 0.94});
+    checkMotion?.set({scale: 0.3, opacity: 0});
+    const frame = requestAnimationFrame(() => {
+      void boxMotion.animate({scale: 1});
+      void checkMotion?.animate({scale: 1, opacity: 1});
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      boxMotion.destroy();
+      checkMotion?.destroy();
+    };
+  }, [agreed]);
+  return ref;
+}
+
+/**
  * The "I agree" box shown before anyone installs or starts Potli. The links open
  * the pages in a new tab, so the tick and the first page stay as they were.
  */
 export function AgreeTerms({agreed, onChange}: {agreed: boolean; onChange: (v: boolean) => void}) {
+  const ref = useTickMotion(agreed);
   return (
     <Card padding={4} width="100%">
-      <VStack gap={3}>
+      <VStack ref={ref} gap={2}>
         <CheckboxInput
           label={t('I agree to Potli’s Terms of Use and Privacy Policy')}
           description={agreed ? undefined : t('Tick this box to start using Potli.')}
           value={agreed}
           onChange={v => onChange(v)}
-          isRequired
         />
-        <HStack gap={4} wrap="wrap">
+        {/* Under the words, not under the box: 32 px box + 8 px gap (theme) = 40 px, step 10. */}
+        <HStack gap={5} wrap="wrap" paddingInlineStart={10}>
           <Link href={POLICY.terms} target="_blank" rel="noopener" isStandalone hasUnderline>
             {t('Terms of Use')}
           </Link>
