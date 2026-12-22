@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {canChange} from '../logic/permissions';
 import {hasTwin} from '../logic/duplicates';
+import {binWork, shown, withBin} from '../logic/bin';
 import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
 import type {RecoveryInfo, Session} from '../vault/vault';
@@ -63,7 +64,21 @@ export function StoreProvider({session, children}: {session: Session; children: 
     setAllMembers(r.members);
     setProfile(r.profile);
     setRecovery(r.recovery);
-    setItems(r.items);
+    // Bin entries whose 30 days are up: this phone empties its own (owner or caretaker),
+    // with their documents, and every phone stops showing them (logic/bin.ts).
+    const now = Date.now();
+    const work = binWork(r.items, me, now);
+    const done = new Map<string, Item>();
+    for (const item of [...work.stamp, ...work.empty]) {
+      try {
+        await session.saveItem(item);
+        done.set(item.id, item);
+        if (item.gone) for (const d of r.items.find(x => x.id === item.id)?.docs ?? []) await session.dropDoc(d.id);
+      } catch {
+        /* tried again the next time Potli opens */
+      }
+    }
+    setItems(shown(r.items.map(i => done.get(i.id) ?? i), now));
     setLoaded(true);
     if (r.refused) note(r.refused === 1 ? t('1 entry was ignored because it was not signed by a family phone.') : t('{n} entries were ignored because they were not signed by a family phone.', {n: r.refused}));
   }, [session, me, note]);
@@ -98,7 +113,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
     (id: string, inBin: boolean) => {
       const item = itemsNow.current.find(x => x.id === id);
       // Only the owner (or a caretaker) may delete or bring back: the screens hide the button, and the vault refuses too.
-      if (item && (canChange(item, me) || (inBin && hasTwin(item, itemsNow.current)))) void saveItem({...item, inBin});
+      if (item && (canChange(item, me) || (inBin && hasTwin(item, itemsNow.current)))) void saveItem(withBin(item, inBin));
     },
     [me, saveItem],
   );

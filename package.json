@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/copy-scanic-ml.mjs && vite",
-    "build": "node scripts/copy-scanic-ml.mjs && tsc -b && vite build && node scripts/finish-build.mjs",
+    "build": "node scripts/copy-scanic-ml.mjs && tsc -b && vite build && node scripts/third-party-notices.mjs && node scripts/finish-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"

@@ -10,6 +10,11 @@ import {Screen} from '../components/Screen';
 import {ItemBadge, itemName} from '../components/itemMeta';
 import {useStore} from '../app/store';
 import {t} from '../i18n';
+import {daysLeft} from '../logic/bin';
+
+function daysLeftText(n: number): string {
+  return n <= 1 ? t('1 day left') : t('{n} days left', {n});
+}
 
 export function Bin() {
   const {items, restore} = useStore();
@@ -20,7 +25,7 @@ export function Bin() {
       {binned.length ? (
         <List density="spacious">
           {binned.map(i => (
-            <ListItem key={i.id} itemKey={i.id} startContent={<ItemBadge item={i} />} label={<Text size="lg">{itemName(i)}</Text>} description={t('30 days left')} endContent={<Button label={t('Bring back')} onClick={() => restore(i.id)} />} />
+            <ListItem key={i.id} itemKey={i.id} startContent={<ItemBadge item={i} />} label={<Text size="lg">{itemName(i)}</Text>} description={daysLeftText(daysLeft(i))} endContent={<Button label={t('Bring back')} onClick={() => restore(i.id)} />} />
           ))}
         </List>
       ) : (

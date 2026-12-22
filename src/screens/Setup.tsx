@@ -36,6 +36,7 @@ import {useVault} from '../app/vault';
 import {useLook} from '../app/look';
 import {InstallSteps, useNeedsInstall} from '../components/InstallSteps';
 import {isInstalled, platform} from '../app/install';
+import {AgreeTerms, useAgreed} from '../components/AgreeTerms';
 import {language, t} from '../i18n';
 import {PhoneLanguageChooser} from '../components/LanguagePicker';
 import {familyLabel, otherFamilies} from '../components/FamilySwitch';
@@ -64,6 +65,8 @@ export function Setup() {
   const [linkCode] = useState(codeFromLink);
   const [step, setStep] = useState<Step>(linkCode ? 'join' : 'welcome');
   const needsInstall = useNeedsInstall();
+  // Nobody installs or starts Potli before ticking that they agree to its terms (Kshitij, 20 Dec 2026).
+  const [agreed, setAgreed] = useAgreed();
   // iPhone: a camera scan opens Safari, whose storage the Home Screen app cannot see.
   const iphoneInSafari = platform() === 'iphone' && !isInstalled();
   // Logos are drawn in black ink: on a dark screen use the version made for dark backgrounds.
@@ -298,20 +301,21 @@ export function Setup() {
             {t('Welcome to Potli')}
           </Heading>
           <Text color="secondary" justify="center">
-            {t('Your family\'s PINs, passwords and important papers, locked on this phone. Works without internet.')}
+            {t('Your family\'s important papers, locked on this phone. Works without internet.')}
           </Text>
         </VStack>
         <PhoneLanguageChooser />
-        {needsInstall && (
+        <AgreeTerms agreed={agreed} onChange={setAgreed} />
+        {needsInstall && agreed && (
           <Card padding={4} width="100%">
             <InstallSteps level={2} />
           </Card>
         )}
         <VStack gap={3} width="100%">
-          <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} onClick={() => setStep('you')} />
-          <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} onClick={() => setStep('join')} />
+          <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} isDisabled={!agreed} onClick={() => setStep('you')} />
+          <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} isDisabled={!agreed} onClick={() => setStep('join')} />
           {/* For someone who takes over with the family's recovery sheet (architecture plan). */}
-          <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} onClick={() => setStep('recover')} />
+          <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} isDisabled={!agreed} onClick={() => setStep('recover')} />
           {/* Adding another family to this phone: a way back to the family already here. */}
           {otherFamilies(v.families).slice(0, 1).map(f => (
             <Button key={f.db} label={t('Back to {name}', {name: familyLabel(v.families, f)})} variant="ghost" size="lg" width="100%" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => void v.cancelAnotherFamily()} />
@@ -322,7 +326,7 @@ export function Setup() {
         <Card padding={4} width="100%">
           <VStack gap={3} hAlign="center">
             <Text color="secondary" justify="center">
-              {t('Potli keeps your family’s PINs, passwords and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
+              {t('Potli keeps your family’s important papers and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
             </Text>
             <Text color="secondary" justify="center">
               {t('Made by')}
@@ -347,7 +351,7 @@ export function Setup() {
         footer={
           !isSafariLink && (
             <>
-              <Button label={t('Continue with Google')} variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!name.trim() || !invite} onClick={startJoin} />
+              <Button label={t('Continue with Google')} variant="primary" size="lg" width="100%" isLoading={isBusy} isDisabled={!agreed || !name.trim() || !invite} onClick={startJoin} />
               <Text color="secondary" justify="center">
                 {t('Google asks you to sign in first.')}
               </Text>
@@ -355,7 +359,10 @@ export function Setup() {
           )
         }
       >
+        {/* An invite link opens this page directly, past the first page and its box. */}
+        {!agreed && <AgreeTerms agreed={agreed} onChange={setAgreed} />}
         {isSafariLink ? (
+          agreed && (
           <Card padding={4}>
             <VStack gap={4}>
               <InstallSteps level={2} />
@@ -363,6 +370,7 @@ export function Setup() {
               <Button label={copied ? t('Copied') : t('Copy the invite code')} variant="primary" size="lg" width="100%" onClick={() => void navigator.clipboard?.writeText(linkCode).then(() => setCopied(true))} />
             </VStack>
           </Card>
+          )
         ) : (
           <>
             {!invite && (

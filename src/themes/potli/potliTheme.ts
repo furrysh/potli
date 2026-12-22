@@ -1,3 +1,4 @@
+import type {CSSProperties} from 'react';
 import {defineTheme} from '@astryxdesign/core/theme';
 import {themePalette} from '@astryxdesign/core/palette';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
@@ -525,3 +526,12 @@ export const potliTheme = defineTheme({
     ],
   },
 });
+
+/**
+ * Hidden PINs and passwords are drawn as dots in an ordinary text box, not in a browser
+ * password box. Chrome reports a site to Google Safe Browsing as possible phishing when
+ * someone types a password it knows from another site (a bank, Gmail) into a password box
+ * there, and keeping those passwords is what Potli is for (Safe Browsing flag, 20 Dec).
+ * The property passes down to the box inside the field.
+ */
+export const hiddenTextStyle = {WebkitTextSecurity: 'disc'} as CSSProperties;
