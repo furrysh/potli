@@ -1,5 +1,3 @@
-import {Card} from '@astryxdesign/core/Card';
-import {Center} from '@astryxdesign/core/Center';
 import {ListItem} from '@astryxdesign/core/List';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 import {useMemo} from 'react';
@@ -64,7 +62,9 @@ export function itemName(item: Item): string {
  * passwords, green bank and deposits, orange insurance, purple documents.
  * Always with an icon and words, never colour alone.
  */
-export type Tone = 'pink' | 'blue' | 'green' | 'orange' | 'purple';
+export type {Tone} from './KindChip';
+import {KindChip, type Tone} from './KindChip';
+export {KindChip};
 export const CATEGORY_TONE: Record<Category, Tone> = {
   pins: 'pink',
   logins: 'blue',
@@ -83,17 +83,6 @@ export const CATEGORY_ICON: Record<Category, ComponentType<SVGProps<SVGSVGElemen
 export function toneOf(type: ItemType): Tone {
   const cat = categoryOf(type);
   return cat ? CATEGORY_TONE[cat] : 'purple';
-}
-
-/** A soft tinted tile with the kind's icon in its colour. */
-export function KindChip({icon, tone, size = 48}: {icon: ComponentType<SVGProps<SVGSVGElement>>; tone: Tone; size?: 48 | 56}) {
-  return (
-    <Card variant={tone} padding={0} width={size} height={size}>
-      <Center height="100%">
-        <Icon icon={icon} size="lg" color={tone} />
-      </Center>
-    </Card>
-  );
 }
 
 export function categoryOf(type: ItemType): Category | null {
