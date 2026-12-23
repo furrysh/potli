@@ -40,6 +40,7 @@ Google side (project potli-furrysh), made once in Cloud Shell:
 
 ```sh
 gcloud config set project potli-furrysh
+gcloud services enable drive.googleapis.com picker.googleapis.com firebasehosting.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
 gcloud iam service-accounts create potli-publish --display-name="Publishes Potli to Firebase Hosting"
 gcloud projects add-iam-policy-binding potli-furrysh \
   --member="serviceAccount:potli-publish@potli-furrysh.iam.gserviceaccount.com" \
