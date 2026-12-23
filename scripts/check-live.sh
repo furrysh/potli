@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares every file on the live site with the fingerprints published with the release.
-# Usage: scripts/check-live.sh <release-hashes.txt> <site address, e.g. https://potli-furrysh.github.io/potli/>
+# Usage: scripts/check-live.sh <release-hashes.txt> <site address, e.g. https://potli-furrysh.firebaseapp.com/>
 # Prints each file that differs and exits 1 if any do (security review F1).
 set -euo pipefail
 hashes="$1"

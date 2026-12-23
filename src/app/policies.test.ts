@@ -21,5 +21,5 @@ test('a tick for older terms asks again', () => {
 });
 
 test('the policies are Potli’s own pages, not the shared Furrysh ones', () => {
-  for (const url of Object.values(POLICY)) expect(url).toMatch(/^https:\/\/potli-furrysh\.github\.io\/potli\/[a-z-]+\.html$/);
+  for (const url of Object.values(POLICY)) expect(url).toMatch(/^https:\/\/potli-furrysh\.firebaseapp\.com\/[a-z-]+\.html$/);
 });

@@ -4,9 +4,9 @@
  * off furrysh.com with the app on 23 Dec 2026, so furrysh.com keeps only the product page.
  */
 export const POLICY = {
-  privacy: 'https://potli-furrysh.github.io/potli/privacy.html',
-  terms: 'https://potli-furrysh.github.io/potli/terms.html',
-  retention: 'https://potli-furrysh.github.io/potli/data-retention.html',
+  privacy: 'https://potli-furrysh.firebaseapp.com/privacy.html',
+  terms: 'https://potli-furrysh.firebaseapp.com/terms.html',
+  retention: 'https://potli-furrysh.firebaseapp.com/data-retention.html',
 } as const;
 
 /**

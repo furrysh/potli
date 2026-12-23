@@ -2,7 +2,7 @@
 // 1. writes dist/sw.js, the offline copy, listing every file of this release;
 // 2. writes dist/release-hashes.txt, the SHA-256 fingerprint of every published file.
 // The deploy workflow attaches release-hashes.txt to the GitHub release, and the daily
-// live-site check compares potli-furrysh.github.io/potli against it (security review F1).
+// live-site check compares potli-furrysh.firebaseapp.com against it (security review F1).
 import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
 import {join, relative, sep} from 'node:path';
