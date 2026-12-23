@@ -1,4 +1,5 @@
-import {useCallback, useEffect, useState} from 'react';
+import {lazy, Suspense, useCallback, useEffect, useState} from 'react';
+import {Splash} from './Splash';
 import {QrScanner} from '../components/QrScanner';
 import {FamilyPhotoInput} from '../components/FamilyPhotoInput';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -28,7 +29,7 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
-import {KindChip} from '../components/itemMeta';
+import {KindChip} from '../components/KindChip';
 import {PasswordInput} from '../components/PasswordInput';
 import {BrandMark, LockFrame} from '../components/LockFrame';
 import {passwordProblem, suggestPassword} from '../crypto/password';
@@ -41,7 +42,10 @@ import {AgreeTerms, useAgreed} from '../components/AgreeTerms';
 import {language, t} from '../i18n';
 import {PhoneLanguageChooser} from '../components/LanguagePicker';
 import {familyLabel, otherFamilies} from '../components/FamilySwitch';
-import {Recover} from './Recover';
+
+
+// The heir's view shows the family's entries, so it comes in its own file (see Unlocked.tsx).
+const Recover = lazy(() => import('./Recover').then(m => ({default: m.Recover})));
 
 type Step = 'welcome' | 'join' | 'join-password' | 'you' | 'password' | 'fingerprint' | 'safecopy' | 'recover';
 
@@ -297,7 +301,12 @@ export function Setup() {
   );
   const otherWords = <Button label={t('Suggest other words')} size="lg" width="100%" icon={<Icon icon={ArrowPathIcon} />} onClick={() => setPw(suggestPassword())} />;
 
-  if (step === 'recover') return <Recover onBack={() => setStep('welcome')} />;
+  if (step === 'recover')
+    return (
+      <Suspense fallback={<Splash />}>
+        <Recover onBack={() => setStep('welcome')} />
+      </Suspense>
+    );
 
   if (step === 'welcome')
     return (

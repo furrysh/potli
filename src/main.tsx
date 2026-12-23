@@ -44,7 +44,7 @@ import {registerOfflineCopy} from './app/install';
 import {wakeGoogle, PENDING_KEY} from './google/auth';
 import {updateBeforeLink, updateOnOpen} from './app/update';
 import {isFramed, showFramedNote} from './app/framed';
-import {t} from './i18n';
+import {language, loadLanguage, t} from './i18n';
 
 // A new release that came in the background takes over first (app/update.ts), then Google is renewed.
 // Opened from a QR link, Potli first makes sure it runs the newest release, which knows the link.
@@ -52,7 +52,8 @@ const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && ((await updat
 // Inside another website's page, Potli does not start at all (security audit finding 8).
 if (isFramed()) showFramedNote(t('Potli only opens in its own tab. Open potli.furrysh.com directly.'));
 else {
-  void leave().then(leaving => {
+  // This phone's language arrives with Potli's own files (offline too), before the first screen.
+  void Promise.all([leave(), loadLanguage(language())]).then(([leaving]) => {
     if (leaving) return;
     createRoot(document.getElementById('root')!).render(
       <StrictMode>

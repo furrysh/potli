@@ -1,14 +1,4 @@
 import {useSyncExternalStore} from 'react';
-import {hi} from './hi';
-import {mr} from './mr';
-import {bn} from './bn';
-import {ta} from './ta';
-import {te} from './te';
-import {kn} from './kn';
-import {ml} from './ml';
-import {gu} from './gu';
-import {pa} from './pa';
-import {or} from './or';
 
 /**
  * Potli's languages (plan item 3). Every word on a screen goes through `t()`, written
@@ -35,7 +25,26 @@ export const LANGS: Array<{code: Lang; name: string; english: string}> = [
   {code: 'or', name: 'ଓଡ଼ିଆ', english: 'Odia'},
 ];
 
-const CATALOGUES: Record<Lang, Catalogue> = {en: {}, hi, mr, bn, ta, te, kn, ml, gu, pa, or};
+/**
+ * Each language's words come in their own file, fetched when that language is first
+ * shown (Google Safe Browsing review, 22 Dec): the first page no longer carries every
+ * phrase Potli has, such as the names of the PINs and passwords an entry can hold.
+ * The offline copy keeps every file, so a language still opens without internet.
+ */
+const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<Catalogue>> = {
+  hi: () => import('./hi').then(m => m.hi),
+  mr: () => import('./mr').then(m => m.mr),
+  bn: () => import('./bn').then(m => m.bn),
+  ta: () => import('./ta').then(m => m.ta),
+  te: () => import('./te').then(m => m.te),
+  kn: () => import('./kn').then(m => m.kn),
+  ml: () => import('./ml').then(m => m.ml),
+  gu: () => import('./gu').then(m => m.gu),
+  pa: () => import('./pa').then(m => m.pa),
+  or: () => import('./or').then(m => m.or),
+};
+const CATALOGUES: Partial<Record<Lang, Catalogue>> = {en: {}};
+const loading = new Map<Lang, Promise<void>>();
 /** For speech (the scanner's spoken directions) and the page's lang attribute. */
 export const SPEECH: Record<Lang, string> = {
   en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN', gu: 'gu-IN', pa: 'pa-IN', or: 'or-IN',
@@ -50,7 +59,26 @@ export function dateLocale(): string {
 const KEY = 'potli-lang';
 
 export function isLang(x: unknown): x is Lang {
-  return typeof x === 'string' && x in CATALOGUES;
+  return typeof x === 'string' && LANGS.some(l => l.code === x);
+}
+
+/** Fetches a language's words once (they stay for the rest of the visit). Never fails: a language that cannot load shows English. */
+export function loadLanguage(lang: Lang): Promise<void> {
+  if (CATALOGUES[lang]) return Promise.resolve();
+  let p = loading.get(lang);
+  if (!p) {
+    p = LOADERS[lang as Exclude<Lang, 'en'>]()
+      .then(c => {
+        CATALOGUES[lang] = c;
+        version++;
+        for (const l of listeners) l();
+      })
+      .catch(() => {
+        loading.delete(lang);
+      });
+    loading.set(lang, p);
+  }
+  return p;
 }
 
 /** The phone's own language if Potli speaks it, else English. */
@@ -73,6 +101,8 @@ function saved(): Lang | null {
 
 let current: Lang = typeof window === 'undefined' ? 'en' : (saved() ?? phoneLanguage());
 const listeners = new Set<() => void>();
+/** Goes up each time a language's words arrive, so the screens draw again. */
+let version = 0;
 
 function showLang() {
   if (typeof document !== 'undefined') document.documentElement.lang = current === 'en' ? 'en' : current;
@@ -120,14 +150,19 @@ export function hasChosenLanguage(): boolean {
 }
 
 export function setLanguage(lang: Lang): void {
-  current = lang;
   try {
     localStorage.setItem(KEY, lang);
   } catch {
     // Storage refused: the choice lasts until Potli closes.
   }
-  showLang();
-  for (const l of listeners) l();
+  const show = () => {
+    current = lang;
+    showLang();
+    for (const l of listeners) l();
+  };
+  // A language already here switches at once; another switches once its words arrive.
+  if (CATALOGUES[lang]) show();
+  else void loadLanguage(lang).then(show);
 }
 
 /**
@@ -135,21 +170,22 @@ export function setLanguage(lang: Lang): void {
  * count or a person's name: `t('{count} found', {count: 3})`.
  */
 export function t(english: string, values?: Record<string, string | number>, lang: Lang = current): string {
-  const text = CATALOGUES[lang][english] || english;
+  const text = CATALOGUES[lang]?.[english] || english;
   if (!values) return text;
   return text.replace(/\{(\w+)\}/g, (all, k: string) => (k in values ? String(values[k]) : all));
 }
 
 /** Re-draws Potli when the language changes (used once, at the top of the app: Gate in App.tsx). */
 export function useLanguage(): Lang {
-  return useSyncExternalStore(
+  useSyncExternalStore(
     cb => {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
-    () => current,
-    () => current,
+    () => `${current}#${version}`,
+    () => `${current}#${version}`,
   );
+  return current;
 }
 
 /** The family's home language from its saved details, if Potli speaks it (a newer Potli may know more). */
