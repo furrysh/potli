@@ -1,6 +1,6 @@
 name: publish
 
-# Puts a release on potli.furrysh.com. Runs only when the owner publishes a GitHub
+# Puts a release on potli-furrysh.github.io/potli. Runs only when the owner publishes a GitHub
 # release (Releases → Draft a new release), never on an ordinary push (review F1).
 on:
   release:

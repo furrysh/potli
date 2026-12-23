@@ -287,7 +287,7 @@ export function AddPhone() {
           <VStack gap={4} hAlign="center">
             {profile && <FamilyBadge profile={profile} />}
             <Heading level={2}>{t('Scan this with the new phone')}</Heading>
-            <Text justify="center">{t('On that phone, open potli.furrysh.com, tap “Join my family\'s Potli”, then “Scan the code”.')}</Text>
+            <Text justify="center">{t('On that phone, open potli-furrysh.github.io/potli, tap “Join my family\'s Potli”, then “Scan the code”.')}</Text>
             {invite.email && <Text weight="semibold" justify="center">{t('It signs in to Google with {email}.', {email: invite.email})}</Text>}
             <Center>
               <QrCode text={joinLink(code)} size={Math.min(340, Math.max(240, window.innerWidth - 72))} label={t('Invite code for the new phone')} />

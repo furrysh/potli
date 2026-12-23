@@ -32,7 +32,7 @@ export function canDrawDots(): boolean {
  * (Google Safe Browsing flag, 20 Dec). Families type their bank, UPI and Gmail passwords
  * into Potli, and Chrome reports a site where people type passwords it knows from other
  * sites as possible phishing. A text box also keeps Chrome's password manager from offering
- * to save each PIN under potli.furrysh.com.
+ * to save each PIN under potli-furrysh.github.io.
  */
 export function PasswordInput({
   label,

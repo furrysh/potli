@@ -50,7 +50,7 @@ import {language, loadLanguage, t} from './i18n';
 // Opened from a QR link, Potli first makes sure it runs the newest release, which knows the link.
 const leave = async () => (!sessionStorage.getItem(PENDING_KEY) && ((await updateOnOpen()) || (await updateBeforeLink()))) || (await wakeGoogle());
 // Inside another website's page, Potli does not start at all (security audit finding 8).
-if (isFramed()) showFramedNote(t('Potli only opens in its own tab. Open potli.furrysh.com directly.'));
+if (isFramed()) showFramedNote(t('Potli only opens in its own tab. Open potli-furrysh.github.io/potli directly.'));
 else {
   // This phone's language arrives with Potli's own files (offline too), before the first screen.
   void Promise.all([leave(), loadLanguage(language())]).then(([leaving]) => {
