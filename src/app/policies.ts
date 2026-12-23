@@ -1,12 +1,13 @@
 /**
- * Potli's own policy pages, published with Potli itself (public/), kept apart from
- * the shared Furrysh and Tails United policies (Kshitij, 20 Dec 2026). They moved
- * off furrysh.com with the app on 23 Dec 2026, so furrysh.com keeps only the product page.
+ * Potli's own policy pages, kept apart from the shared Furrysh and Tails United policies
+ * (Kshitij, 20 Dec 2026). They live with Potli's product page at furrysh.com/potli/
+ * (repository furrysh/potli-page), the home page Google's consent screen names, while the
+ * app itself is on potli-furrysh.firebaseapp.com (Kshitij, 23 Dec 2026).
  */
 export const POLICY = {
-  privacy: 'https://potli-furrysh.firebaseapp.com/privacy.html',
-  terms: 'https://potli-furrysh.firebaseapp.com/terms.html',
-  retention: 'https://potli-furrysh.firebaseapp.com/data-retention.html',
+  privacy: 'https://furrysh.com/potli/privacy',
+  terms: 'https://furrysh.com/potli/terms',
+  retention: 'https://furrysh.com/potli/data-retention',
 } as const;
 
 /**
