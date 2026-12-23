@@ -1,6 +1,6 @@
 name: live-check
 
-# Every day, checks that potli.furrysh.com serves exactly the files of the latest
+# Every day, checks that potli-furrysh.github.io/potli serves exactly the files of the latest
 # release. If anything differs, it opens an issue, which GitHub emails to the owner (review F1).
 on:
   schedule:
@@ -19,7 +19,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
-      SITE: https://potli.furrysh.com
+      SITE: https://potli-furrysh.github.io/potli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,11 +1,12 @@
 /**
- * Potli's own policy pages on furrysh.com, kept apart from the shared Furrysh
- * and Tails United policies (Kshitij, 20 Dec 2026).
+ * Potli's own policy pages, published with Potli itself (public/), kept apart from
+ * the shared Furrysh and Tails United policies (Kshitij, 20 Dec 2026). They moved
+ * off furrysh.com with the app on 23 Dec 2026, so furrysh.com keeps only the product page.
  */
 export const POLICY = {
-  privacy: 'https://furrysh.com/potli/privacy',
-  terms: 'https://furrysh.com/potli/terms',
-  retention: 'https://furrysh.com/potli/data-retention',
+  privacy: 'https://potli-furrysh.github.io/potli/privacy.html',
+  terms: 'https://potli-furrysh.github.io/potli/terms.html',
+  retention: 'https://potli-furrysh.github.io/potli/data-retention.html',
 } as const;
 
 /**

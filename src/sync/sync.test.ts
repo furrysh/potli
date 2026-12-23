@@ -181,10 +181,10 @@ describe('invite code', () => {
   it('reads a pasted invite link as well as the bare code', () => {
     const inv = newInvite(Date.now(), ['famId123456', 'inboxId1234'], 'approverId');
     const code = inviteCode(inv);
-    const link = `https://potli.furrysh.com/#join=${encodeURIComponent(code)}`;
+    const link = `https://potli-furrysh.github.io/potli/#join=${encodeURIComponent(code)}`;
     expect(readInviteCode(link)).toEqual(readInviteCode(code));
     expect(readInviteCode(`  ${link}\n`)?.approver).toBe('approverId');
-    expect(readInviteCode('https://potli.furrysh.com/#join=%E0%A4')).toBeNull();
+    expect(readInviteCode('https://potli-furrysh.github.io/potli/#join=%E0%A4')).toBeNull();
   });
 
   it('carries the family name, in any script, and still reads codes without one', () => {
