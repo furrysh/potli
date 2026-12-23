@@ -1,6 +1,7 @@
 name: publish
 
-# Puts a release on potli-furrysh.github.io/potli. Runs only when the owner publishes a GitHub
+# Puts a release on potli-furrysh.firebaseapp.com (Firebase Hosting in the Firebase project
+# potli-furrysh). Runs only when the owner publishes a GitHub
 # release (Releases → Draft a new release), never on an ordinary push (review F1).
 on:
   release:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: publish
   cancel-in-progress: false
 
 jobs:
@@ -47,6 +48,14 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # The Picker's API key lives in the repository secret POTLI_GOOGLE_API_KEY, so it is set
+      # by the owner in GitHub and never written into the code. Vite reads .env.production.local.
+      - name: Add the Google API key
+        env:
+          KEY: ${{ secrets.POTLI_GOOGLE_API_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Add the repository secret POTLI_GOOGLE_API_KEY first (see docs/google-setup.md)."; exit 1; }
+          printf 'VITE_GOOGLE_API_KEY=%s\n' "$KEY" > .env.production.local
       - run: npm run build
       - name: Release fingerprints
         id: hashes
@@ -57,24 +66,49 @@ jobs:
             cat dist/release-hashes.txt
             echo 'POTLI_END'
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist
+          name: site
+          path: |
+            dist
+            firebase.json
+            .firebaserc
+          include-hidden-files: true
 
+  # Sends the built site to Firebase Hosting. Runs no npm code from the repository: only the
+  # pinned Firebase command-line tool. There is no stored key: GitHub hands this job a
+  # short-lived sign-in token, and Google swaps it for about an hour's access only because
+  # its trust rule names this repository, this workflow, a release and the firebase
+  # environment (docs/google-setup.md). The service account can only publish Hosting.
   deploy:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      pages: write
+      contents: read
       id-token: write
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: firebase
+      url: https://potli-furrysh.firebaseapp.com/
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Settings must be in place
+        env:
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] || { echo "::error::Add the repository variables GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_SERVICE_ACCOUNT first (see docs/google-setup.md)."; exit 1; }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Publish to Firebase Hosting
+        run: npx --yes firebase-tools@16.0.1 deploy --only hosting --project potli-furrysh --non-interactive
 
   # Attaches the fingerprints to the release so anyone can compare them with the live
   # site. Separate job: only this step can write to the release, and it runs no npm code.

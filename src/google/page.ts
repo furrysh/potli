@@ -197,5 +197,5 @@ async function main() {
 }
 
 // Never inside another website's page (security audit finding 8). Kept in English: this page loads no translations.
-if (isFramed()) showFramedNote('Potli only opens in its own tab. Open potli-furrysh.github.io/potli directly.');
+if (isFramed()) showFramedNote('Potli only opens in its own tab. Open potli-furrysh.firebaseapp.com directly.');
 else main().catch(() => current && reply({nonce: current.nonce, ok: false, reason: 'failed'}));
