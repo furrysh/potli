@@ -793,6 +793,8 @@ export const kn: Catalogue = {
   "Working on it": "ಕೆಲಸ ನಡೆಯುತ್ತಿದೆ",
   "Year": "ವರ್ಷ",
   "You are the family's…": "ನೀವು ಕುಟುಂಬದ…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "ಉದಾಹರಣೆಗೆ ತಾತ, ಅಮ್ಮ ಅಥವಾ ಹಿರಿಯ ಮಗ. Potli ಇದನ್ನು ನಿಮ್ಮ ಹೆಸರಿನ ಪಕ್ಕದಲ್ಲಿ ತೋರಿಸುತ್ತದೆ.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "ಉದಾಹರಣೆಗೆ ಅಜ್ಜಿ, ಮಗಳು ಅಥವಾ ಅಳಿಯ. Potli ಇದನ್ನು ಅವರ ಹೆಸರಿನ ಪಕ್ಕದಲ್ಲಿ ತೋರಿಸುತ್ತದೆ.",
   "You can bring it back from the Bin for 30 days.": "30 ದಿನಗಳೊಳಗೆ ಕಸದ ಬುಟ್ಟಿಯಿಂದ ಮರಳಿ ತರಬಹುದು.",
   "You can try again in 1 minute.": "ನೀವು 1 ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಬಹುದು.",
   "You can try again in {n} minutes.": "ನೀವು {n} ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಬಹುದು.",

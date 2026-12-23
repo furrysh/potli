@@ -793,6 +793,8 @@ export const te: Catalogue = {
   "Working on it": "పని జరుగుతోంది",
   "Year": "సంవత్సరం",
   "You are the family's…": "మీరు కుటుంబానికి…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "ఉదాహరణకు తాతయ్య, అమ్మ లేదా పెద్ద కొడుకు. Potli దీన్ని మీ పేరు పక్కన చూపిస్తుంది.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "ఉదాహరణకు అమ్మమ్మ, కూతురు లేదా అల్లుడు. Potli దీన్ని వారి పేరు పక్కన చూపిస్తుంది.",
   "You can bring it back from the Bin for 30 days.": "30 రోజుల్లోగా చెత్త బుట్ట నుండి తిరిగి తీసుకురావచ్చు.",
   "You can try again in 1 minute.": "మీరు 1 నిమిషం తర్వాత మళ్లీ ప్రయత్నించవచ్చు.",
   "You can try again in {n} minutes.": "మీరు {n} నిమిషాల తర్వాత మళ్లీ ప్రయత్నించవచ్చు.",

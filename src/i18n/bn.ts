@@ -793,6 +793,8 @@ export const bn: Catalogue = {
   "Working on it": "কাজ চলছে",
   "Year": "বছর",
   "You are the family's…": "আপনি পরিবারের…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "যেমন দাদু, মা বা বড় ছেলে। Potli এটা আপনার নামের পাশে দেখায়।",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "যেমন দিদা, মেয়ে বা জামাই। Potli এটা ওঁর নামের পাশে দেখায়।",
   "You can bring it back from the Bin for 30 days.": "আপনি 30 দিন পর্যন্ত বিন থেকে এটি ফিরিয়ে আনতে পারেন।",
   "You can try again in 1 minute.": "আপনি 1 মিনিট পরে আবার চেষ্টা করতে পারবেন।",
   "You can try again in {n} minutes.": "আপনি {n} মিনিট পরে আবার চেষ্টা করতে পারবেন।",

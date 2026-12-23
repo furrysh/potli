@@ -793,6 +793,8 @@ export const pa: Catalogue = {
   "Working on it": "ਕੰਮ ਚੱਲ ਰਿਹਾ ਹੈ",
   "Year": "ਸਾਲ",
   "You are the family's…": "ਤੁਸੀਂ ਪਰਿਵਾਰ ਦੇ…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "ਜਿਵੇਂ ਦਾਦਾ ਜੀ, ਮਾਂ ਜਾਂ ਵੱਡਾ ਪੁੱਤਰ। Potli ਇਸਨੂੰ ਤੁਹਾਡੇ ਨਾਂ ਦੇ ਨਾਲ ਦਿਖਾਉਂਦਾ ਹੈ।",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "ਜਿਵੇਂ ਦਾਦੀ ਜੀ, ਧੀ ਜਾਂ ਜਵਾਈ। Potli ਇਸਨੂੰ ਉਨ੍ਹਾਂ ਦੇ ਨਾਂ ਦੇ ਨਾਲ ਦਿਖਾਉਂਦਾ ਹੈ।",
   "You can bring it back from the Bin for 30 days.": "ਤੁਸੀਂ 30 ਦਿਨਾਂ ਤੱਕ ਇਸਨੂੰ ਕੂੜੇਦਾਨ ਤੋਂ ਵਾਪਸ ਲਿਆ ਸਕਦੇ ਹੋ।",
   "You can try again in 1 minute.": "ਤੁਸੀਂ 1 ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰ ਸਕਦੇ ਹੋ।",
   "You can try again in {n} minutes.": "ਤੁਸੀਂ {n} ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰ ਸਕਦੇ ਹੋ।",
