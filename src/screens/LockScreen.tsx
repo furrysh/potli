@@ -137,7 +137,7 @@ export function LockScreen() {
   }, [v.hasPasskey]);
 
   return (
-    <LockFrame>
+    <LockFrame hasLookSwitch>
       <BrandMark size={120} alt={t('Potli')} />
       <VStack gap={1} hAlign="center">
         {open && <Text size="lg" weight="semibold" justify="center">{familyLabel(v.families, open)}</Text>}

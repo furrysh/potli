@@ -316,7 +316,7 @@ export function Setup() {
     return (
       // One page for every screen (Kshitij, 25 Dec): the Grid gives two columns once a
       // laptop has room for both (2 × 380 px), and one column on a phone, welcome first.
-      <LockFrame gap={6} isWide>
+      <LockFrame gap={6} isWide hasLookSwitch>
         <Grid columns={{minWidth: 380, max: 2}} gap={8} align="center" width="100%">
           <VStack gap={5} hAlign="center">
             <BrandMark size={120} alt={t('Potli')} />
