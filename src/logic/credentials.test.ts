@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {FORMS} from '../screens/add/forms';
-import {credentialLook, inShowOrder, useOf} from './credentials';
+import {credentialLook, inShowOrder, purposeOf} from './credentials';
 
 describe('credentialLook', () => {
   it('gives every PIN, password and user ID on the add forms a plain use line', () => {
     const missing = Object.values(FORMS)
       .flatMap(f => f.secrets)
-      .filter(f => !useOf(f.key))
+      .filter(f => !purposeOf(f.key))
       .map(f => f.key);
     expect(missing).toEqual([]);
   });

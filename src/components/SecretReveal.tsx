@@ -52,7 +52,7 @@ const USE_ICON: Record<Use, ComponentType<SVGProps<SVGSVGElement>>> = {
 const KIND_TONE: Record<Secret['kind'], Tone> = {pin: 'pink', password: 'blue', text: 'purple'};
 
 /** "PIN · To open the bank app": the kind word first, then what it is for. */
-export function useLine(secret: Secret): string {
+export function purposeLine(secret: Secret): string {
   const look = credentialLook(secret);
   return look.use ? `${t(look.kindWord)} · ${t(look.use)}` : t(look.kindWord);
 }
@@ -77,7 +77,7 @@ function CredentialHead({secret, children}: {secret: Secret; children?: ReactNod
             <Text size="lg" weight="semibold">
               {t(secret.label)}
             </Text>
-            <Text color="secondary">{useLine(secret)}</Text>
+            <Text color="secondary">{purposeLine(secret)}</Text>
           </VStack>
           {children}
         </VStack>

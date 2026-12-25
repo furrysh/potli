@@ -49,7 +49,7 @@ export function credentialLook(secret: Pick<Secret, 'label' | 'kind'>): Credenti
 }
 
 /** The plain use line for a form field, shown under its box while adding. */
-export function useOf(label: string): string {
+export function purposeOf(label: string): string {
   return BY_LABEL[label]?.use ?? '';
 }
 
