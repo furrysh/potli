@@ -49,7 +49,7 @@ function day(d: Date): string {
 
 /** Text in a calendar file: backslash, semicolon, comma and line breaks escaped (RFC 5545). */
 function esc(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
 
 /** A calendar file (.ics) with one all-day event per date, each with its reminders. */
