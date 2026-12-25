@@ -33,10 +33,10 @@ import {useStore} from '../app/store';
 import {ADD_LABEL, ItemRow, itemName, kindFor, searchItems} from '../components/itemMeta';
 import {dueText} from '../logic/dueText';
 import {comingUp} from '../logic/comingUp';
+import {WARN_AFTER_FAILS} from '../sync/backupCheck';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Card} from '@astryxdesign/core/Card';
 import {CalendarNudge, LostPhoneNudge} from '../components/HomeNudges';
-import {WARN_AFTER_FAILS} from '../sync/backupCheck';
 import {t} from '../i18n';
 
 
