@@ -5,8 +5,14 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Link} from '@astryxdesign/core/Link';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Heading} from '@astryxdesign/core/Heading';
+import {Text} from '@astryxdesign/core/Text';
+import {Icon} from '@astryxdesign/core/Icon';
+import {Divider} from '@astryxdesign/core/Divider';
+import {CheckCircleIcon} from '@heroicons/react/24/outline';
 import {POLICY, forgetAgreed, hasAgreed, recordAgreed} from '../app/policies';
 import {t} from '../i18n';
+import {phrase} from '../i18n/phrase';
 
 /** Has someone on this phone agreed to Potli's terms? Re-renders when the box changes. */
 export function useAgreed(): [boolean, (v: boolean) => void] {
@@ -53,29 +59,54 @@ function useTickMotion(agreed: boolean) {
 }
 
 /**
- * The "I agree" box shown before anyone installs or starts Potli. The links open
- * the pages in a new tab, so the tick and the first page stay as they were.
+ * What Potli does with what people add, said in four plain lines in the person's own
+ * language, right where they agree. The law asks for a notice that makes sense on its
+ * own (DPDP Rules 2025, rule 3), and older readers rarely open a policy page, so the
+ * links below stay for the full wording (Kshitij, 25 Dec).
+ */
+export const NOTICE = [
+  phrase('What you add is locked on this phone before it goes anywhere.'),
+  phrase('A locked copy goes to your family’s own Google Drive.'),
+  phrase('Nobody outside your family can read it, not even Furrysh.'),
+  phrase('You can stop at any time: erase Potli in Settings and remove its Google access.'),
+] as const;
+
+/**
+ * The short notice and the "I agree" box shown before anyone installs or starts Potli.
+ * The links open the pages in a new tab, so the tick and the first page stay as they were.
  */
 export function AgreeTerms({agreed, onChange}: {agreed: boolean; onChange: (v: boolean) => void}) {
   const ref = useTickMotion(agreed);
   return (
     <Card padding={4} width="100%">
-      <VStack ref={ref} gap={2}>
-        <CheckboxInput
-          label={t('I agree to Potli’s Terms of Use and Privacy Policy')}
-          description={agreed ? undefined : t('Tick this box to start using Potli.')}
-          value={agreed}
-          onChange={v => onChange(v)}
-        />
-        {/* Under the words, not under the box: 32 px box + 8 px gap (theme) = 40 px, step 10. */}
-        <HStack gap={5} wrap="wrap" paddingInlineStart={10}>
-          <Link href={POLICY.terms} target="_blank" rel="noopener" isStandalone hasUnderline>
-            {t('Terms of Use')}
-          </Link>
-          <Link href={POLICY.privacy} target="_blank" rel="noopener" isStandalone hasUnderline>
-            {t('Privacy Policy')}
-          </Link>
-        </HStack>
+      <VStack gap={3}>
+        <Heading level={2}>{t('Before you start')}</Heading>
+        <VStack gap={2} role="list">
+          {NOTICE.map(line => (
+            <HStack key={line} gap={2} vAlign="start" role="listitem">
+              <Icon icon={CheckCircleIcon} color="success" size="md" aria-hidden />
+              <Text>{t(line)}</Text>
+            </HStack>
+          ))}
+        </VStack>
+        <Divider />
+        <VStack ref={ref} gap={2}>
+          <CheckboxInput
+            label={t('I agree to Potli’s Terms of Use and Privacy Policy')}
+            description={agreed ? undefined : t('Tick this box to start using Potli.')}
+            value={agreed}
+            onChange={v => onChange(v)}
+          />
+          {/* Under the words, not under the box: 32 px box + 8 px gap (theme) = 40 px, step 10. */}
+          <HStack gap={5} wrap="wrap" paddingInlineStart={10}>
+            <Link href={POLICY.terms} target="_blank" rel="noopener" isStandalone hasUnderline>
+              {t('Terms of Use')}
+            </Link>
+            <Link href={POLICY.privacy} target="_blank" rel="noopener" isStandalone hasUnderline>
+              {t('Privacy Policy')}
+            </Link>
+          </HStack>
+        </VStack>
       </VStack>
     </Card>
   );

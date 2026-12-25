@@ -27,7 +27,11 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {Card} from '@astryxdesign/core/Card';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
+import {Grid} from '@astryxdesign/core/Grid';
+import {ClickableCard} from '@astryxdesign/core/ClickableCard';
+import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon, ChevronRightIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/KindChip';
 import {PasswordInput} from '../components/PasswordInput';
@@ -310,54 +314,77 @@ export function Setup() {
 
   if (step === 'welcome')
     return (
-      <LockFrame gap={5}>
-        <BrandMark size={120} alt={t('Potli')} />
-        <VStack gap={2} hAlign="center">
-          <Heading level={1} justify="center">
-            {t('Welcome to Potli')}
-          </Heading>
-          <Text color="secondary" justify="center">
-            {t('Your family\'s important papers, locked on this phone. Works without internet.')}
-          </Text>
-        </VStack>
-        <PhoneLanguageChooser />
-        <AgreeTerms agreed={agreed} onChange={setAgreed} />
-        {needsInstall && agreed && (
-          <Card padding={4} width="100%">
-            <InstallSteps level={2} />
-          </Card>
-        )}
-        <VStack gap={3} width="100%">
-          <Button label={t('Start a new family Potli')} variant={needsInstall ? 'secondary' : 'primary'} size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} isDisabled={!agreed} onClick={() => setStep('you')} />
-          <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} isDisabled={!agreed} onClick={() => setStep('join')} />
-          {/* For someone who takes over with the family's recovery sheet (architecture plan). */}
-          <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} isDisabled={!agreed} onClick={() => setStep('recover')} />
-          {/* Adding another family to this phone: a way back to the family already here. */}
-          {otherFamilies(v.families).slice(0, 1).map(f => (
-            <Button key={f.db} label={t('Back to {name}', {name: familyLabel(v.families, f)})} variant="ghost" size="lg" width="100%" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => void v.cancelAnotherFamily()} />
-          ))}
-        </VStack>
-        <Badge variant="warning" label={t('Test version: use made-up data only')} />
-        {/* Who runs Potli and what happens to the data, on the first page anyone sees (Google Safe Browsing review, 16 Dec).
-            A card starts with its heading, and a paragraph reads from the left (UI-RULES 4). */}
-        <Card padding={4} width="100%">
-          <VStack gap={3}>
-            <Heading level={2}>{t('About Potli')}</Heading>
-            <Text>
-              {t('Potli keeps your family’s important papers and the list of what you own in one place. It is locked on your own phones before a copy goes to your family’s Google Drive, so nobody outside the family can read it, including Furrysh.')}
-            </Text>
-            <Divider />
-            <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
-              <VStack gap={1}>
-                <Text color="secondary">{t('Made by')}</Text>
-                <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={140} />
-              </VStack>
-              <Link href="https://furrysh.com" isStandalone hasUnderline>
-                furrysh.com
-              </Link>
-            </HStack>
+      // One page for every screen (Kshitij, 25 Dec): the Grid gives two columns once a
+      // laptop has room for both (2 × 380 px), and one column on a phone, welcome first.
+      <LockFrame gap={6} isWide>
+        <Grid columns={{minWidth: 380, max: 2}} gap={8} align="center" width="100%">
+          <VStack gap={5} hAlign="center">
+            <BrandMark size={120} alt={t('Potli')} />
+            <VStack gap={2} hAlign="center">
+              <Heading level={1} justify="center">
+                {t('Welcome to Potli')}
+              </Heading>
+              <Text color="secondary" justify="center">
+                {t('Your family\'s important papers, locked on this phone. Works without internet.')}
+              </Text>
+            </VStack>
+            <PhoneLanguageChooser />
+            <Badge variant="warning" label={t('Test version: use made-up data only')} />
           </VStack>
-        </Card>
+          <VStack gap={4} width="100%">
+            <AgreeTerms agreed={agreed} onChange={setAgreed} />
+            {needsInstall && agreed && (
+              <Card padding={4} width="100%">
+                <InstallSteps level={2} />
+              </Card>
+            )}
+            <VStack gap={3} width="100%">
+              {/* Start and Join weigh the same, each with its own colour and picture: most older
+                  members join a family someone else started (Kshitij, 25 Dec). Built like Home's
+                  two big doors (UI-RULES 4), so neither is the screen's one primary button. */}
+              <ClickableCard label={t('Start a new family Potli')} variant="pink" padding={5} width="100%" isDisabled={!agreed} onClick={() => setStep('you')}>
+                <HStack gap={4} vAlign="center">
+                  <NavIcon icon={<Icon icon={PlusCircleIcon} size="lg" />} />
+                  <StackItem size="fill">
+                    <VStack gap={1}>
+                      <Heading level={2}>{t('Start a new family Potli')}</Heading>
+                      <Text>{t('For the first person in your family to use Potli')}</Text>
+                    </VStack>
+                  </StackItem>
+                  <Icon icon={ChevronRightIcon} color="secondary" />
+                </HStack>
+              </ClickableCard>
+              <ClickableCard label={t('Join my family\'s Potli')} variant="yellow" padding={5} width="100%" isDisabled={!agreed} onClick={() => setStep('join')}>
+                <HStack gap={4} vAlign="center">
+                  <NavIcon icon={<Icon icon={UserGroupIcon} size="lg" />} />
+                  <StackItem size="fill">
+                    <VStack gap={1}>
+                      <Heading level={2}>{t('Join my family\'s Potli')}</Heading>
+                      <Text>{t('Someone in your family already uses Potli')}</Text>
+                    </VStack>
+                  </StackItem>
+                  <Icon icon={ChevronRightIcon} color="secondary" />
+                </HStack>
+              </ClickableCard>
+              {/* For someone who takes over with the family's recovery sheet (architecture plan). */}
+              <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} isDisabled={!agreed} onClick={() => setStep('recover')} />
+              {/* Adding another family to this phone: a way back to the family already here. */}
+              {otherFamilies(v.families).slice(0, 1).map(f => (
+                <Button key={f.db} label={t('Back to {name}', {name: familyLabel(v.families, f)})} variant="ghost" size="lg" width="100%" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => void v.cancelAnotherFamily()} />
+              ))}
+            </VStack>
+          </VStack>
+        </Grid>
+        {/* Who runs Potli, on the first page anyone sees (Google Safe Browsing review, 16 Dec).
+            What happens to the data is in the notice above the box. */}
+        <Divider />
+        <HStack gap={4} vAlign="center" hAlign="center" wrap="wrap">
+          <Text color="secondary">{t('Made by')}</Text>
+          <img src={isDark ? 'brand/furrysh-logo-on-dark.png' : 'brand/furrysh-logo.png'} alt={t('Furrysh')} width={120} />
+          <Link href="https://furrysh.com" isStandalone hasUnderline>
+            furrysh.com
+          </Link>
+        </HStack>
       </LockFrame>
     );
 

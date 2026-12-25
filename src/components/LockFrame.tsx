@@ -8,14 +8,15 @@ import {useLook} from '../app/look';
  * The calm full-screen frame used before Potli is open: splash, lock, erased.
  * Plain page, content centred (Stitch design, 9 Dec).
  */
-export function LockFrame({children, gap = 6}: {children: ReactNode; gap?: 3 | 4 | 5 | 6}) {
+/** `isWide` gives the first page room for two columns on a laptop; the other screens stay one narrow column. */
+export function LockFrame({children, gap = 6, isWide = false}: {children: ReactNode; gap?: 3 | 4 | 5 | 6; isWide?: boolean}) {
   return (
     <Layout
       height="auto"
       content={
         <LayoutContent padding={5} role="main">
           <Center minHeight="calc(100dvh - 48px)">
-            <VStack gap={gap} hAlign="center" maxWidth={440} width="100%">
+            <VStack gap={gap} hAlign="center" maxWidth={isWide ? 960 : 440} width="100%">
               {children}
             </VStack>
           </Center>
