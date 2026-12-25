@@ -253,7 +253,6 @@ export const ta: Catalogue = {
   "First, put Potli on your Home Screen": "முதலில், Potli-ஐ உங்கள் Home Screen-இல் வையுங்கள்",
   "Fixed deposit": "நிலை வைப்புத்தொகை",
   "Fixed deposit, PPF or NPS": "நிலை வைப்புத்தொகை, PPF அல்லது NPS",
-  "For a passport or licence: Potli reminds you before it runs out.": "பாஸ்போர்ட் அல்லது உரிமத்திற்கு: காலாவதியாகும் முன் Potli நினைவூட்டும்.",
   "For example a grandparent. You will look after their entries, and the whole family can see them.": "எ.கா. தாத்தா பாட்டி. அவர்களின் பதிவுகளை நீங்கள் பார்த்துக்கொள்வீர்கள், முழுக் குடும்பமும் அவற்றைப் பார்க்கலாம்.",
   "For the person who takes over": "பொறுப்பேற்பவருக்கு",
   "For the person who takes over, with the family’s recovery sheet. You will see the family’s accounts, policies, nominees and scanned papers. Nothing is kept on this phone.": "பொறுப்பேற்பவருக்கு, குடும்பத்தின் மீட்புத் தாளுடன். குடும்பத்தின் கணக்குகள், பாலிசிகள், நாமினிகள், ஸ்கேன் செய்த ஆவணங்களைப் பார்ப்பீர்கள். இந்த ஃபோனில் எதுவும் சேமிக்கப்படாது.",
@@ -958,4 +957,7 @@ export const ta: Catalogue = {
   "You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.": "நீங்கள் Google-இல் {signedIn} ஆக உள்நுழைந்தீர்கள், ஆனால் குடும்பம் இந்த ஃபோனுக்கு {email}-ஐச் சேர்த்துள்ளது. மீண்டும் “Google மூலம் தொடரவும்” தட்டி {email}-ஐத் தேர்வு செய்யுங்கள்.",
   "No longer in the family? Swipe their address to the left to remove it.": "இனி குடும்பத்தில் இல்லையா? நீக்க அவர்களின் முகவரியை இடப்பக்கம் தள்ளுங்கள்.",
   "To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.": "ஒருவரைச் சேர்க்க மேலே உள்ள “ஃபோன் அல்லது லேப்டாப்பைச் சேர்க்கவும்” தட்டுங்கள். Potli அங்கேயே அவர்களின் Gmail-ஐக் கேட்கும்.",
+  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "பாஸ்போர்ட், உரிமம், வாகன RC அல்லது PUC-க்கு: காலாவதியாகும் முன் Potli நினைவூட்டும்.",
+  "Vehicle RC": "வாகன RC",
+  "PUC certificate": "PUC சான்றிதழ்",
 };

@@ -253,7 +253,6 @@ export const te: Catalogue = {
   "First, put Potli on your Home Screen": "ముందుగా, Potliని మీ Home Screenపై పెట్టండి",
   "Fixed deposit": "ఫిక్స్‌డ్ డిపాజిట్",
   "Fixed deposit, PPF or NPS": "ఫిక్స్‌డ్ డిపాజిట్, PPF లేదా NPS",
-  "For a passport or licence: Potli reminds you before it runs out.": "పాస్‌పోర్ట్ లేదా లైసెన్స్ కోసం: గడువు ముగిసేలోపు Potli గుర్తు చేస్తుంది.",
   "For example a grandparent. You will look after their entries, and the whole family can see them.": "ఉదాహరణకు తాత లేదా అమ్మమ్మ. వారి నమోదులను మీరు చూసుకుంటారు, మొత్తం కుటుంబం వాటిని చూడగలదు.",
   "For the person who takes over": "బాధ్యత తీసుకునే వ్యక్తి కోసం",
   "For the person who takes over, with the family’s recovery sheet. You will see the family’s accounts, policies, nominees and scanned papers. Nothing is kept on this phone.": "బాధ్యత తీసుకునే వ్యక్తి కోసం, కుటుంబ రికవరీ షీట్తో. కుటుంబ ఖాతాలు, పాలసీలు, నామినీలు, స్కాన్ చేసిన పత్రాలు మీరు చూస్తారు. ఈ ఫోన్‌లో ఏదీ ఉంచబడదు.",
@@ -958,4 +957,7 @@ export const te: Catalogue = {
   "You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.": "మీరు Googleలో {signedIn} గా సైన్ ఇన్ చేశారు, కానీ కుటుంబం ఈ ఫోన్ కోసం {email} ను జోడించింది. మళ్లీ “Googleతో కొనసాగండి” నొక్కి {email} ఎంచుకోండి.",
   "No longer in the family? Swipe their address to the left to remove it.": "ఇక కుటుంబంలో లేరా? తీసివేయడానికి వారి చిరునామాను ఎడమవైపుకు జరపండి.",
   "To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.": "ఎవరినైనా జోడించడానికి పైన ఉన్న “ఫోన్ లేదా ల్యాప్‌టాప్ జోడించండి” నొక్కండి. Potli అక్కడే వారి Gmail అడుగుతుంది.",
+  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "పాస్‌పోర్ట్, లైసెన్స్, వాహన RC లేదా PUC కోసం: గడువు ముగిసేలోపు Potli గుర్తు చేస్తుంది.",
+  "Vehicle RC": "వాహన RC",
+  "PUC certificate": "PUC సర్టిఫికెట్",
 };

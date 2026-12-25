@@ -253,7 +253,6 @@ export const kn: Catalogue = {
   "First, put Potli on your Home Screen": "ಮೊದಲು, Potli ಅನ್ನು ನಿಮ್ಮ Home Screenಗೆ ಹಾಕಿ",
   "Fixed deposit": "ನಿಶ್ಚಿತ ಠೇವಣಿ",
   "Fixed deposit, PPF or NPS": "ನಿಶ್ಚಿತ ಠೇವಣಿ, PPF ಅಥವಾ NPS",
-  "For a passport or licence: Potli reminds you before it runs out.": "ಪಾಸ್‌ಪೋರ್ಟ್ ಅಥವಾ ಲೈಸೆನ್ಸ್‌ಗೆ: ಅವಧಿ ಮುಗಿಯುವ ಮೊದಲು Potli ನೆನಪಿಸುತ್ತದೆ.",
   "For example a grandparent. You will look after their entries, and the whole family can see them.": "ಉದಾಹರಣೆಗೆ ಅಜ್ಜ ಅಥವಾ ಅಜ್ಜಿ. ಅವರ ನಮೂದುಗಳನ್ನು ನೀವು ನೋಡಿಕೊಳ್ಳುತ್ತೀರಿ, ಇಡೀ ಕುಟುಂಬ ಅವುಗಳನ್ನು ನೋಡಬಹುದು.",
   "For the person who takes over": "ಜವಾಬ್ದಾರಿ ವಹಿಸಿಕೊಳ್ಳುವವರಿಗಾಗಿ",
   "For the person who takes over, with the family’s recovery sheet. You will see the family’s accounts, policies, nominees and scanned papers. Nothing is kept on this phone.": "ಜವಾಬ್ದಾರಿ ವಹಿಸಿಕೊಳ್ಳುವವರಿಗಾಗಿ, ಕುಟುಂಬದ ರಿಕವರಿ ಶೀಟ್‌ನೊಂದಿಗೆ. ಕುಟುಂಬದ ಖಾತೆಗಳು, ಪಾಲಿಸಿಗಳು, ನಾಮಿನಿಗಳು ಮತ್ತು ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ದಾಖಲೆಗಳನ್ನು ನೀವು ನೋಡುತ್ತೀರಿ. ಈ ಫೋನಿನಲ್ಲಿ ಏನನ್ನೂ ಇಡುವುದಿಲ್ಲ.",
@@ -958,4 +957,7 @@ export const kn: Catalogue = {
   "You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.": "ನೀವು Google ಗೆ {signedIn} ಆಗಿ ಸೈನ್ ಇನ್ ಆಗಿದ್ದೀರಿ, ಆದರೆ ಕುಟುಂಬ ಈ ಫೋನ್‌ಗಾಗಿ {email} ಸೇರಿಸಿದೆ. ಮತ್ತೆ “Google ಮೂಲಕ ಮುಂದುವರಿಯಿರಿ” ಒತ್ತಿ {email} ಆರಿಸಿ.",
   "No longer in the family? Swipe their address to the left to remove it.": "ಇನ್ನು ಕುಟುಂಬದಲ್ಲಿ ಇಲ್ಲವೇ? ತೆಗೆದುಹಾಕಲು ಅವರ ವಿಳಾಸವನ್ನು ಎಡಕ್ಕೆ ಸರಿಸಿ.",
   "To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.": "ಯಾರನ್ನಾದರೂ ಸೇರಿಸಲು ಮೇಲಿರುವ “ಫೋನ್ ಅಥವಾ ಲ್ಯಾಪ್‌ಟಾಪ್ ಸೇರಿಸಿ” ಒತ್ತಿ. Potli ಅಲ್ಲಿಯೇ ಅವರ Gmail ಕೇಳುತ್ತದೆ.",
+  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "ಪಾಸ್‌ಪೋರ್ಟ್, ಲೈಸೆನ್ಸ್, ವಾಹನದ RC ಅಥವಾ PUCಗೆ: ಅವಧಿ ಮುಗಿಯುವ ಮೊದಲು Potli ನೆನಪಿಸುತ್ತದೆ.",
+  "Vehicle RC": "ವಾಹನದ RC",
+  "PUC certificate": "PUC ಪ್ರಮಾಣಪತ್ರ",
 };

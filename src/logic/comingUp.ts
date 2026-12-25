@@ -14,6 +14,8 @@ export interface Due {
   kind: DueKind;
   /** Midnight, phone time, of the day it falls due. */
   date: Date;
+  /** Days ahead it shows in Coming up, when not the kind's usual (a PUC certificate: see PUC_DAYS). */
+  lead?: number;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -31,6 +33,17 @@ export const COMING_UP_DAYS = 30;
 
 /** A passport or licence takes weeks to renew, so it shows 90 days ahead. */
 export const RENEW_DAYS = 90;
+
+/**
+ * A pollution (PUC) certificate lasts only months and is renewed at any petrol pump
+ * in minutes, so it shows 15 days ahead instead of 90.
+ */
+export const PUC_DAYS = 15;
+
+/** Is this entry a PUC certificate (picked from the list, or typed as "PUC" under Other)? */
+export function isPuc(item: Pick<Item, 'docType' | 'title'>): boolean {
+  return /\bPUCC?\b|pollution/i.test(`${item.docType ?? ''} ${item.title}`);
+}
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -72,7 +85,7 @@ export function datesOf(item: Item, today: Date): Due[] {
     for (const kind of Object.keys(LABELS) as DueKind[]) {
       if (!LABELS[kind].includes(l)) continue;
       const date = nextDate(kind, value, today);
-      if (date) out.push({itemId: item.id, title: item.title, kind, date});
+      if (date) out.push({itemId: item.id, title: item.title, kind, date, ...(kind === 'renew' && isPuc(item) ? {lead: PUC_DAYS} : {})});
     }
   }
   return out.sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -81,7 +94,7 @@ export function datesOf(item: Item, today: Date): Due[] {
 /** What falls due in the next 30 days (90 for a renewal; from today, inclusive), soonest first. Entries in the Bin are left out. */
 export function comingUp(items: Item[], today: Date, days = COMING_UP_DAYS): Due[] {
   const from = startOfDay(today).getTime();
-  const to = (d: Due) => from + (d.kind === 'renew' ? Math.max(days, RENEW_DAYS) : days) * 86_400_000;
+  const to = (d: Due) => from + (d.lead ?? (d.kind === 'renew' ? Math.max(days, RENEW_DAYS) : days)) * 86_400_000;
   return items
     .filter(i => !i.inBin)
     .flatMap(i => datesOf(i, today))
