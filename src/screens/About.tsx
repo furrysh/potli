@@ -35,7 +35,7 @@ export function About() {
       <Card padding={4}>
         <VStack gap={2}>
           <Heading level={3}>{t('Removing Potli')}</Heading>
-          <Text>{t('To remove Potli from a phone, open Settings in Potli and use “Erase Potli from this phone”. Then touch and hold the Potli icon on your Home Screen and remove it.')}</Text>
+          <Text>{t('To remove Potli from a phone, open Settings in Potli, then Advanced settings, and use “Erase Potli from this phone”. Then touch and hold the Potli icon on your Home Screen and remove it.')}</Text>
           <Text>{t('To take back Potli’s access to your Google Drive, open the page below, choose Potli, then Remove access. The family’s backup stays in your Google Drive until you delete it there.')}</Text>
           <Link href={GOOGLE_APP_ACCESS} isStandalone hasUnderline>myaccount.google.com/linkedapps</Link>
         </VStack>
