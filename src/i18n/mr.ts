@@ -214,6 +214,9 @@ export const mr: Catalogue = {
   "Done: 1 page": "झाले: 1 पान",
   "Done: {n} pages": "झाले: {n} पाने",
   "Driving licence": "ड्रायव्हिंग लायसन्स",
+  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "पासपोर्ट, लायसन्स, गाडीचे RC किंवा PUC साठी: मुदत संपण्याआधी Potli आठवण करून देईल.",
+  "Vehicle RC": "गाडीचे RC",
+  "PUC certificate": "PUC प्रमाणपत्र",
   "EMI date": "EMI तारीख",
   "Each family has its own password. Tap a family to lock this one and open it.": "प्रत्येक कुटुंबाचा स्वतःचा पासवर्ड आहे. एखाद्या कुटुंबावर टॅप करा: हे लॉक होईल आणि ते उघडेल.",
   "Empty": "रिकामे",
@@ -957,7 +960,4 @@ export const mr: Catalogue = {
   "You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.": "तुम्ही Google मध्ये {signedIn} ने साइन इन केले, पण कुटुंबाने या फोनसाठी {email} जोडला आहे. पुन्हा “Continue with Google” दाबा आणि {email} निवडा.",
   "No longer in the family? Swipe their address to the left to remove it.": "आता कुटुंबात नाहीत? काढण्यासाठी त्यांचा पत्ता डावीकडे स्वाइप करा.",
   "To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.": "कोणाला जोडण्यासाठी वर “फोन किंवा लॅपटॉप जोडा” दाबा. Potli तिथेच त्यांचा Gmail विचारेल.",
-  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "पासपोर्ट, लायसन्स, गाडीचे RC किंवा PUC साठी: मुदत संपण्याआधी Potli आठवण करून देईल.",
-  "Vehicle RC": "गाडीचे RC",
-  "PUC certificate": "PUC प्रमाणपत्र",
 };

@@ -214,6 +214,9 @@ export const te: Catalogue = {
   "Done: 1 page": "పూర్తయింది: 1 పేజీ",
   "Done: {n} pages": "పూర్తయింది: {n} పేజీలు",
   "Driving licence": "డ్రైవింగ్ లైసెన్స్",
+  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "పాస్‌పోర్ట్, లైసెన్స్, వాహన RC లేదా PUC కోసం: గడువు ముగిసేలోపు Potli గుర్తు చేస్తుంది.",
+  "Vehicle RC": "వాహన RC",
+  "PUC certificate": "PUC సర్టిఫికెట్",
   "EMI date": "EMI తేదీ",
   "Each family has its own password. Tap a family to lock this one and open it.": "ప్రతి కుటుంబానికి వేరే పాస్‌వర్డ్ ఉంటుంది. దీన్ని లాక్ చేసి ఆ కుటుంబాన్ని తెరవడానికి దాన్ని నొక్కండి.",
   "Empty": "ఖాళీ",
@@ -957,7 +960,4 @@ export const te: Catalogue = {
   "You signed in to Google as {signedIn}, but the family added {email} for this phone. Tap Continue with Google again and choose {email}.": "మీరు Googleలో {signedIn} గా సైన్ ఇన్ చేశారు, కానీ కుటుంబం ఈ ఫోన్ కోసం {email} ను జోడించింది. మళ్లీ “Googleతో కొనసాగండి” నొక్కి {email} ఎంచుకోండి.",
   "No longer in the family? Swipe their address to the left to remove it.": "ఇక కుటుంబంలో లేరా? తీసివేయడానికి వారి చిరునామాను ఎడమవైపుకు జరపండి.",
   "To add someone, tap “Add a phone or laptop” above. Potli asks for their Gmail there.": "ఎవరినైనా జోడించడానికి పైన ఉన్న “ఫోన్ లేదా ల్యాప్‌టాప్ జోడించండి” నొక్కండి. Potli అక్కడే వారి Gmail అడుగుతుంది.",
-  "For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.": "పాస్‌పోర్ట్, లైసెన్స్, వాహన RC లేదా PUC కోసం: గడువు ముగిసేలోపు Potli గుర్తు చేస్తుంది.",
-  "Vehicle RC": "వాహన RC",
-  "PUC certificate": "PUC సర్టిఫికెట్",
 };
