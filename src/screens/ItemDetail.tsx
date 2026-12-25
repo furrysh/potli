@@ -18,6 +18,7 @@ import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
 import {dueLabel} from '../logic/dueText';
 import {useNav} from '../app/nav';
 import {useStore} from '../app/store';
+import {inShowOrder} from '../logic/credentials';
 import {memberName} from '../app/family';
 import {Documents} from '../components/Documents';
 import type {ItemType} from '../logic/types';
@@ -40,6 +41,8 @@ export function ItemDetail({id}: {id: string}) {
   const other = item.inBin ? undefined : items.find(i => i.id !== item.id && !i.inBin && isSame(item, i));
   // Anyone may delete a copy saved twice; the other one stays (Kshitij, 10 Dec).
   const mayDelete = canDelete(item, ME) || hasTwin(item, items);
+  // User IDs first and in plain text; only PINs and passwords stay hidden (Kshitij, 25 Dec).
+  const {ids, hidden} = inShowOrder(item.secrets);
   const noNominee = item.facts.some(([k, v]) => k === 'Nominee' && v === 'Not added');
 
   return (
@@ -60,23 +63,26 @@ export function ItemDetail({id}: {id: string}) {
         <Banner status="warning" title={t('This is in the Bin')} description={t('It will be removed for good after 30 days.')} endContent={<Button label={t('Bring it back')} onClick={() => restore(item.id)} />} />
       )}
 
-      {item.secrets.length === 1 && (
-        <Card padding={4}>
-          <SecretReveal secret={item.secrets[0]} />
-        </Card>
-      )}
-      {item.secrets.length > 1 && (
+      {item.secrets.length > 0 && (
         <Card padding={4}>
           <VStack gap={4}>
-            <Text color="secondary">
-              {t('{length} hidden things. Tap Show to see one for 30 seconds.', {length: item.secrets.length})}</Text>
-            {item.secrets.map((x, i) => (
+            {ids.map((x, i) => (
+              <VStack key={x.label} gap={4}>
+                {i > 0 && <Divider />}
+                <SecretReveal secret={x} />
+              </VStack>
+            ))}
+            {ids.length > 0 && hidden.length > 0 && <Divider />}
+            {hidden.length > 1 && (
+              <Text color="secondary">{t('{length} hidden things. Tap Show to see one for 30 seconds.', {length: hidden.length})}</Text>
+            )}
+            {hidden.map((x, i) => (
               <VStack key={x.label} gap={4}>
                 {i > 0 && <Divider />}
                 <SecretReveal secret={x} isCompact hasWarning={false} />
               </VStack>
             ))}
-            {item.secrets.some(x => x.kind === 'pin' || x.kind === 'password') && <PinWarning />}
+            {hidden.length > 0 && (item.secrets.length > 1 || hidden[0].kind === 'pin') && <PinWarning one={hidden.length === 1} />}
           </VStack>
         </Card>
       )}
