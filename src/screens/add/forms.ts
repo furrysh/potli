@@ -191,11 +191,11 @@ export const FORMS: Record<AddableType, TypeForm> = {
   },
   document: {
     identityTitle: 'Which document?',
-    identity: [{key: 'docType', label: 'Document', kind: 'choice', options: ['Property papers', 'Will', 'Passport', 'Birth certificate', 'Marriage certificate', 'Share certificates', 'Driving licence', 'Other'], otherLabel: 'Name of the document'}],
+    identity: [{key: 'docType', label: 'Document', kind: 'choice', options: ['Property papers', 'Will', 'Passport', 'Birth certificate', 'Marriage certificate', 'Share certificates', 'Driving licence', 'Vehicle RC', 'PUC certificate', 'Other'], otherLabel: 'Name of the document'}],
     detailsTitle: 'Where is the original?',
     details: [
       {key: 'place', label: 'Where it is kept', kind: 'text'},
-      {key: 'validUntil', label: 'Valid until', kind: 'date', isOptional: true, description: 'For a passport or licence: Potli reminds you before it runs out.'},
+      {key: 'validUntil', label: 'Valid until', kind: 'date', isOptional: true, description: 'For a passport, licence, vehicle RC or PUC: Potli reminds you before it runs out.'},
     ],
     secretTitle: 'Nothing secret here',
     secrets: [],

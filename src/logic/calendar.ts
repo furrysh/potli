@@ -69,7 +69,8 @@ export function buildIcs(dues: Due[], words: CalendarWords, now = new Date()): s
       'TRANSP:TRANSPARENT',
     );
     if (d.kind === 'premium') lines.push('RRULE:FREQ=YEARLY');
-    for (const n of ALARM_DAYS[d.kind]) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(words.title(d.kind))}`, `TRIGGER:-P${n}D`, 'END:VALARM');
+    // A PUC certificate is renewed in minutes: reminders 15 days and 3 days before, not 90 and 30.
+    for (const n of d.lead ? [d.lead, 3] : ALARM_DAYS[d.kind]) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(words.title(d.kind))}`, `TRIGGER:-P${n}D`, 'END:VALARM');
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {Item} from './types';
-import {comingUp, dueOf, nextDate} from './comingUp';
+import {comingUp, dueOf, isPuc, nextDate} from './comingUp';
+import {buildIcs} from './calendar';
 
 const item = (id: string, facts: Array<[string, string]>, extra: Partial<Item> = {}): Item => ({id, type: 'insurance', title: `Entry ${id}`, ownerId: 'dad', facts, secrets: [], ...extra});
 const today = new Date(2026, 11, 13); // 13 Dec 2026
@@ -32,5 +33,24 @@ describe('coming up', () => {
   it('shows a passport or licence renewal 90 days ahead', () => {
     const items = [item('p', [['Valid until', '1 Mar 2027']], {type: 'document'}), item('q', [['Valid until', '1 Jun 2027']], {type: 'document'})];
     expect(comingUp(items, today).map(d => [d.itemId, d.kind])).toEqual([['p', 'renew']]);
+  });
+  it('shows vehicle papers 90 days ahead, and a PUC certificate only 15 days ahead', () => {
+    const rc = item('rc', [['Valid until', '1 Feb 2027']], {type: 'document', docType: 'Vehicle RC', title: 'Vehicle RC'});
+    const puc = item('puc', [['Valid until', '20 Jan 2027']], {type: 'document', docType: 'PUC certificate', title: 'PUC certificate'});
+    const soon = item('puc2', [['Valid until', '25 Dec 2026']], {type: 'document', docType: 'Other', title: 'Scooty PUC'});
+    expect(comingUp([rc, puc, soon], today).map(d => d.itemId)).toEqual(['puc2', 'rc']);
+    expect(dueOf(puc, new Date(2027, 0, 6))?.kind).toBe('renew');
+  });
+  it('knows a PUC certificate however it was named', () => {
+    expect(isPuc({docType: 'PUC certificate', title: 'PUC certificate'})).toBe(true);
+    expect(isPuc({docType: 'Other', title: 'Car pollution certificate'})).toBe(true);
+    expect(isPuc({docType: 'Passport', title: 'Passport'})).toBe(false);
+    expect(isPuc({title: 'Pucca house papers'})).toBe(false);
+  });
+  it('puts PUC reminders in the calendar 15 and 3 days before', () => {
+    const puc = item('puc', [['Valid until', '20 Jan 2027']], {type: 'document', docType: 'PUC certificate', title: 'PUC certificate'});
+    const [due] = comingUp([puc], new Date(2027, 0, 10));
+    const ics = buildIcs([due], {title: () => 'Renew', description: 'Open Potli'});
+    expect(ics.match(/TRIGGER:-P\d+D/g)).toEqual(['TRIGGER:-P15D', 'TRIGGER:-P3D']);
   });
 });
