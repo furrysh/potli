@@ -319,6 +319,13 @@ function SecondBackup() {
           <Button label={t('Keep a second backup')} size="lg" width="100%" icon={<Icon icon={CloudIcon} />} isLoading={isBusy} onClick={() => void start()} />
         </>
       )}
+      {sync.keepsBackup && sync.backupCheck && (
+        <Text color="secondary">
+          {sync.backupCheck.ok
+            ? t('Checked {when}: it opens. Potli checks it by itself every month.', {when: when(sync.backupCheck.at)})
+            : t('Checked {when}: it did not open. Potli tries again every day.', {when: when(sync.backupCheck.at)})}
+        </Text>
+      )}
       {message && <Banner status="error" title={message} />}
     </VStack>
   );

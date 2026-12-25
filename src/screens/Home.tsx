@@ -33,6 +33,7 @@ import {useStore} from '../app/store';
 import {ADD_LABEL, ItemRow, itemName, kindFor, searchItems} from '../components/itemMeta';
 import {dueText} from '../logic/dueText';
 import {comingUp} from '../logic/comingUp';
+import {WARN_AFTER_FAILS} from '../sync/backupCheck';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Card} from '@astryxdesign/core/Card';
 import {CalendarNudge, LostPhoneNudge, NoteNudge} from '../components/HomeNudges';
@@ -88,6 +89,13 @@ export function Home() {
           title={t('The family copy moved to the second backup')}
           description={t('The first one has been out of reach for days. Google asks you to select the new one once.')}
           endContent={<Button label={t('Continue')} onClick={() => void sync.switchToBackup()} />}
+        />
+      )}
+      {sync.keepsBackup && sync.backupCheck && !sync.backupCheck.ok && (sync.backupCheck.fails ?? 1) >= WARN_AFTER_FAILS && (
+        <Banner
+          status="warning"
+          title={t('Potli could not open the second backup')}
+          description={t('It has tried a fresh copy every day. Check that your Google Drive has free space. Your entries are safe on this phone and in the family copy.')}
         />
       )}
       {sync.recoveryLink !== 'ok' && (
