@@ -18,6 +18,7 @@ import {About} from './screens/About';
 import {PrintList} from './screens/PrintList';
 import {RecoverySheet} from './screens/RecoverySheet';
 import {LostPhone} from './screens/LostPhone';
+import {FamilyNote} from './screens/FamilyNote';
 import {ScreenMotion} from './components/Motion';
 import {UpdatedNote} from './components/AppUpdate';
 import {FAMILY_LABEL, hasSeveralFamilies} from './vault/families';
@@ -67,6 +68,8 @@ function ScreenFor({route}: {route: ReturnType<typeof useNav>['route']}) {
       return <RecoverySheet />;
     case 'lostPhone':
       return <LostPhone />;
+    case 'note':
+      return <FamilyNote memberId={route.memberId} />;
     default:
       // A page from an older version (kept in a draft across an update) opens Home instead.
       return <Home />;

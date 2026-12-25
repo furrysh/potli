@@ -73,7 +73,10 @@ export interface TypeForm {
 
 const bank: Field = {key: 'issuer', label: 'Which bank?', kind: 'choice', options: BANKS, otherLabel: 'Name of the bank'};
 
-export const FORMS: Record<ItemType, TypeForm> = {
+/** Kinds made in Add something. The "If something happens to me" note has its own page (screens/FamilyNote.tsx). */
+export type AddableType = Exclude<ItemType, 'note'>;
+
+export const FORMS: Record<AddableType, TypeForm> = {
   card: {
     identityTitle: 'Which card?',
     identity: [bank, {key: 'last4', label: 'Last 4 digits on the card', kind: 'digits', length: 4}],

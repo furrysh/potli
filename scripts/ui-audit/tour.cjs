@@ -110,6 +110,11 @@ const report = {small: {}, contrast: {}, targets: {}, overflow: {}, errors: []};
     const p = page.getByRole('button', {name: /large-print|बड़े|मोठ|বড়/i}).first();
     if (await p.count()) { await p.scrollIntoViewIfNeeded(); await shot('40b-register-print-button'); await p.click(); await shot('43-print-list'); await page.emulateMedia({media: 'print'}); await page.screenshot({path: `${out}/43b-print-media.png`, fullPage: true}); await page.emulateMedia({media: 'screen'}); await btn('Back').click(); }
     else report.errors.push('no print button found on register');
+    // The "If something happens to me" note: the person's own one opens as the four questions.
+    await page.getByText(T('If something happens to me'), {exact: true}).first().click(); await shot('44-note-empty');
+    const box = page.getByRole('textbox').first(); await box.fill('Ravi (son), then the SBI branch'); await shot('44b-note-typed');
+    await btn('Save the note').click(); await page.waitForTimeout(800); await shot('44c-note-saved');
+    await btn('Back').click();
     await btn('Back').click();
   });
   await step('family', async () => {

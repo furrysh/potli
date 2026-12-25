@@ -35,7 +35,7 @@ import {dueText} from '../logic/dueText';
 import {comingUp} from '../logic/comingUp';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Card} from '@astryxdesign/core/Card';
-import {CalendarNudge, LostPhoneNudge} from '../components/HomeNudges';
+import {CalendarNudge, LostPhoneNudge, NoteNudge} from '../components/HomeNudges';
 import {t} from '../i18n';
 
 
@@ -72,6 +72,7 @@ export function Home() {
       )}
       <LostPhoneNudge />
       <CalendarNudge />
+      <NoteNudge />
       {sync.backFrom === 'connect' && sync.googleMessage && <Banner status={sync.googleMessage.ok ? 'success' : 'error'} title={sync.googleMessage.text} />}
       {sync.driveOff && (
         <Banner

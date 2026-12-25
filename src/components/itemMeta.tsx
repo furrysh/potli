@@ -15,13 +15,15 @@ import {
   BanknotesIcon,
   HomeModernIcon,
   DocumentTextIcon,
+  EnvelopeIcon,
   KeyIcon,
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import type {ComponentType, SVGProps} from 'react';
 import type {Item, ItemType} from '../logic/types';
 import type {Category} from '../app/nav';
-import {possessive} from '../app/family';
+import {me, memberName, possessive} from '../app/family';
+import {NOTE_TITLE} from '../logic/note';
 import {t} from '../i18n';
 import {dueLabel} from '../logic/dueText';
 import {phrase} from '../i18n/phrase';
@@ -50,11 +52,19 @@ export const TYPE_LABEL: Record<ItemType, string> = {
   investment: phrase('Fixed deposit, PPF or NPS'),
   loan: phrase('Loan'),
   document: phrase('Where a document is kept'),
+  note: NOTE_TITLE,
 };
 
 /** Name the item the way a parent says it: "Mom's SBI debit card". */
 export function itemName(item: Item): string {
+  // A note's title is the person's own words ("If something happens to me"), so it is named by whose it is.
+  if (item.type === 'note') return noteName(item.ownerId);
   return possessive(item.ownerId, item.title);
+}
+
+/** "If something happens to me" for this phone's person, "If something happens to Mom" for anyone else. */
+export function noteName(memberId: string): string {
+  return memberId === me() ? t(NOTE_TITLE) : t('If something happens to {name}', {name: memberName(memberId)});
 }
 
 /**
@@ -100,6 +110,7 @@ export const TYPE_ICON: Record<ItemType, ComponentType<SVGProps<SVGSVGElement>>>
   investment: BanknotesIcon,
   loan: HomeModernIcon,
   document: DocumentTextIcon,
+  note: EnvelopeIcon,
 };
 
 /** The kind's icon in its jewel colour, for lists of kinds (add flow). */
@@ -127,6 +138,7 @@ export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => voi
     [onOpen, onDelete],
   );
   const due = dueLabel(item);
+  const kind = item.type === 'note' ? t('A note for the family') : t(TYPE_LABEL[item.type]);
   return (
     <ListItem
       itemKey={item.id}
@@ -135,11 +147,11 @@ export function ItemRow({item, onOpen, onDelete}: {item: Item; onOpen: () => voi
       description={
         due ? (
           <VStack gap={1} hAlign="start">
-            <Text type="supporting" color="secondary">{t(TYPE_LABEL[item.type])}</Text>
+            <Text type="supporting" color="secondary">{kind}</Text>
             <Badge variant="warning" label={due} />
           </VStack>
         ) : (
-          t(TYPE_LABEL[item.type])
+          kind
         )
       }
       startContent={<ItemBadge item={item} />}
