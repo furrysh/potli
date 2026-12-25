@@ -28,6 +28,7 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {language, t, t as tr} from '../../i18n';
 import {phrase} from '../../i18n/phrase';
+import {purposeOf} from '../../logic/credentials';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
 const STEPS: Step[] = ['type', 'owner', 'identity', 'details', 'secret', 'done'];
@@ -122,11 +123,13 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
     return <ChoiceInput field={field} options={choiceOptions(field, items)} value={value} onChange={onChange} />;
   }
   const isDigits = field.kind === 'digits' || field.kind === 'secret-pin';
+  // A PIN, password or user ID says what it is for under its box ("To send money or add a payee").
+  const help = field.description ?? (field.kind.startsWith('secret') ? purposeOf(field.key) : '');
   if (field.kind === 'secret-pin' || field.kind === 'secret-password') {
     return (
       <PasswordInput
         label={t(field.label)}
-        description={field.description && t(field.description)}
+        description={help ? t(help) : undefined}
         isOptional={field.isOptional}
         isNumeric={isDigits}
         value={value}
@@ -137,7 +140,7 @@ function FieldInput({field, value, onChange, items}: {field: Field; value: strin
   return (
     <TextInput
       label={t(field.label)}
-      description={field.description && t(field.description)}
+      description={help ? t(help) : undefined}
       value={value}
       type={isDigits ? 'tel' : 'text'}
       onChange={v => onChange(isDigits ? v.replace(/\D/g, '').slice(0, field.length ?? 12) : v)}

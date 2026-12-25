@@ -44,4 +44,15 @@ describe('SecretReveal', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Show Transaction password'}));
     expect(screen.getByText('Mango-Bridge-Tiger-17')).toBeTruthy();
   });
+
+  it('shows a user ID as it is, with nothing to tap (Kshitij, 25 Dec)', () => {
+    render(<SecretReveal secret={{label: 'Net banking user ID', value: 'practice-user-01', kind: 'text'}} />);
+    expect(screen.getByText('practice-user-01')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says what each password is for', () => {
+    render(<SecretReveal secret={{label: 'Transaction password', value: 'Mango-Bridge-Tiger-17', kind: 'password'}} isCompact hasWarning={false} />);
+    expect(screen.getByText('Password · To send money or add a payee')).toBeTruthy();
+  });
 });

@@ -9,8 +9,24 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Card} from '@astryxdesign/core/Card';
 import {RiseIn} from './Motion';
 import {useToast} from './useMessage';
-import {EyeIcon, EyeSlashIcon, ShieldExclamationIcon, ClipboardIcon} from '@heroicons/react/24/outline';
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  ShieldExclamationIcon,
+  ClipboardIcon,
+  KeyIcon,
+  BanknotesIcon,
+  DevicePhoneMobileIcon,
+  CreditCardIcon,
+  QrCodeIcon,
+  ChartBarIcon,
+  UserCircleIcon,
+  HashtagIcon,
+} from '@heroicons/react/24/outline';
+import type {ComponentType, ReactNode, SVGProps} from 'react';
 import type {Item} from '../logic/types';
+import {credentialLook, type Use} from '../logic/credentials';
+import {KindChip, type Tone} from './KindChip';
 import {t} from '../i18n';
 
 export const REVEAL_SECONDS = 30;
@@ -21,12 +37,80 @@ export function spaced(pin: string): string {
 
 type Secret = Item['secrets'][number];
 
+const USE_ICON: Record<Use, ComponentType<SVGProps<SVGSVGElement>>> = {
+  login: KeyIcon,
+  send: BanknotesIcon,
+  app: DevicePhoneMobileIcon,
+  atm: CreditCardIcon,
+  upi: QrCodeIcon,
+  shares: ChartBarIcon,
+  id: UserCircleIcon,
+  own: KeyIcon,
+};
+
+/** Pink for PINs and blue for passwords, as on Home; purple for a user ID, which is not secret. */
+const KIND_TONE: Record<Secret['kind'], Tone> = {pin: 'pink', password: 'blue', text: 'purple'};
+
+/** "PIN · To open the bank app": the kind word first, then what it is for. */
+export function purposeLine(secret: Secret): string {
+  const look = credentialLook(secret);
+  return look.use ? `${t(look.kindWord)} · ${t(look.use)}` : t(look.kindWord);
+}
+
+/** The tile at the start of each row: its colour and icon tell the kinds apart. */
+function CredentialChip({secret}: {secret: Secret}) {
+  const look = credentialLook(secret);
+  const icon = look.icon === 'own' && secret.kind === 'pin' ? HashtagIcon : USE_ICON[look.icon];
+  return <KindChip icon={icon} tone={KIND_TONE[secret.kind]} />;
+}
+
+/** The label and its grey use line, beside the tile. */
+function CredentialHead({secret, children}: {secret: Secret; children?: ReactNode}) {
+  return (
+    <HStack gap={3} vAlign="start">
+      <StackItem size="static">
+        <CredentialChip secret={secret} />
+      </StackItem>
+      <StackItem size="fill">
+        <VStack gap={2} hAlign="start">
+          <VStack gap={0.5}>
+            <Text size="lg" weight="semibold">
+              {t(secret.label)}
+            </Text>
+            <Text color="secondary">{purposeLine(secret)}</Text>
+          </VStack>
+          {children}
+        </VStack>
+      </StackItem>
+    </HStack>
+  );
+}
+
+/**
+ * A user ID is not a secret, so it is shown as it is, with nothing to tap
+ * (Kshitij, 25 Dec). Only real passwords and PINs stay hidden.
+ */
+export function PlainCredential({secret}: {secret: Secret}) {
+  return (
+    <CredentialHead secret={secret}>
+      <Text type="code" size="xl" weight="bold" wordBreak="break-all">
+        {secret.value}
+      </Text>
+    </CredentialHead>
+  );
+}
+
 /**
  * A secret stays hidden until tapped, shows for 30 seconds, then hides.
  * PINs are shown in large spaced digits and are never copied (review F8);
  * only long website passwords get Copy, with a plain warning.
  */
-export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: Secret; isCompact?: boolean; hasWarning?: boolean}) {
+export function SecretReveal(props: {secret: Secret; isCompact?: boolean; hasWarning?: boolean}) {
+  if (props.secret.kind === 'text') return <PlainCredential secret={props.secret} />;
+  return <HiddenSecret {...props} />;
+}
+
+function HiddenSecret({secret, isCompact = false, hasWarning}: {secret: Secret; isCompact?: boolean; hasWarning?: boolean}) {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const showToast = useToast();
   const isShown = secondsLeft > 0;
@@ -45,56 +129,39 @@ export function SecretReveal({secret, isCompact = false, hasWarning}: {secret: S
   const isPin = secret.kind === 'pin';
   const canCopy = secret.kind === 'password' && secret.value.length >= 12;
 
-  const hidden = (
-    <HStack gap={3} vAlign="center">
-      <StackItem size="fill">
-        <VStack gap={0.5}>
-          <Text size="lg" weight="semibold">
-            {t(secret.label)}
-          </Text>
-          <Text type="code" color="secondary" aria-hidden>
-            • • • •
-          </Text>
-        </VStack>
-      </StackItem>
-      <StackItem size="static">
-        <Button label={t('Show')} aria-label={t('Show {label}', {label: t(secret.label)})} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />
-      </StackItem>
-    </HStack>
-  );
+  const show = <Button label={t('Show')} aria-label={t('Show {label}', {label: t(secret.label)})} variant="primary" size="lg" icon={<Icon icon={EyeIcon} />} onClick={() => setSecondsLeft(REVEAL_SECONDS)} />;
   return (
     <VStack gap={3}>
-      {isShown ? (
-        <VStack gap={2}>
-          <Text size="lg" weight="semibold" color="secondary">
-            {t(secret.label)}
-          </Text>
-          <RiseIn>
-            <Text type="code" size={isPin ? '3xl' : 'xl'} weight="bold" hasTabularNumbers wordBreak="break-all">
-              {isPin ? spaced(secret.value) : secret.value}
-            </Text>
-          </RiseIn>
-          <HStack gap={3} wrap="wrap" vAlign="center">
-            <CountdownRing secondsLeft={secondsLeft} total={REVEAL_SECONDS} label={t('Hides in {secondsLeft} seconds', {secondsLeft})} />
-            <Button label={t('Hide now')} size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
-            {canCopy && (
-              <Button
-                label={t('Copy password')}
-                size="lg"
-                icon={<Icon icon={ClipboardIcon} />}
-                onClick={() => {
-                  void navigator.clipboard?.writeText(secret.value);
-                  showToast({
-                    body: t('Copied. Paste it straight away: your phone may keep copied text.'),
-                  });
-                }}
-              />
-            )}
-          </HStack>
-        </VStack>
-      ) : (
-        hidden
-      )}
+      <CredentialHead secret={secret}>
+        {isShown ? (
+          <VStack gap={2}>
+            <RiseIn>
+              <Text type="code" size={isPin ? '3xl' : 'xl'} weight="bold" hasTabularNumbers wordBreak="break-all">
+                {isPin ? spaced(secret.value) : secret.value}
+              </Text>
+            </RiseIn>
+            <HStack gap={3} wrap="wrap" vAlign="center">
+              <CountdownRing secondsLeft={secondsLeft} total={REVEAL_SECONDS} label={t('Hides in {secondsLeft} seconds', {secondsLeft})} />
+              <Button label={t('Hide now')} size="lg" icon={<Icon icon={EyeSlashIcon} />} onClick={() => setSecondsLeft(0)} />
+              {canCopy && (
+                <Button
+                  label={t('Copy password')}
+                  size="lg"
+                  icon={<Icon icon={ClipboardIcon} />}
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(secret.value);
+                    showToast({
+                      body: t('Copied. Paste it straight away: your phone may keep copied text.'),
+                    });
+                  }}
+                />
+              )}
+            </HStack>
+          </VStack>
+        ) : (
+          show
+        )}
+      </CredentialHead>
       {!isCompact && (hasWarning ?? isPin) && <PinWarning one />}
     </VStack>
   );

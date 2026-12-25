@@ -135,8 +135,8 @@ export const FORMS: Record<AddableType, TypeForm> = {
     details: [bank, {key: 'holders', label: 'Account holders', kind: 'text'}, {key: 'nominee', label: 'Nominee', kind: 'text', isOptional: true}],
     secretTitle: 'Net banking and the bank app (all optional)',
     secrets: [
-      {key: 'Net banking password', label: 'Net banking password', kind: 'secret-password', isOptional: true},
       {key: 'Net banking user ID', label: 'Net banking user ID', kind: 'secret-text', isOptional: true},
+      {key: 'Net banking password', label: 'Net banking password', kind: 'secret-password', isOptional: true},
       {key: 'Transaction password', label: 'Transaction password', kind: 'secret-password', isOptional: true},
       {key: 'Mobile banking PIN (MPIN)', label: 'Bank app PIN or MPIN', kind: 'secret-pin', length: 6, isOptional: true},
     ],

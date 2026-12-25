@@ -9,6 +9,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {VStack} from '@astryxdesign/core/VStack';
 import {ArrowLeftIcon, LockClosedIcon, MoonIcon, SunIcon} from '@heroicons/react/24/outline';
 import {useLook} from '../app/look';
+import {LookSwitch} from './LookSwitch';
 import {useNav} from '../app/nav';
 import {useLock} from '../app/lock';
 import {RowsSkeleton, useFirstOpen} from './Loading';
@@ -61,14 +62,7 @@ export function Screen({
             )}
             <StackItem size="fill">{null}</StackItem>
             {isHome ? (
-              <Button
-                label={look.isDark ? t('Light') : t('Dark')}
-                aria-label={look.isDark ? t('Switch to light look') : t('Switch to dark look')}
-                size="lg"
-                variant="secondary"
-                icon={<Icon icon={look.isDark ? SunIcon : MoonIcon} />}
-                onClick={() => look.setMode(look.isDark ? 'light' : 'dark')}
-              />
+              <LookSwitch />
             ) : (
               <Button
                 label={look.isDark ? t('Switch to light look') : t('Switch to dark look')}
