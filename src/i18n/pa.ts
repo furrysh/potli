@@ -792,6 +792,8 @@ export const pa: Catalogue = {
   "Working on it": "ਕੰਮ ਚੱਲ ਰਿਹਾ ਹੈ",
   "Year": "ਸਾਲ",
   "You are the family's…": "ਤੁਸੀਂ ਪਰਿਵਾਰ ਦੇ…",
+  "For the first person in your family to use Potli": "ਤੁਹਾਡੇ ਪਰਿਵਾਰ ਵਿੱਚ Potli ਵਰਤਣ ਵਾਲੇ ਪਹਿਲੇ ਵਿਅਕਤੀ ਲਈ",
+  "Someone in your family already uses Potli": "ਤੁਹਾਡੇ ਪਰਿਵਾਰ ਵਿੱਚ ਕੋਈ ਪਹਿਲਾਂ ਤੋਂ Potli ਵਰਤਦਾ ਹੈ",
   "Before you start": "ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ",
   "What you add is locked on this phone before it goes anywhere.": "ਤੁਸੀਂ ਜੋ ਵੀ ਜੋੜਦੇ ਹੋ, ਉਹ ਕਿਤੇ ਵੀ ਜਾਣ ਤੋਂ ਪਹਿਲਾਂ ਇਸੇ ਫ਼ੋਨ 'ਤੇ ਲੌਕ ਹੋ ਜਾਂਦਾ ਹੈ।",
   "A locked copy goes to your family’s own Google Drive.": "ਲੌਕ ਕੀਤੀ ਇੱਕ ਕਾਪੀ ਤੁਹਾਡੇ ਪਰਿਵਾਰ ਦੀ ਆਪਣੀ Google Drive ਵਿੱਚ ਜਾਂਦੀ ਹੈ।",

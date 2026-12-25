@@ -28,7 +28,10 @@ import {Card} from '@astryxdesign/core/Card';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Grid} from '@astryxdesign/core/Grid';
-import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon} from '@heroicons/react/24/outline';
+import {ClickableCard} from '@astryxdesign/core/ClickableCard';
+import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {UserGroupIcon, PlusCircleIcon, QrCodeIcon, PencilSquareIcon, ArrowRightIcon, FingerPrintIcon, ArrowLeftIcon, KeyIcon, CloudArrowUpIcon, ArrowPathIcon, ChevronRightIcon} from '@heroicons/react/24/outline';
 import {SetupFrame} from '../components/SetupFrame';
 import {KindChip} from '../components/KindChip';
 import {PasswordInput} from '../components/PasswordInput';
@@ -336,10 +339,33 @@ export function Setup() {
               </Card>
             )}
             <VStack gap={3} width="100%">
-              {/* Start and Join weigh the same: most older members join a family someone
-                  else started (Kshitij, 25 Dec), so neither is the one primary button. */}
-              <Button label={t('Start a new family Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={PlusCircleIcon} />} isDisabled={!agreed} onClick={() => setStep('you')} />
-              <Button label={t('Join my family\'s Potli')} variant="secondary" size="lg" width="100%" icon={<Icon icon={UserGroupIcon} />} isDisabled={!agreed} onClick={() => setStep('join')} />
+              {/* Start and Join weigh the same, each with its own colour and picture: most older
+                  members join a family someone else started (Kshitij, 25 Dec). Built like Home's
+                  two big doors (UI-RULES 4), so neither is the screen's one primary button. */}
+              <ClickableCard label={t('Start a new family Potli')} variant="pink" padding={5} width="100%" isDisabled={!agreed} onClick={() => setStep('you')}>
+                <HStack gap={4} vAlign="center">
+                  <NavIcon icon={<Icon icon={PlusCircleIcon} size="lg" />} />
+                  <StackItem size="fill">
+                    <VStack gap={1}>
+                      <Heading level={2}>{t('Start a new family Potli')}</Heading>
+                      <Text>{t('For the first person in your family to use Potli')}</Text>
+                    </VStack>
+                  </StackItem>
+                  <Icon icon={ChevronRightIcon} color="secondary" />
+                </HStack>
+              </ClickableCard>
+              <ClickableCard label={t('Join my family\'s Potli')} variant="yellow" padding={5} width="100%" isDisabled={!agreed} onClick={() => setStep('join')}>
+                <HStack gap={4} vAlign="center">
+                  <NavIcon icon={<Icon icon={UserGroupIcon} size="lg" />} />
+                  <StackItem size="fill">
+                    <VStack gap={1}>
+                      <Heading level={2}>{t('Join my family\'s Potli')}</Heading>
+                      <Text>{t('Someone in your family already uses Potli')}</Text>
+                    </VStack>
+                  </StackItem>
+                  <Icon icon={ChevronRightIcon} color="secondary" />
+                </HStack>
+              </ClickableCard>
               {/* For someone who takes over with the family's recovery sheet (architecture plan). */}
               <Button label={t('Recover a family')} variant="ghost" size="lg" width="100%" icon={<Icon icon={KeyIcon} />} isDisabled={!agreed} onClick={() => setStep('recover')} />
               {/* Adding another family to this phone: a way back to the family already here. */}

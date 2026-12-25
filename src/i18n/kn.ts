@@ -792,6 +792,8 @@ export const kn: Catalogue = {
   "Working on it": "ಕೆಲಸ ನಡೆಯುತ್ತಿದೆ",
   "Year": "ವರ್ಷ",
   "You are the family's…": "ನೀವು ಕುಟುಂಬದ…",
+  "For the first person in your family to use Potli": "ನಿಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ Potli ಮೊದಲು ಬಳಸುವವರಿಗಾಗಿ",
+  "Someone in your family already uses Potli": "ನಿಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ ಯಾರೋ ಈಗಾಗಲೇ Potli ಬಳಸುತ್ತಿದ್ದಾರೆ",
   "Before you start": "ಪ್ರಾರಂಭಿಸುವ ಮೊದಲು",
   "What you add is locked on this phone before it goes anywhere.": "ನೀವು ಸೇರಿಸುವುದು ಎಲ್ಲಿಗಾದರೂ ಹೋಗುವ ಮೊದಲು ಈ ಫೋನ್‌ನಲ್ಲೇ ಲಾಕ್ ಆಗುತ್ತದೆ.",
   "A locked copy goes to your family’s own Google Drive.": "ಲಾಕ್ ಮಾಡಿದ ಒಂದು ಪ್ರತಿ ನಿಮ್ಮ ಕುಟುಂಬದ ಸ್ವಂತ Google Drive‌ಗೆ ಹೋಗುತ್ತದೆ.",

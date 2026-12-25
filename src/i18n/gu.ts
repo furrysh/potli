@@ -792,6 +792,8 @@ export const gu: Catalogue = {
   "Working on it": "કામ ચાલુ છે",
   "Year": "વર્ષ",
   "You are the family's…": "તમે પરિવારના…",
+  "For the first person in your family to use Potli": "તમારા પરિવારમાં Potli વાપરનાર પહેલી વ્યક્તિ માટે",
+  "Someone in your family already uses Potli": "તમારા પરિવારમાં કોઈ પહેલેથી Potli વાપરે છે",
   "Before you start": "શરૂ કરતાં પહેલાં",
   "What you add is locked on this phone before it goes anywhere.": "તમે જે ઉમેરો છો તે ક્યાંય જાય તે પહેલાં આ જ ફોન પર લૉક થઈ જાય છે.",
   "A locked copy goes to your family’s own Google Drive.": "લૉક કરેલી એક નકલ તમારા પરિવારની પોતાની Google Drive માં જાય છે.",

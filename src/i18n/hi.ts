@@ -792,6 +792,8 @@ export const hi: Catalogue = {
   "Working on it": "काम चल रहा है",
   "Year": "साल",
   "You are the family's…": "आप परिवार के…",
+  "For the first person in your family to use Potli": "आपके परिवार में Potli इस्तेमाल करने वाले पहले व्यक्ति के लिए",
+  "Someone in your family already uses Potli": "आपके परिवार में कोई पहले से Potli इस्तेमाल करता है",
   "Before you start": "शुरू करने से पहले",
   "What you add is locked on this phone before it goes anywhere.": "आप जो भी जोड़ते हैं, वह कहीं भी जाने से पहले इसी फ़ोन पर लॉक हो जाता है।",
   "A locked copy goes to your family’s own Google Drive.": "एक लॉक की हुई कॉपी आपके परिवार की अपनी Google Drive में जाती है।",

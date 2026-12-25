@@ -792,6 +792,8 @@ export const ta: Catalogue = {
   "Working on it": "செய்துகொண்டிருக்கிறது",
   "Year": "ஆண்டு",
   "You are the family's…": "நீங்கள் குடும்பத்தின்…",
+  "For the first person in your family to use Potli": "உங்கள் குடும்பத்தில் முதலில் Potli பயன்படுத்துபவருக்கு",
+  "Someone in your family already uses Potli": "உங்கள் குடும்பத்தில் யாரோ ஏற்கனவே Potli பயன்படுத்துகிறார்",
   "Before you start": "தொடங்கும் முன்",
   "What you add is locked on this phone before it goes anywhere.": "நீங்கள் சேர்ப்பது எங்கும் செல்லும் முன் இந்த ஃபோனிலேயே பூட்டப்படும்.",
   "A locked copy goes to your family’s own Google Drive.": "பூட்டப்பட்ட ஒரு நகல் உங்கள் குடும்பத்தின் சொந்த Google Drive-க்குச் செல்லும்.",

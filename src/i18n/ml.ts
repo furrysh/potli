@@ -792,6 +792,8 @@ export const ml: Catalogue = {
   "Working on it": "ചെയ്തുകൊണ്ടിരിക്കുന്നു",
   "Year": "വർഷം",
   "You are the family's…": "നിങ്ങൾ കുടുംബത്തിന്റെ…",
+  "For the first person in your family to use Potli": "നിങ്ങളുടെ കുടുംബത്തിൽ ആദ്യമായി Potli ഉപയോഗിക്കുന്നയാൾക്ക്",
+  "Someone in your family already uses Potli": "നിങ്ങളുടെ കുടുംബത്തിൽ ആരോ ഇതിനകം Potli ഉപയോഗിക്കുന്നു",
   "Before you start": "തുടങ്ങുന്നതിന് മുമ്പ്",
   "What you add is locked on this phone before it goes anywhere.": "നിങ്ങൾ ചേർക്കുന്നത് എവിടേക്കും പോകുന്നതിന് മുമ്പ് ഈ ഫോണിൽ തന്നെ ലോക്ക് ചെയ്യപ്പെടും.",
   "A locked copy goes to your family’s own Google Drive.": "ലോക്ക് ചെയ്ത ഒരു പകർപ്പ് നിങ്ങളുടെ കുടുംബത്തിന്റെ സ്വന്തം Google Drive-ലേക്ക് പോകും.",

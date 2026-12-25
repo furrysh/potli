@@ -792,6 +792,8 @@ export const te: Catalogue = {
   "Working on it": "పని జరుగుతోంది",
   "Year": "సంవత్సరం",
   "You are the family's…": "మీరు కుటుంబానికి…",
+  "For the first person in your family to use Potli": "మీ కుటుంబంలో Potli మొదట వాడే వ్యక్తి కోసం",
+  "Someone in your family already uses Potli": "మీ కుటుంబంలో ఎవరో ఇప్పటికే Potli వాడుతున్నారు",
   "Before you start": "మొదలుపెట్టే ముందు",
   "What you add is locked on this phone before it goes anywhere.": "మీరు చేర్చేది ఎక్కడికైనా వెళ్లే ముందు ఈ ఫోన్‌లోనే లాక్ అవుతుంది.",
   "A locked copy goes to your family’s own Google Drive.": "లాక్ చేసిన ఒక కాపీ మీ కుటుంబం సొంత Google Drive‌కు వెళ్తుంది.",
