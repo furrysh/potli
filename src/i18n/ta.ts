@@ -793,6 +793,8 @@ export const ta: Catalogue = {
   "Working on it": "செய்துகொண்டிருக்கிறது",
   "Year": "ஆண்டு",
   "You are the family's…": "நீங்கள் குடும்பத்தின்…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "உதாரணமாக தாத்தா, அம்மா அல்லது மூத்த மகன். Potli இதை உங்கள் பெயருக்கு அருகில் காட்டும்.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "உதாரணமாக பாட்டி, மகள் அல்லது மருமகன். Potli இதை அவர் பெயருக்கு அருகில் காட்டும்.",
   "You can bring it back from the Bin for 30 days.": "30 நாட்களுக்குள் குப்பைத் தொட்டியிலிருந்து திரும்பக் கொண்டுவரலாம்.",
   "You can try again in 1 minute.": "1 நிமிடத்தில் மீண்டும் முயலலாம்.",
   "You can try again in {n} minutes.": "{n} நிமிடங்களில் மீண்டும் முயலலாம்.",

@@ -240,7 +240,7 @@ export function Family() {
             <Heading level={2}>{t('Add someone without a phone')}</Heading>
             <Text color="secondary">{t('For example a grandparent. You will look after their entries, and the whole family can see them.')}</Text>
             <TextInput label={t('Their name')} value={name} onChange={setName} size="lg" hasAutoFocus />
-            <TextInput label={t('They are the family\'s…')} value={relation} onChange={setRelation} size="lg" isOptional />
+            <TextInput label={t('They are the family\'s…')} description={t('For example grandmother, daughter or son-in-law. Potli shows it beside their name.')} value={relation} onChange={setRelation} size="lg" isOptional />
             <Button label={t('Add them')} variant="primary" size="lg" width="100%" isDisabled={!name.trim()} onClick={addManaged} />
             <Button label={t('Cancel')} variant="ghost" size="lg" width="100%" onClick={() => setAdding(false)} />
           </VStack>

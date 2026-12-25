@@ -793,6 +793,8 @@ export const ml: Catalogue = {
   "Working on it": "ചെയ്തുകൊണ്ടിരിക്കുന്നു",
   "Year": "വർഷം",
   "You are the family's…": "നിങ്ങൾ കുടുംബത്തിന്റെ…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "ഉദാഹരണത്തിന് മുത്തച്ഛൻ, അമ്മ അല്ലെങ്കിൽ മൂത്ത മകൻ. Potli ഇത് നിങ്ങളുടെ പേരിനരികിൽ കാണിക്കും.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "ഉദാഹരണത്തിന് മുത്തശ്ശി, മകൾ അല്ലെങ്കിൽ മരുമകൻ. Potli ഇത് അവരുടെ പേരിനരികിൽ കാണിക്കും.",
   "You can bring it back from the Bin for 30 days.": "30 ദിവസത്തിനുള്ളിൽ ചവറ്റുകൊട്ടയിൽ നിന്ന് തിരികെ കൊണ്ടുവരാം.",
   "You can try again in 1 minute.": "1 മിനിറ്റിനു ശേഷം നിങ്ങൾക്ക് വീണ്ടും ശ്രമിക്കാം.",
   "You can try again in {n} minutes.": "{n} മിനിറ്റിനു ശേഷം നിങ്ങൾക്ക് വീണ്ടും ശ്രമിക്കാം.",

@@ -1,7 +1,7 @@
 /**
  * Potli's own policy pages, kept apart from the shared Furrysh and Tails United policies
  * (Kshitij, 20 Dec 2026). They live with Potli's product page at furrysh.com/potli/
- * (repository furrysh/potli-page), the home page Google's consent screen names, while the
+ * (repository furrysh/potli-webpage), the home page Google's consent screen names, while the
  * app itself is on potli-furrysh.firebaseapp.com (Kshitij, 23 Dec 2026).
  */
 export const POLICY = {

@@ -793,6 +793,8 @@ export const hi: Catalogue = {
   "Working on it": "काम चल रहा है",
   "Year": "साल",
   "You are the family's…": "आप परिवार के…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "जैसे दादाजी, माँ या बड़ा बेटा। Potli इसे आपके नाम के साथ दिखाता है।",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "जैसे दादी, बेटी या दामाद। Potli इसे उनके नाम के साथ दिखाता है।",
   "You can bring it back from the Bin for 30 days.": "आप इसे 30 दिनों तक कूड़ेदान से वापस ला सकते हैं।",
   "You can try again in 1 minute.": "आप 1 मिनट बाद फिर से कोशिश कर सकते हैं।",
   "You can try again in {n} minutes.": "आप {n} मिनट बाद फिर से कोशिश कर सकते हैं।",

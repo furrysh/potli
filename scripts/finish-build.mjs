@@ -8,7 +8,7 @@ import {readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs';
 import {join, relative, sep} from 'node:path';
 
 const dist = process.argv[2] ?? 'dist';
-const NOT_OFFLINE = new Set(['sw.js', 'release-hashes.txt', 'google.html', 'CNAME', 'third-party-notices.txt']);
+const NOT_OFFLINE = new Set(['sw.js', 'release-hashes.txt', 'google.html', 'CNAME', 'third-party-notices.txt', 'google984c44dd2b3087d7.html']);
 
 function walk(dir) {
   return readdirSync(dir).flatMap(name => {

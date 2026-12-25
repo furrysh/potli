@@ -793,6 +793,8 @@ export const gu: Catalogue = {
   "Working on it": "કામ ચાલુ છે",
   "Year": "વર્ષ",
   "You are the family's…": "તમે પરિવારના…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "જેમ કે દાદા, મમ્મી કે મોટો દીકરો. Potli આ તમારા નામની બાજુમાં બતાવે છે.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "જેમ કે દાદી, દીકરી કે જમાઈ. Potli આ તેમના નામની બાજુમાં બતાવે છે.",
   "You can bring it back from the Bin for 30 days.": "તમે 30 દિવસ સુધી કચરાપેટીમાંથી તેને પાછું લાવી શકો છો.",
   "You can try again in 1 minute.": "તમે 1 મિનિટ પછી ફરી પ્રયત્ન કરી શકો છો.",
   "You can try again in {n} minutes.": "તમે {n} મિનિટ પછી ફરી પ્રયત્ન કરી શકો છો.",

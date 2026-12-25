@@ -500,7 +500,7 @@ export function Setup() {
       >
         <TextInput label={t('Your name')} description={t('As the family calls you, for example Mom or Rohan.')} value={name} onChange={setName} size="lg" hasAutoFocus />
         {phoneInput}
-        <TextInput label={t('You are the family\'s…')} value={relation} onChange={setRelation} size="lg" isOptional />
+        <TextInput label={t('You are the family\'s…')} description={t('For example grandfather, mother or eldest son. Potli shows it beside your name.')} value={relation} onChange={setRelation} size="lg" isOptional />
         <Card padding={4}>
           <VStack gap={4}>
             <Heading level={2}>{t('Your family')}</Heading>

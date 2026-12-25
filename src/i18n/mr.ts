@@ -793,6 +793,8 @@ export const mr: Catalogue = {
   "Working on it": "काम सुरू आहे",
   "Year": "वर्ष",
   "You are the family's…": "तुम्ही कुटुंबाचे…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "उदा. आजोबा, आई किंवा मोठा मुलगा. Potli हे तुमच्या नावाशेजारी दाखवते.",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "उदा. आजी, मुलगी किंवा जावई. Potli हे त्यांच्या नावाशेजारी दाखवते.",
   "You can bring it back from the Bin for 30 days.": "तुम्ही हे 30 दिवसांपर्यंत कचरापेटीतून परत आणू शकता.",
   "You can try again in 1 minute.": "तुम्ही 1 मिनिटानंतर पुन्हा प्रयत्न करू शकता.",
   "You can try again in {n} minutes.": "तुम्ही {n} मिनिटांनंतर पुन्हा प्रयत्न करू शकता.",

@@ -793,6 +793,8 @@ export const or: Catalogue = {
   "Working on it": "କାମ ଚାଲିଛି",
   "Year": "ବର୍ଷ",
   "You are the family's…": "ଆପଣ ପରିବାରର…",
+  "For example grandfather, mother or eldest son. Potli shows it beside your name.": "ଯେପରି ଜେଜେବାପା, ମା କିମ୍ବା ବଡ଼ ପୁଅ। Potli ଏହାକୁ ଆପଣଙ୍କ ନାଁ ପାଖରେ ଦେଖାଏ।",
+  "For example grandmother, daughter or son-in-law. Potli shows it beside their name.": "ଯେପରି ଜେଜେମା, ଝିଅ କିମ୍ବା ଜ୍ୱାଇଁ। Potli ଏହାକୁ ତାଙ୍କ ନାଁ ପାଖରେ ଦେଖାଏ।",
   "You can bring it back from the Bin for 30 days.": "30 ଦିନ ପର୍ଯ୍ୟନ୍ତ ଆପଣ ଏହାକୁ ଡଷ୍ଟବିନ୍‌ରୁ ଫେରାଇ ଆଣିପାରିବେ।",
   "You can try again in 1 minute.": "ଆପଣ 1 ମିନିଟ ପରେ ପୁଣି ଚେଷ୍ଟା କରିପାରିବେ।",
   "You can try again in {n} minutes.": "ଆପଣ {n} ମିନିଟ ପରେ ପୁଣି ଚେଷ୍ଟା କରିପାରିବେ।",
