@@ -28,6 +28,17 @@ async function newFamily() {
 }
 
 describe('Vault', () => {
+  it('knows who added or last changed each entry, from its signature', async () => {
+    const s = await newFamily();
+    await s.saveItem(card(s.memberId));
+    let r = await s.load();
+    expect(r.changes.c1).toMatchObject({by: s.memberId, isFirst: true});
+    expect(Number.isNaN(Date.parse(r.changes.c1.at))).toBe(false);
+    await s.saveItem(card(s.memberId, {title: 'Renamed card'}));
+    r = await s.load();
+    expect(r.changes.c1).toMatchObject({by: s.memberId, isFirst: false});
+  });
+
   it('starts new, then locked after the family is made', async () => {
     expect(await vault.state()).toBe('new');
     const s = await newFamily();

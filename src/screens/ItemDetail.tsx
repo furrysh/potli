@@ -21,8 +21,9 @@ import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {Documents} from '../components/Documents';
 import type {ItemType} from '../logic/types';
+import type {EntryChange} from '../vault/vault';
 import {hasTwin, isSame} from '../logic/duplicates';
-import {t} from '../i18n';
+import {dateLocale, t} from '../i18n';
 import {shownChoice} from './add/forms';
 import {FamilyNote} from './FamilyNote';
 
@@ -31,7 +32,7 @@ const DOC_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan
 
 export function ItemDetail({id}: {id: string}) {
   const nav = useNav();
-  const {items, moveToBin, restore, me: ME} = useStore();
+  const {items, changes, moveToBin, restore, me: ME} = useStore();
   const showToast = useToast();
   const [isConfirming, setConfirming] = useState(false);
   const item = items.find(i => i.id === id);
@@ -44,6 +45,7 @@ export function ItemDetail({id}: {id: string}) {
   // Anyone may delete a copy saved twice; the other one stays (Kshitij, 10 Dec).
   const mayDelete = canDelete(item, ME) || hasTwin(item, items);
   const noNominee = item.facts.some(([k, v]) => k === 'Nominee' && v === 'Not added');
+  const history = changeLine(changes[item.id], ME);
 
   return (
     <Screen
@@ -107,6 +109,8 @@ export function ItemDetail({id}: {id: string}) {
         </Card>
       )}
 
+      {history && <Text color="secondary" justify="center">{history}</Text>}
+
       <VStack gap={3}>
         {canChange(item, ME) && (
           <Button
@@ -144,4 +148,19 @@ export function ItemDetail({id}: {id: string}) {
       />
     </Screen>
   );
+}
+
+/**
+ * Entry history (Potli plan; Kshitij, 25 Dec: no manager area): one grey line on
+ * every entry saying who last changed it and when, taken from the signature on the
+ * entry itself, so it shows the phone that really saved it.
+ */
+function changeLine(change: EntryChange | undefined, me: string): string | null {
+  if (!change) return null;
+  const d = new Date(change.at);
+  if (Number.isNaN(d.getTime())) return null;
+  const date = d.toLocaleDateString(dateLocale(), {day: 'numeric', month: 'long', year: 'numeric'});
+  if (change.by === me) return change.isFirst ? t('Added by you on {date}.', {date}) : t('Last changed by you on {date}.', {date});
+  const name = memberName(change.by);
+  return change.isFirst ? t('Added by {name} on {date}.', {name, date}) : t('Last changed by {name} on {date}.', {name, date});
 }
