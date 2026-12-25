@@ -32,4 +32,11 @@ describe('calendar', () => {
     expect(ics).not.toContain('Entry a');
     expect(ics.split('\r\n').filter(l => l === 'BEGIN:VEVENT')).toHaveLength(2);
   });
+
+  it('escapes backslashes, semicolons, commas and line breaks in event text', () => {
+    const tricky = {title: () => 'a;b,c\\d', description: 'one\ntwo'};
+    const ics = buildIcs(datesToAdd(items, [], today), tricky, new Date(Date.UTC(2026, 11, 15, 10, 0, 0)));
+    expect(ics).toContain('SUMMARY:a\\;b\\,c\\\\d');
+    expect(ics).toContain('DESCRIPTION:one\\ntwo');
+  });
 });
