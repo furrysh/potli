@@ -9,6 +9,7 @@ import {PrinterIcon} from '@heroicons/react/24/outline';
 import {Screen} from '../components/Screen';
 import {TYPE_LABEL} from '../components/itemMeta';
 import {REGISTER_TYPES} from '../logic/dueText';
+import {NOTE_TITLE, noteOf} from '../logic/note';
 import {useStore} from '../app/store';
 import {memberName} from '../app/family';
 import {shownChoice} from './add/forms';
@@ -28,6 +29,11 @@ export function PrintList({memberId}: {memberId: string}) {
   const mine = items
     .filter(i => !i.inBin && i.ownerId === memberId && REGISTER_TYPES.includes(i.type))
     .sort((a, b) => REGISTER_TYPES.indexOf(a.type) - REGISTER_TYPES.indexOf(b.type));
+  // Their "If something happens to me" note comes first on the paper.
+  const note = noteOf(items, memberId);
+  const all = note?.facts.length ? [note, ...mine] : mine;
+  const heading = (i: (typeof all)[number]) => (i.type === 'note' ? t(NOTE_TITLE) : i.title);
+  const kind = (i: (typeof all)[number]) => (i.type === 'note' ? undefined : t(TYPE_LABEL[i.type]));
 
   // While printing, the paper gets only the list, on A4 sheets (app/paper.ts).
   const paper = usePaper();
@@ -41,8 +47,8 @@ export function PrintList({memberId}: {memberId: string}) {
       <PaperPages
         head={(page, pages) => <PaperHead title={title} lines={[note, madeOn]} page={page} pages={pages} />}
         blocks={
-          mine.length
-            ? mine.map(i => ({key: i.id, node: <PaperEntry title={i.title} kind={t(TYPE_LABEL[i.type])} facts={i.facts.map(([k, v]): [string, string] => [t(k), shownChoice(v)])} />}))
+          all.length
+            ? all.map(i => ({key: i.id, node: <PaperEntry title={heading(i)} kind={kind(i)} facts={i.facts.map(([k, v]): [string, string] => [t(k), shownChoice(v)])} />}))
             : [{key: 'none', node: <Text size="lg">{t('Nothing saved for {name} yet.', {name})}</Text>}]
         }
       />
@@ -56,13 +62,13 @@ export function PrintList({memberId}: {memberId: string}) {
           setPrintedOn(new Date());
           paper.print();
         }} />
-      {mine.length === 0 && <Text size="lg">{t('Nothing saved for {name} yet.', {name})}</Text>}
-      {mine.map(i => (
+      {all.length === 0 && <Text size="lg">{t('Nothing saved for {name} yet.', {name})}</Text>}
+      {all.map(i => (
         <Card key={i.id} padding={4}>
           <VStack gap={3}>
             <VStack gap={1}>
-              <Heading level={2}>{i.title}</Heading>
-              <Text size="lg" color="secondary">{t(TYPE_LABEL[i.type])}</Text>
+              <Heading level={2}>{heading(i)}</Heading>
+              {kind(i) && <Text size="lg" color="secondary">{kind(i)}</Text>}
             </VStack>
             {i.facts.length > 0 && (
               <MetadataList label={{position: 'top'}}>

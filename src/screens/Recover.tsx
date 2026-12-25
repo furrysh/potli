@@ -16,6 +16,7 @@ import {SetupFrame} from '../components/SetupFrame';
 import {QrScanner} from '../components/QrScanner';
 import {TYPE_LABEL} from '../components/itemMeta';
 import {REGISTER_TYPES} from '../logic/dueText';
+import {NOTE_TITLE} from '../logic/note';
 import {shownChoice} from './add/forms';
 import {usePaper} from '../app/paper';
 import {PaperEntry, PaperHead, PaperPages, type PaperBlock} from '../components/PaperPages';
@@ -38,7 +39,8 @@ function shortDate(iso: string): string {
 }
 
 function order(a: HeirItem, b: HeirItem): number {
-  const rank = (i: HeirItem) => (REGISTER_TYPES.includes(i.type) ? REGISTER_TYPES.indexOf(i.type) : REGISTER_TYPES.length);
+  // Each person's "If something happens to me" note comes first: it says what to do.
+  const rank = (i: HeirItem) => (i.type === 'note' ? -1 : REGISTER_TYPES.includes(i.type) ? REGISTER_TYPES.indexOf(i.type) : REGISTER_TYPES.length);
   return rank(a) - rank(b);
 }
 
@@ -227,8 +229,8 @@ function Recovered({copy, papers, onClose}: {copy: HeirCopy; papers: Map<string,
         items.map((i, n) => {
           const entry = (
             <PaperEntry
-              title={i.title}
-              kind={TYPE_LABEL[i.type] ? t(TYPE_LABEL[i.type]) : undefined}
+              title={i.type === 'note' ? t(NOTE_TITLE) : i.title}
+              kind={i.type !== 'note' && TYPE_LABEL[i.type] ? t(TYPE_LABEL[i.type]) : undefined}
               facts={i.facts.map(([k, v]): [string, string] => [t(k), shownChoice(v)])}
             >
               {i.docs?.length ? <Text size="lg">{t('Scanned papers: {names}', {names: i.docs.map(d => d.name).join(', ')})}</Text> : null}
@@ -280,8 +282,8 @@ function Recovered({copy, papers, onClose}: {copy: HeirCopy; papers: Map<string,
               <Card key={i.id} padding={4}>
                 <VStack gap={3}>
                   <VStack gap={1}>
-                    <Heading level={3}>{i.title}</Heading>
-                    {TYPE_LABEL[i.type] && <Text size="lg" color="secondary">{t(TYPE_LABEL[i.type])}</Text>}
+                    <Heading level={3}>{i.type === 'note' ? t(NOTE_TITLE) : i.title}</Heading>
+                    {i.type !== 'note' && TYPE_LABEL[i.type] && <Text size="lg" color="secondary">{t(TYPE_LABEL[i.type])}</Text>}
                   </VStack>
                   {i.facts.length > 0 && (
                     <MetadataList label={{position: 'top'}}>

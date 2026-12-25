@@ -7,7 +7,9 @@ export type ItemType =
   | 'insurance'
   | 'investment'
   | 'loan'
-  | 'document';
+  | 'document'
+  /** One person's "If something happens to me" note (logic/note.ts): plain words, no secrets. */
+  | 'note';
 
 /** What the add flow knows so far. Only identity fields matter for the duplicate check. */
 export interface DraftRecord {

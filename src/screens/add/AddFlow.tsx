@@ -21,9 +21,9 @@ import {Screen} from '../../components/Screen';
 import {useNav, type Category} from '../../app/nav';
 import {useStore} from '../../app/store';
 import {findDuplicate} from '../../logic/duplicates';
-import type {Item, ItemType} from '../../logic/types';
+import type {Item} from '../../logic/types';
 import {CATEGORY_TYPES, ItemBadge, itemName, TYPE_LABEL, TypeChip} from '../../components/itemMeta';
-import {FORMS, MONTHS, shownChoice, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type DateParts, type ExtraSecret, type Field} from './forms';
+import {FORMS, MONTHS, shownChoice, toDraft, buildSecrets, choiceOptions, matchChoice, factLabelOf, formatDate, parseDate, daysIn, type AddableType, type DateParts, type ExtraSecret, type Field} from './forms';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {language, t, t as tr} from '../../i18n';
@@ -31,7 +31,7 @@ import {phrase} from '../../i18n/phrase';
 
 type Step = 'type' | 'owner' | 'identity' | 'details' | 'secret' | 'done';
 const STEPS: Step[] = ['type', 'owner', 'identity', 'details', 'secret', 'done'];
-const TYPES = Object.keys(TYPE_LABEL) as ItemType[];
+const TYPES = Object.keys(FORMS) as AddableType[];
 
 function ChoiceInput({field, options, value, onChange}: {field: Field; options: string[]; value: string; onChange: (v: string) => void}) {
   const hasOther = options.includes('Other');
@@ -162,7 +162,7 @@ function newId(): string {
 
 interface AddDraft {
   step: Step;
-  type: ItemType;
+  type: AddableType;
   owner: string;
   typed: Record<string, string>;
   extras: ExtraSecret[];
@@ -180,7 +180,7 @@ export function AddFlow({category}: {category?: Category} = {}) {
   const choices = category ? TYPES.filter(t => CATEGORY_TYPES[category].includes(t)) : TYPES;
   const only = choices.length === 1 ? choices[0] : null;
   const [step, setStep] = useState<Step>(kept?.step ?? (only ? (members.some(m => m.caretakerId === ME) ? 'owner' : 'identity') : 'type'));
-  const [type, setType] = useState<ItemType>(kept?.type ?? only ?? 'card');
+  const [type, setType] = useState<AddableType>(kept?.type ?? only ?? 'card');
   const [owner, setOwner] = useState(kept?.owner ?? ME);
   const [typed, setD] = useState<Record<string, string>>(kept?.typed ?? {});
   const d = typed;

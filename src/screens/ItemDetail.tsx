@@ -24,6 +24,7 @@ import type {ItemType} from '../logic/types';
 import {hasTwin, isSame} from '../logic/duplicates';
 import {t} from '../i18n';
 import {shownChoice} from './add/forms';
+import {FamilyNote} from './FamilyNote';
 
 /** Papers belong with accounts, policies, deposits, loans and documents, not with PINs or passwords. */
 const DOC_TYPES: ItemType[] = ['bank', 'demat', 'investment', 'insurance', 'loan', 'document'];
@@ -35,6 +36,8 @@ export function ItemDetail({id}: {id: string}) {
   const [isConfirming, setConfirming] = useState(false);
   const item = items.find(i => i.id === id);
   if (!item) return <Screen title={t('Not found')}>{null}</Screen>;
+  // A note found by search opens as the person's note page.
+  if (item.type === 'note' && !item.inBin) return <FamilyNote memberId={item.ownerId} />;
   const name = itemName(item);
   // The same thing saved again: point to the other copy, so one can be deleted.
   const other = item.inBin ? undefined : items.find(i => i.id !== item.id && !i.inBin && isSame(item, i));

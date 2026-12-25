@@ -32,6 +32,9 @@ export function identityKey(d: DraftRecord): string | null {
       return join(t(d.issuer), n(d.accountNumber ?? d.policyNumber));
     case 'document':
       return join(t(d.docType), t(d.holder));
+    case 'note':
+      // One note per person, found by its owner (logic/note.ts); no duplicate check.
+      return null;
   }
 }
 

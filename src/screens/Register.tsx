@@ -1,7 +1,7 @@
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ChevronRightIcon, PrinterIcon} from '@heroicons/react/24/outline';
+import {ChevronRightIcon, EnvelopeIcon, PrinterIcon} from '@heroicons/react/24/outline';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
@@ -11,7 +11,9 @@ import {Avatar} from '@astryxdesign/core/Avatar';
 import {Button} from '@astryxdesign/core/Button';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Screen} from '../components/Screen';
-import {ItemBadge, itemName, TYPE_LABEL} from '../components/itemMeta';
+import {ItemBadge, itemName, KindChip, noteName, TYPE_LABEL} from '../components/itemMeta';
+import {noteOf} from '../logic/note';
+import {canChange} from '../logic/permissions';
 import {dueLabel, REGISTER_TYPES} from '../logic/dueText';
 import {duplicateGroups} from '../logic/duplicates';
 import {useNav} from '../app/nav';
@@ -22,7 +24,7 @@ import {t, t as tr} from '../i18n';
 import {phrase} from '../i18n/phrase';
 
 // Money and papers first, then PINs and passwords (shown by name only, never the secret).
-const COUNT_WORDS: Record<ItemType, [string, string]> = {
+const COUNT_WORDS: Partial<Record<ItemType, [string, string]>> = {
   card: [phrase('1 card'), phrase('{n} cards')],
   upi: [phrase('1 UPI app'), phrase('{n} UPI apps')],
   login: [phrase('1 website or app'), phrase('{n} websites and apps')],
@@ -51,7 +53,7 @@ function fact(i: Item, key: string) {
 /** The family register: what exists, the nominee, and where papers are kept. */
 export function Register() {
   const nav = useNav();
-  const {items, allMembers: members} = useStore();
+  const {items, allMembers: members, me} = useStore();
   const shown = items.filter(i => !i.inBin && REGISTER_TYPES.includes(i.type));
   const gaps = shown.filter(i => fact(i, 'Nominee') === 'Not added').length;
   // Saved more than once (before the check caught it, or from two phones at once).
@@ -75,7 +77,10 @@ export function Register() {
         const mine = shown
           .filter(i => i.ownerId === m.id)
           .sort((a, b) => REGISTER_TYPES.indexOf(a.type) - REGISTER_TYPES.indexOf(b.type));
-        if (!mine.length) return null;
+        // Each person's "If something happens to me" note opens from the top of their card.
+        const note = noteOf(items, m.id);
+        const mayWrite = !m.leftAt && canChange({ownerId: m.id, caretakerId: m.caretakerId}, me);
+        if (!mine.length && !note && !mayWrite) return null;
         return (
           <Card key={m.id} padding={3}>
             <VStack gap={2}>
@@ -91,6 +96,16 @@ export function Register() {
               </VStack>
             </HStack>
             <List density="spacious">
+              {(note || mayWrite) && (
+              <ListItem
+                itemKey={`note-${m.id}`}
+                startContent={<KindChip icon={EnvelopeIcon} tone="purple" />}
+                label={<Text size="lg" weight="semibold">{noteName(m.id)}</Text>}
+                description={note ? t('A note for the family') : <Badge variant="neutral" label={t('Not written yet')} />}
+                endContent={<Icon icon={ChevronRightIcon} color="secondary" />}
+                onClick={() => nav.go({name: 'note', memberId: m.id})}
+              />
+              )}
               {mine.map(i => {
                 // Documents save it as "Where it is kept"; the made-up examples as "Where the original is".
                 const where = fact(i, 'Where the original is') ?? fact(i, 'Where it is kept');

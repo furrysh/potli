@@ -9,6 +9,7 @@ import {useLostPhoneList} from './useLostPhoneList';
 import {stepsLeft} from '../logic/lostPhone';
 import {buildIcs, calendarKey, datesToAdd} from '../logic/calendar';
 import type {DueKind} from '../logic/comingUp';
+import {noteOf} from '../logic/note';
 import {t} from '../i18n';
 
 /** While a lost phone's list has steps left, one line on Home brings the family back to it. */
@@ -93,6 +94,46 @@ export function CalendarNudge() {
       endContent={<Button label={t('Add to calendar')} onClick={add} />}
       isDismissable
       onDismiss={remember}
+    />
+  );
+}
+
+const NOTE_NUDGE_KEY = 'noteNudgeHidden';
+
+/**
+ * Once someone has saved a few things, one line on Home asks for their
+ * "If something happens to me" note (logic/note.ts). It goes away when the note is
+ * written, or for good when they close it; the note still opens from Family Potli.
+ */
+export function NoteNudge() {
+  const {items, me} = useStore();
+  const nav = useNav();
+  const {vault} = useVault();
+  const [isHidden, setHidden] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void vault
+      ?.setting<boolean>(NOTE_NUDGE_KEY)
+      .then(h => alive && setHidden(!!h))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [vault]);
+  const mine = items.filter(i => !i.inBin && i.ownerId === me && i.type !== 'note').length;
+  if (isHidden !== false || mine < 3 || noteOf(items, me)) return null;
+  const hide = () => {
+    setHidden(true);
+    void vault?.saveSetting(NOTE_NUDGE_KEY, true).catch(() => undefined);
+  };
+  return (
+    <Banner
+      status="info"
+      title={t('Leave a short note for your family')}
+      description={t('Who to call first and where your papers are, in case something happens to you.')}
+      endContent={<Button label={t('Write it')} onClick={() => nav.go({name: 'note', memberId: me})} />}
+      isDismissable
+      onDismiss={hide}
     />
   );
 }
