@@ -4,7 +4,7 @@ import {hasTwin} from '../logic/duplicates';
 import {binWork, shown, withBin} from '../logic/bin';
 import type {DeviceEntry, FamilyProfile, Item, Member} from '../logic/types';
 import type {ActiveDevice} from '../logic/deviceLog';
-import type {RecoveryInfo, Session} from '../vault/vault';
+import type {EntryChange, RecoveryInfo, Session} from '../vault/vault';
 import {clearFamily, setFamily} from './family';
 import {homeOf, language, setFamilyLanguage, t} from '../i18n';
 
@@ -23,6 +23,8 @@ interface Store {
   /** The Family Recovery Sheet in use, if one was made (its public lock, never the code). */
   recovery: RecoveryInfo | null;
   items: Item[];
+  /** Who last changed each entry and when (entry history), by entry id. */
+  changes: Record<string, EntryChange>;
   devices: ActiveDevice[];
   deviceLog: DeviceEntry[];
   thisDeviceId: string;
@@ -48,6 +50,7 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({session, children}: {session: Session; children: ReactNode}) {
   const [items, setItems] = useState<Item[]>([]);
+  const [changes, setChanges] = useState<Record<string, EntryChange>>({});
   // Everyone ever in the family (names for old entries); `members` below is who is in it now.
   const [allMembers, setAllMembers] = useState<Member[]>([]);
   const members = useMemo(() => allMembers.filter(m => !m.leftAt), [allMembers]);
@@ -79,6 +82,8 @@ export function StoreProvider({session, children}: {session: Session; children: 
       }
     }
     setItems(shown(r.items.map(i => done.get(i.id) ?? i), now));
+    // Entries this phone just emptied from the Bin count as changed by this phone now.
+    setChanges({...r.changes, ...Object.fromEntries([...done.keys()].map(id => [id, {by: me, at: new Date(now).toISOString(), isFirst: false}]))});
     setLoaded(true);
     if (r.refused) note(r.refused === 1 ? t('1 entry was ignored because it was not signed by a family phone.') : t('{n} entries were ignored because they were not signed by a family phone.', {n: r.refused}));
   }, [session, me, note]);
@@ -96,13 +101,14 @@ export function StoreProvider({session, children}: {session: Session; children: 
       try {
         await session.saveItem(item);
         setItems(xs => (xs.some(x => x.id === item.id) ? xs.map(x => (x.id === item.id ? item : x)) : [...xs, item]));
+        setChanges(cs => ({...cs, [item.id]: {by: me, at: new Date().toISOString(), isFirst: !cs[item.id]}}));
         return true;
       } catch (e) {
         note(e instanceof Error && /owner or caretaker/.test(e.message) ? e.message : t('Potli could not save that. Please try again.'));
         return false;
       }
     },
-    [session, note],
+    [session, note, me],
   );
 
   // Latest list for actions started from a toast (its Undo button keeps an older render).
@@ -180,6 +186,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
       profile,
       recovery,
       items,
+      changes,
       devices: [...session.devices.values()],
       deviceLog: session.deviceLog,
       thisDeviceId: session.identity.deviceId,
@@ -195,7 +202,7 @@ export function StoreProvider({session, children}: {session: Session; children: 
       dismissNotice: n => setNotices(ns => ns.filter(x => x !== n)),
       reload,
     }),
-    [me, members, allMembers, profile, recovery, items, session, notices, saveItem, setBin, saveMembers, saveProfile, saveRecovery, reload],
+    [me, members, allMembers, profile, recovery, items, changes, session, notices, saveItem, setBin, saveMembers, saveProfile, saveRecovery, reload],
   );
   // Render nothing until the family list is known, so names are never wrong.
   return <Ctx.Provider value={value}>{isLoaded ? children : null}</Ctx.Provider>;

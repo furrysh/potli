@@ -330,6 +330,18 @@ export interface LoadResult {
   items: Item[];
   /** Entries refused because their signature, author or permission did not check out. */
   refused: number;
+  /** Who last saved each entry and when, by entry id (entry history: whoever signed it, whatever the entry says). */
+  changes: Record<string, EntryChange>;
+}
+
+/** The last change to an entry, read from its signed envelope. */
+export interface EntryChange {
+  /** Member id of the phone that signed it. */
+  by: string;
+  /** ISO time of the change. */
+  at: string;
+  /** True when this is the entry as first saved. */
+  isFirst: boolean;
 }
 
 /**
@@ -576,6 +588,7 @@ export class Session {
     let docShelves: string[] = [];
     let recovery: RecoveryInfo | null = null;
     const items: Item[] = [];
+    const changes: Record<string, EntryChange> = {};
     let refused = 0;
     for (const key of await this.kv.keys(K.rec)) {
       const env = await this.kv.get<Envelope>(key);
@@ -598,10 +611,13 @@ export class Session {
         const item = r.body as Item;
         // The stored copy must itself respect the owner rule (it was checked against the version before when it arrived).
         if (item.id !== env.id) refused++;
-        else items.push(item);
+        else {
+          items.push(item);
+          changes[item.id] = {by: r.authorMember, at: env.at, isFirst: env.version === 1};
+        }
       }
     }
-    return {members, profile, docShelves, recovery, items, refused};
+    return {members, profile, docShelves, recovery, items, refused, changes};
   }
 
   private async current(id: string): Promise<{env: Envelope; body: unknown; authorMember: string} | null> {
