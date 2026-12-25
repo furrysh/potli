@@ -15,6 +15,7 @@ import {linkCheckDue, linkHealthFor, nextLinkCheck, type LinkCheck, type LinkHea
 import {moveToOneFile} from '../sync/move';
 import {numberBackup, readBackupDay} from '../sync/backupNo';
 import {copyToMirror, MIRROR_NOTE_EVERY_MS, readMirror, type MirrorInfo, type MirrorKept} from '../sync/mirror';
+import {checkBackupText, checkDue, isStale, type BackupCheckMark} from '../sync/backupCheck';
 import type {Session, Vault} from '../vault/vault';
 import {readLeaving, leaveNote, leaveNoteValid, type LeaveNote} from '../sync/leaving';
 import {accountNote, accountsToRemove, readAccounts, verifiedAccounts} from '../sync/accounts';
@@ -33,6 +34,8 @@ const MIRROR_INFO_KEY = 'mirrorInfo';
 const MIRROR_KEY = 'mirrorKept';
 /** When this phone last tried to start the second backup by itself (once a day at most). */
 const AUTO_BACKUP_KEY = 'autoBackupTried';
+/** Only on the phone that keeps the second backup: its last monthly check (sync/backupCheck.ts). */
+const BACKUP_CHECK_KEY = 'backupCheck';
 /** Since when the family copy could not be reached (cleared once it can be again). */
 const LOST_SINCE_KEY = 'mainLostSince';
 /** How long the family copy stays out of reach before the family moves to the second backup (a Google outage passes sooner). */
@@ -336,6 +339,8 @@ interface SyncApi {
   switchToBackup(): Promise<boolean>;
   /** The family copy has been out of reach for days and a second backup exists: this phone needs one step to move to it. */
   backupMoved: boolean;
+  /** On the phone that keeps the second backup: when it last checked that the copy opens, and how that went. */
+  backupCheck: BackupCheckMark | null;
   /**
    * The Drive file for a new recovery sheet's link: this phone's own from before, or
    * a new one, open to anyone with its id. Null when Google refused (some work and
@@ -376,6 +381,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [session, vault]);
   const [backup, setBackup] = useState<MirrorInfo | null>(null);
   const [kept, setKept] = useState<MirrorKept | null>(null);
+  const [backupCheck, setBackupCheck] = useState<BackupCheckMark | null>(null);
   const keptRef = useRef(kept);
   useEffect(() => {
     keptRef.current = kept;
@@ -408,7 +414,9 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       const mi = (await vault.setting<MirrorInfo | null>(MIRROR_INFO_KEY)) ?? null;
       const mk = (await vault.setting<MirrorKept | null>(MIRROR_KEY)) ?? null;
       const ls = (await vault.setting<number | null>(LOST_SINCE_KEY)) ?? null;
+      const bc = (await vault.setting<BackupCheckMark | null>(BACKUP_CHECK_KEY)) ?? null;
       if (!alive) return;
+      setBackupCheck(bc);
       setLostSince(ls);
       if (ls) setMainLost(true);
       setBackup(mi);
@@ -600,13 +608,52 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   const autoBackup = useCallback(
     async (drive: Drive, f: DriveFiles) => {
       if (!f.main || f.folder || keptRef.current) return;
-      if ((await vault.setting<MirrorInfo | null>(MIRROR_INFO_KEY)) ?? null) return;
+      // A second backup nobody has updated for two weeks (its phone lost, or no longer used) is taken over.
+      const info = (await vault.setting<MirrorInfo | null>(MIRROR_INFO_KEY)) ?? null;
+      if (info && !isStale(info)) return;
       const tried = (await vault.setting<number>(AUTO_BACKUP_KEY)) ?? 0;
       if (Date.now() - tried < 24 * 60 * 60_000) return;
       await vault.saveSetting(AUTO_BACKUP_KEY, Date.now());
       await startBackup(drive, f);
     },
     [vault, startBackup],
+  );
+
+  /**
+   * The monthly backup check, on the phone that keeps the second backup
+   * (sync/backupCheck.ts): open the copy as a family phone would after losing the
+   * first one. If it does not open, copy again; if it still does not, start a new
+   * second backup. Each try is checked the same way.
+   */
+  const checkMirror = useCallback(
+    async (drive: Drive, f: DriveFiles) => {
+      const k = keptRef.current;
+      if (!f.main || !k || k.file === f.main) return;
+      const before = (await vault.setting<BackupCheckMark | null>(BACKUP_CHECK_KEY)) ?? null;
+      if (!checkDue(before)) return;
+      const opens = async (file: string) => checkBackupText(await drive.read(file).catch(() => null), env => session.canOpen(env)).ok;
+      let ok = await opens(k.file);
+      if (!ok) {
+        // Copy the family file across again, even if Drive says it has not changed.
+        const again = await copyToMirror(drive, f.main, {...k, version: ''}, Date.now(), true).catch(() => null);
+        if (again) {
+          await vault.saveSetting(MIRROR_KEY, again);
+          setKept(again);
+        }
+        ok = await opens(k.file);
+      }
+      if (!ok && (await startBackup(drive, f)) === 'ok') {
+        const fresh = (await vault.setting<MirrorKept | null>(MIRROR_KEY)) ?? null;
+        if (fresh && fresh.file !== k.file) {
+          await drive.trash(k.folder).catch(() => undefined);
+          ok = await opens(fresh.file);
+        }
+      }
+      const mark: BackupCheckMark = {at: Date.now(), ok, fails: ok ? 0 : (before?.ok === false ? (before.fails ?? 1) : 0) + 1};
+      await vault.saveSetting(BACKUP_CHECK_KEY, mark);
+      setBackupCheck(mark);
+    },
+    [session, vault, startBackup],
   );
 
   // One sync at a time: a new request waits for the one in progress.
@@ -691,6 +738,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
               await noteSeen(drive, f, at).catch(() => undefined);
               await keepMirror(drive, f).catch(() => undefined);
               await autoBackup(drive, f).catch(() => undefined);
+              await checkMirror(drive, f).catch(() => undefined);
             }
             setMainLost(false);
             void noteLost(false).catch(() => undefined);
@@ -715,7 +763,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
       queue.current = next;
       return next;
     },
-    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror, autoBackup, noteLost, countWaiting],
+    [files, session, vault, onChanged, onRemoved, readShelves, noteSeen, keepMirror, autoBackup, checkMirror, noteLost, countWaiting],
   );
   useEffect(() => {
     syncNowRef.current = syncNow;
@@ -1053,7 +1101,7 @@ export function SyncProvider({session, vault, onChanged, onRemoved, children}: {
   }, [lostLong, keepsTheBackup, switchToBackup]);
 
 
-  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, backupMoved: lostLong && !keepsTheBackup, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson, removeGoogleOf}}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{status, files, connect, googleMessage, backFrom, docs, allowDocs, seen, backupNo, waitingDocs, waitingChanges, countWaiting, removePhone, leave, backup, keepsBackup: !!kept, mainLost, driveOff: loaded && !files && googleReady(), keepBackup, switchToBackup, backupMoved: lostLong && !keepsTheBackup, backupCheck, recoveryFile, recoveryLink: linkHealth, lockPages, openDoc, dropDoc, renameFolder, syncNow, shareWith, remote, people, peopleProblem, loadPeople, removePerson, removeGoogleOf}}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncApi {

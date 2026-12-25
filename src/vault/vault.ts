@@ -611,6 +611,11 @@ export class Session {
     return r.ok ? {env, body: r.body, authorMember: r.authorMember} : null;
   }
 
+  /** Opens with the family's keys and carries a family phone's signature (the monthly backup check, sync/backupCheck.ts). */
+  canOpen(env: Envelope): boolean {
+    return openRecord<unknown>(env, this.recordKeys(), this.signers).ok;
+  }
+
   /** Another entry of the same owner, not in the bin, that is the same thing (logic/duplicates isSame). */
   private async hasTwin(item: Item): Promise<boolean> {
     for (const key of await this.kv.keys(K.rec)) {
