@@ -79,11 +79,14 @@ const report = {small: {}, contrast: {}, targets: {}, overflow: {}, errors: []};
   await page.waitForTimeout(1500);
   await shot('09-home-empty');
   await page.getByText(T('Settings'), {exact: true}).first().click();
-  await step('examples', async () => { await btn('Add made-up examples').click(); await page.waitForTimeout(1500); });
   await shot('20-settings');
+  await page.getByText(T('Advanced settings'), {exact: true}).first().click();
+  await step('examples', async () => { await btn('Add made-up examples').click(); await page.waitForTimeout(1500); });
+  await shot('20b-settings-advanced');
   await step('bin', async () => { await btn('Bin').click(); await shot('22-bin'); await btn('Back').click(); });
   await step('about', async () => { await btn('About Potli').click(); await shot('23-about'); await btn('Back').click(); });
   await step('erase', async () => {
+    await page.getByText(T('Advanced settings'), {exact: true}).first().click();
     const e = page.getByRole('button', {name: new RegExp('^' + T('Erase Potli from this phone'))}).first();
     await e.scrollIntoViewIfNeeded(); await e.click(); await shot('24-erase-dialog'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   });

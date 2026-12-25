@@ -43,40 +43,40 @@ export function OpenOtherFamily() {
  * Settings: the family Potlis on this phone, and adding another (like the in-laws').
  * Each family keeps its own password, keys and Google Drive copy.
  */
-export function FamiliesOnThisPhone({openName}: {openName: string}) {
+export function FamiliesOnThisPhone({openName, isInCard = false}: {openName: string; isInCard?: boolean}) {
   const v = useVault();
   const [isBusy, setBusy] = useState(false);
   const open = v.families.find(f => f.isOpen);
   const others = otherFamilies(v.families);
-  return (
-    <Card padding={4}>
-      <VStack gap={3}>
-        <Heading level={2}>{t('Family Potlis on this phone')}</Heading>
-        {others.length && open ? (
-          <>
-            <Text color="secondary">{t('Each family has its own password. Tap a family to lock this one and open it.')}</Text>
-            <List density="spacious">
-              <ListItem label={<Text size="lg" weight="semibold">{familyLabel(v.families, open, openName)}</Text>} description={open.member} endContent={<Badge variant="success" label={t('Open now')} />} />
-              {others.map(f => (
-                <ListItem key={f.db} label={<Text size="lg" weight="semibold">{familyLabel(v.families, f)}</Text>} description={f.member} endContent={<Icon icon={ChevronRightIcon} />} onClick={() => v.switchFamily(f.db)} />
-              ))}
-            </List>
-          </>
-        ) : (
-          <Text color="secondary">{t('Keep another family\'s Potli on this phone too, like your in-laws\'. Each family has its own password and its own copy in Google Drive.')}</Text>
-        )}
-        <Button
-          label={t('Add another family\'s Potli')}
-          size="lg"
-          width="100%"
-          icon={<Icon icon={PlusCircleIcon} />}
-          isLoading={isBusy}
-          onClick={() => {
-            setBusy(true);
-            void v.addAnotherFamily().catch(() => setBusy(false));
-          }}
-        />
-      </VStack>
-    </Card>
+  const body = (
+    <VStack gap={3}>
+      <Heading level={isInCard ? 3 : 2}>{t('Family Potlis on this phone')}</Heading>
+      {others.length && open ? (
+        <>
+          <Text color="secondary">{t('Each family has its own password. Tap a family to lock this one and open it.')}</Text>
+          <List density="spacious">
+            <ListItem label={<Text size="lg" weight="semibold">{familyLabel(v.families, open, openName)}</Text>} description={open.member} endContent={<Badge variant="success" label={t('Open now')} />} />
+            {others.map(f => (
+              <ListItem key={f.db} label={<Text size="lg" weight="semibold">{familyLabel(v.families, f)}</Text>} description={f.member} endContent={<Icon icon={ChevronRightIcon} />} onClick={() => v.switchFamily(f.db)} />
+            ))}
+          </List>
+        </>
+      ) : (
+        <Text color="secondary">{t('Keep another family\'s Potli on this phone too, like your in-laws\'. Each family has its own password and its own copy in Google Drive.')}</Text>
+      )}
+      <Button
+        label={t('Add another family\'s Potli')}
+        size="lg"
+        width="100%"
+        icon={<Icon icon={PlusCircleIcon} />}
+        isLoading={isBusy}
+        onClick={() => {
+          setBusy(true);
+          void v.addAnotherFamily().catch(() => setBusy(false));
+        }}
+      />
+    </VStack>
   );
+  // Inside Settings' Advanced settings card it is one section of that card, never a card inside a card.
+  return isInCard ? body : <Card padding={4}>{body}</Card>;
 }

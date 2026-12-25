@@ -13,6 +13,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {Divider} from '@astryxdesign/core/Divider';
 import {ArrowPathIcon, ChevronRightIcon, CloudIcon, DocumentTextIcon, FingerPrintIcon, InformationCircleIcon, SparklesIcon, TrashIcon, UsersIcon} from '@heroicons/react/24/outline';
 import {memberName} from '../app/family';
 import {useSync} from '../app/sync';
@@ -44,6 +45,10 @@ export function Settings() {
   const phones = devices.length;
   // The family's home language and English (Kshitij, 14 Dec); changed in Family and phones.
   const langs = switchLanguages(homeOf(profile), useLanguage());
+  const several = hasSeveralFamilies();
+  // The second backup needs the family copy in Google Drive first.
+  const syncState = useSync().status.state;
+  const hasBackupFile = syncState === 'idle' || syncState === 'working' || syncState === 'problem';
 
   const addExamples = async () => {
     setAddingExamples(true);
@@ -58,6 +63,8 @@ export function Settings() {
           <InstallSteps level={2} />
         </Card>
       )}
+
+      <SwitchToBackupCard />
 
       <Card padding={4}>
         <VStack gap={3}>
@@ -99,43 +106,70 @@ export function Settings() {
           endContent={<Icon icon={ChevronRightIcon} />}
           onClick={() => nav.go({name: 'recoverySheet'})}
         />
+        <ListItem
+          startContent={<Icon icon={InformationCircleIcon} size="lg" />}
+          label={<Text size="lg" weight="semibold">{t('About Potli')}</Text>}
+          description={t('Need help setting up?')}
+          endContent={<Icon icon={ChevronRightIcon} />}
+          onClick={() => nav.go({name: 'about'})}
+        />
       </List>
 
       <Card padding={4}>
         <BackupSection count={items.filter(i => !i.inBin).length} />
       </Card>
 
-      <AdvancedOptions />
+      {/* In use on this phone, so it stays up front; with one family it waits in Advanced settings. */}
+      {several && <FamiliesOnThisPhone openName={profile?.name ?? ''} />}
 
       <Card padding={4}>
-        <VStack gap={3}>
-          <Heading level={2}>{t('Try Potli with examples')}</Heading>
-          <Text color="secondary">{t('Adds made-up cards, logins, accounts and policies so you can see how Potli works. Never type real PINs in this test version.')}</Text>
-          <Button label={t('Add made-up examples')} size="lg" width="100%" icon={<Icon icon={SparklesIcon} />} isLoading={isAddingExamples} onClick={addExamples} />
-          {examples.length > 0 && <Button label={t('Move the {length} examples to the Bin', {length: examples.length})} variant="ghost" size="lg" width="100%" onClick={() => examples.forEach(e => moveToBin(e.id))} />}
-        </VStack>
+        <Fold
+          label={t('Advanced settings')}
+          trigger={
+            <VStack gap={1} hAlign="start">
+              <Heading level={2}>{t('Advanced settings')}</Heading>
+              <Text color="secondary">{hasBackupFile ? t('Second backup, examples, other families, version and erasing Potli') : t('Examples, other families, version and erasing Potli')}</Text>
+            </VStack>
+          }
+        >
+          <VStack gap={4}>
+            {hasBackupFile && <SecondBackup />}
+
+            {hasBackupFile && <Divider />}
+            <VStack gap={3}>
+              <Heading level={3}>{t('Try Potli with examples')}</Heading>
+              <Text color="secondary">{t('Adds made-up cards, logins, accounts and policies so you can see how Potli works. Never type real PINs in this test version.')}</Text>
+              <Button label={t('Add made-up examples')} size="lg" width="100%" icon={<Icon icon={SparklesIcon} />} isLoading={isAddingExamples} onClick={addExamples} />
+              {examples.length > 0 && <Button label={t('Move the {length} examples to the Bin', {length: examples.length})} variant="ghost" size="lg" width="100%" onClick={() => examples.forEach(e => moveToBin(e.id))} />}
+            </VStack>
+
+            {!several && (
+              <>
+                <Divider />
+                <FamiliesOnThisPhone openName={profile?.name ?? ''} isInCard />
+              </>
+            )}
+
+            <Divider />
+            <VStack gap={3}>
+              <Heading level={3}>{t('Updates and version')}</Heading>
+              <CheckForUpdates />
+              <MetadataList>
+                <MetadataListItem label={t('Version')}>
+                  <Text size="lg">{t('{APP_VERSION} (test version)', {APP_VERSION})}</Text>
+                </MetadataListItem>
+                <MetadataListItem label={t('Fingerprint')}>
+                  <Text size="lg" hasTabularNumbers>{__BUILD_ID__}</Text>
+                </MetadataListItem>
+              </MetadataList>
+              <Text type="supporting" color="secondary">{t('The fingerprint lets anyone check this copy of Potli is the published one.')}</Text>
+            </VStack>
+
+            <Divider />
+            <EraseSection />
+          </VStack>
+        </Fold>
       </Card>
-
-      <FamiliesOnThisPhone openName={profile?.name ?? ''} />
-
-      <Card padding={4}>
-        <VStack gap={3}>
-          <Heading level={2}>{t('About Potli')}</Heading>
-          <MetadataList>
-            <MetadataListItem label={t('Version')}>
-              <Text size="lg">{t('{APP_VERSION} (test version)', {APP_VERSION})}</Text>
-            </MetadataListItem>
-            <MetadataListItem label={t('Fingerprint')}>
-              <Text size="lg" hasTabularNumbers>{__BUILD_ID__}</Text>
-            </MetadataListItem>
-          </MetadataList>
-          <Text type="supporting" color="secondary">{t('The fingerprint lets anyone check this copy of Potli is the published one.')}</Text>
-          <CheckForUpdates />
-          <Button label={t('More about Potli')} size="lg" width="100%" icon={<Icon icon={InformationCircleIcon} />} onClick={() => nav.go({name: 'about'})} />
-        </VStack>
-      </Card>
-
-      <EraseSection />
     </Screen>
   );
 }
@@ -248,36 +282,20 @@ function BackupSection({count}: {count: number}) {
 }
 
 /**
- * Advanced options (Kshitij, 15 Dec): things most families never need, folded away
- * so Settings stays short. Today: the second backup. Only once the first backup is
- * there. If the family copy can't be reached, the switch to the second backup shows
- * outside the fold, so nobody has to hunt for it.
+ * Settings keeps only what a parent needs up front (Kshitij, 25 Dec: "keeping only
+ * important settings upfront"); the rest waits in Advanced settings, closed. One
+ * exception: if the family copy can't be reached, the switch to the second backup
+ * shows at the top, so nobody has to hunt for it.
  */
-function AdvancedOptions() {
+function SwitchToBackupCard() {
   const sync = useSync();
   const st = sync.status.state;
   if (st !== 'idle' && st !== 'working' && st !== 'problem') return null;
+  if (!sync.mainLost || !sync.backup) return null;
   return (
-    <>
-      {sync.mainLost && sync.backup && (
-        <Card padding={4}>
-          <SwitchToBackup />
-        </Card>
-      )}
-      <Card padding={4}>
-        <Fold
-          label={t('Advanced options')}
-          trigger={
-            <VStack gap={1} hAlign="start">
-              <Heading level={2}>{t('Advanced options')}</Heading>
-              <Text color="secondary">{t('Second backup in another Google account')}</Text>
-            </VStack>
-          }
-        >
-          <SecondBackup />
-        </Fold>
-      </Card>
-    </>
+    <Card padding={4}>
+      <SwitchToBackup />
+    </Card>
   );
 }
 
@@ -392,28 +410,26 @@ function EraseSection() {
     setUnsent(0);
   };
   return (
-    <Card padding={4}>
-      <VStack gap={3}>
-        <Heading level={2}>{t('Erase Potli from this phone')}</Heading>
-        <Text color="secondary">{t('Removes everything Potli keeps on this phone, for good, and takes this phone off the family\'s list. The family\'s backup in Google Drive stays, and a family member can add this phone again.')}</Text>
-        {hasSeveralFamilies() && <Text weight="semibold">{t('Only this family is erased. The other family Potlis on this phone stay.')}</Text>}
-        {!open ? (
-          <Button label={t('Erase Potli from this phone…')} variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
-        ) : (
-          <>
-            {unsent > 0 && (
-              <Banner
-                status="warning"
-                title={unsent === 1 ? t('1 change from this phone could not be saved to Google Drive') : t('{unsent} changes from this phone could not be saved to Google Drive', {unsent})}
-                description={t('If you erase now, the other family phones will not get it. Connect to the internet and press Sync now under Backup in Google Drive, then erase.')}
-              />
-            )}
-            <TextInput label={t('To be sure, type ERASE')} value={typed} onChange={setTyped} size="lg" hasAutoFocus />
-            <Button label={unsent > 0 ? t('Erase anyway') : t('Erase everything now')} variant="destructive" size="lg" width="100%" isDisabled={!ready} isLoading={isErasing} onClick={() => void eraseNow()} />
-            <Button label={t('Cancel, keep Potli')} size="lg" width="100%" onClick={cancel} />
-          </>
-        )}
-      </VStack>
-    </Card>
+    <VStack gap={3}>
+      <Heading level={3}>{t('Erase Potli from this phone')}</Heading>
+      <Text color="secondary">{t('Removes everything Potli keeps on this phone, for good, and takes this phone off the family\'s list. The family\'s backup in Google Drive stays, and a family member can add this phone again.')}</Text>
+      {hasSeveralFamilies() && <Text weight="semibold">{t('Only this family is erased. The other family Potlis on this phone stay.')}</Text>}
+      {!open ? (
+        <Button label={t('Erase Potli from this phone…')} variant="destructive" size="lg" width="100%" onClick={() => setOpen(true)} />
+      ) : (
+        <>
+          {unsent > 0 && (
+            <Banner
+              status="warning"
+              title={unsent === 1 ? t('1 change from this phone could not be saved to Google Drive') : t('{unsent} changes from this phone could not be saved to Google Drive', {unsent})}
+              description={t('If you erase now, the other family phones will not get it. Connect to the internet and press Sync now under Backup in Google Drive, then erase.')}
+            />
+          )}
+          <TextInput label={t('To be sure, type ERASE')} value={typed} onChange={setTyped} size="lg" hasAutoFocus />
+          <Button label={unsent > 0 ? t('Erase anyway') : t('Erase everything now')} variant="destructive" size="lg" width="100%" isDisabled={!ready} isLoading={isErasing} onClick={() => void eraseNow()} />
+          <Button label={t('Cancel, keep Potli')} size="lg" width="100%" onClick={cancel} />
+        </>
+      )}
+    </VStack>
   );
 }
