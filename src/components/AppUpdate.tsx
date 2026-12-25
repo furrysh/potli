@@ -1,8 +1,14 @@
 import {useEffect, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
+import {BottomSheet} from '@astryxdesign/core/BottomSheet';
+import {VStack} from '@astryxdesign/core/VStack';
+import {HStack} from '@astryxdesign/core/HStack';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {Text} from '@astryxdesign/core/Text';
 import {useToast} from './useMessage';
-import {ArrowPathIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, SparklesIcon} from '@heroicons/react/24/outline';
+import {markNewsSeen, seenNews, unseenNews, type NewsLine} from '../app/whatsNew';
 import {applyUpdate, checkForUpdate, takeUpdatedFrom} from '../app/update';
 import {APP_VERSION} from '../app/version';
 import {t} from '../i18n';
@@ -41,13 +47,40 @@ export function CheckForUpdates() {
   );
 }
 
-/** After an update: one toast once Potli is unlocked, saying it worked. */
+/**
+ * After an update, once Potli is unlocked: "What's new" (app/whatsNew.ts), a short
+ * sheet with what changed in plain words and one OK button. An update with nothing
+ * new to tell gets the one toast saying it worked, as before.
+ */
 export function UpdatedNote() {
   const showToast = useToast();
+  const [news, setNews] = useState<NewsLine[]>([]);
   useEffect(() => {
     const from = takeUpdatedFrom();
-    if (from === null) return;
-    showToast({body: from === APP_VERSION ? t('Potli is up to date. You have the latest version, {version}.', {version: APP_VERSION}) : t('Potli is updated to version {version}.', {version: APP_VERSION})});
+    const lines = unseenNews(seenNews(), from !== null && from !== APP_VERSION);
+    // A fresh install starts with every line counted as shown.
+    if (!lines.length) markNewsSeen();
+    if (lines.length) setNews(lines);
+    else if (from !== null) showToast({body: from === APP_VERSION ? t('Potli is up to date. You have the latest version, {version}.', {version: APP_VERSION}) : t('Potli is updated to version {version}.', {version: APP_VERSION})});
   }, [showToast]);
-  return null;
+  if (!news.length) return null;
+  const close = () => {
+    markNewsSeen();
+    setNews([]);
+  };
+  return (
+    <BottomSheet label={t("What's new in Potli {version}", {version: APP_VERSION})} isOpen onOpenChange={o => !o && close()} height="auto">
+      <VStack gap={4}>
+        {news.map(n => (
+          <HStack key={n.id} gap={3} vAlign="start">
+            <Icon icon={SparklesIcon} size="lg" color="accent" />
+            <StackItem size="fill">
+              <Text size="lg">{t(n.text)}</Text>
+            </StackItem>
+          </HStack>
+        ))}
+        <Button label={t('OK')} variant="primary" size="lg" width="100%" onClick={close} />
+      </VStack>
+    </BottomSheet>
+  );
 }
