@@ -14,6 +14,11 @@ export interface NewsLine {
 
 export const NEWS: NewsLine[] = [
   {id: 1, text: phrase('After each update, Potli now tells you here what changed.')},
+  // Newest first on the sheet, three at most: the lines that matter most to a parent get the highest numbers.
+  {id: 2, text: phrase('Potli now reminds you before vehicle papers and the PUC certificate run out, and each entry shows who last changed it.')},
+  {id: 3, text: phrase('Settings is shorter. Things you rarely need are under Advanced settings.')},
+  {id: 4, text: phrase('PINs, passwords and user IDs now look different from each other, so each is easy to tell apart.')},
+  {id: 5, text: phrase('Each person can now leave a short note for the family: If something happens to me. Find it on Family Potli.')},
 ];
 
 /** The most lines shown at once, newest first, so the sheet stays short. */
